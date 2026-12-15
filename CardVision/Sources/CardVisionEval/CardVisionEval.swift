@@ -2,7 +2,7 @@
 import CoreGraphics
 import Foundation
 
-private struct Photo: Decodable {
+struct Photo: Decodable {
     struct Annotation: Decodable {
         let code: String
         let x: Double
@@ -15,12 +15,13 @@ private struct Photo: Decodable {
 
     let image: String
     let cards: [Annotation]?
+    let cardIdentities: [String]?
     let hole: [String]?
     let board: [String]?
     let visiblePlayers: Int?
 }
 
-private struct Ratio {
+struct Ratio {
     var numerator = 0
     var denominator = 0
 
@@ -36,9 +37,11 @@ private struct Ratio {
     }
 }
 
-private struct Metrics {
+struct Metrics {
     var precision = Ratio()
     var recall = Ratio()
+    var identityPrecision = Ratio()
+    var identityRecall = Ratio()
     var falseIdentity = Ratio()
     var geometry = Ratio()
     var exactCards = Ratio()
@@ -52,13 +55,13 @@ private struct Metrics {
     mutating func record(_ photo: Photo, _ result: ScanResult) {
         let detections = result.holeCards + result.board + result.unassignedCards
         let recognized = detections.filter { $0.issue == nil && $0.card != nil }
+        let codes = recognized.compactMap { $0.card?.code }
         if let annotations = photo.cards {
             let localized = Self.matchCount(detections.map(\.boundingBox), labels: annotations) { _, _ in true }
             let matched = Self.matchCount(recognized.map(\.boundingBox), labels: annotations) {
                 recognized[$0].card?.code == $1.code
             }
             let expected = Set(annotations.map(\.code))
-            let codes = recognized.compactMap { $0.card?.code }
             precision.numerator += matched
             precision.denominator += recognized.count
             recall.numerator += matched
@@ -68,6 +71,17 @@ private struct Metrics {
             geometry.numerator += localized
             geometry.denominator += annotations.count
             exactCards.add(matched == recognized.count && matched == annotations.count)
+        } else if let identities = photo.cardIdentities {
+            let expected = Set(identities)
+            let predicted = Set(codes)
+            let matched = expected.intersection(predicted).count
+            identityPrecision.numerator += matched
+            identityPrecision.denominator += predicted.count
+            identityRecall.numerator += matched
+            identityRecall.denominator += expected.count
+            falseIdentity.numerator += predicted.subtracting(expected).count
+            falseIdentity.denominator += predicted.count
+            exactCards.add(predicted == expected)
         }
         if let truth = photo.hole {
             hole.add(Self.codes(result.holeCards).sorted() == truth.sorted())
@@ -123,6 +137,10 @@ private struct Metrics {
         print("Photos: \(latencies.count)")
         print("Card precision (identity + IoU ≥ 0.5): \(precision.summary)")
         print("Card recall (identity + IoU ≥ 0.5): \(recall.summary)")
+        if identityPrecision.denominator > 0 || identityRecall.denominator > 0 {
+            print("Card precision (distinct identities per photo, no IoU): \(identityPrecision.summary)")
+            print("Card recall (distinct identities per photo, no IoU): \(identityRecall.summary)")
+        }
         print("Localization recall (any rectangle, IoU ≥ 0.5): \(geometry.summary)")
         print("False-card rate (accepted identities absent from labels): \(falseIdentity.summary)")
         print("Exact photo (all labels and no extra predictions): \(exactCards.summary)")

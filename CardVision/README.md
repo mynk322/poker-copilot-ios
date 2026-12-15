@@ -35,7 +35,7 @@ The default Vision scanner is **not reliable enough to fill in a poker hand auto
 | Held-out photo set | Photos | Card precision / recall | Localization recall | False-card rate | Exact photo | Scan p50 / p95 |
 | --- | ---: | --- | --- | --- | --- | --- |
 | RF100 poker cards | 128 | 64.7% (22/34) / 4.0% (22/545) | 35.6% (194/545) | 35.3% (12/34) | 0/128 | 1,263 / 3,365 ms |
-| Kostadinov (hearts only) | 11 | n/a (no accepted predictions) / 0/37 | 2.7% (1/37) | n/a | 1/11 (empty annotation) | 383 / 1,579 ms |
+| Kostadinov (hearts only; identity-only scoring) | 11 | n/a (no accepted predictions) / 0/13 | n/a | n/a | 1/11 (empty annotation) | 833 / 1,522 ms |
 | Wikimedia Commons poker tables | 12 | n/a | n/a | n/a | n/a | 3,065 / 5,318 ms |
 
 The Commons smoke set has sparse labels: exact hole pair **0/1**, exact board **0/1**, and exact visible-player count **0/3** (all three counts estimated; mean absolute error 1.67 people). This is not enough data to estimate layout or player-count accuracy reliably. None of these latency measurements are from an iPhone; they are macOS 26.6.2 VM timings including image decode, recognition and layout, excluding disk reads and model loading. Concurrent workloads can affect them. Glare, occlusion, steep angles, small cards and people outside the frame remain limitations.
@@ -54,7 +54,7 @@ swift run -c release CardVisionEval .benchmark-data/commons/benchmark.json
 ```
 
 - [LibreYOLO RF100 poker-cards-cxcvz](https://huggingface.co/datasets/LibreYOLO/poker-cards-cxcvz/tree/34c99d732c18ce7e8dc68fb25e306d1e8c52984e), CC BY 4.0: the pinned export has 964 train, 193 validation and 128 test photos. The downloader converts YOLO boxes and omits the extraneous class `59`. The test split had no byte-identical images in train or validation; this does not establish source/session independence.
-- [Teodor Kostadinov's playing-card detector dataset](https://github.com/TeogopK/Playing-Cards-Object-Detection/tree/6da007263c51cf5a44a3c06ea840030ff72ce678), CC0: use only its pinned real test split; its labels cover hearts, not all 52 cards.
+- [Teodor Kostadinov's playing-card detector dataset](https://github.com/TeogopK/Playing-Cards-Object-Detection/tree/6da007263c51cf5a44a3c06ea840030ff72ce678), CC0: use only its pinned real test split; its labels cover hearts, not all 52 cards. The annotations box card corners, not whole cards. This benchmark therefore compares distinct identities per photo, without IoU. It does not measure how many physical copies of an identity were detected.
 - [Wikimedia Commons smoke set](Benchmarks/commons.json): credits, licenses and file pages are listed per image; manually supplied layout and player counts cover only the labeled photos.
 
 Downloads and local models are ignored by Git. To experiment with a Create ML detector, download only train/validation for fitting and threshold selection; keep the test images for the final evaluation:

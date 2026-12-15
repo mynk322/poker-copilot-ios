@@ -11,6 +11,6 @@ let package = Package(
     targets: [
         .target(name: "CardVision"),
         .executableTarget(name: "CardVisionEval", dependencies: ["CardVision"]),
-        .testTarget(name: "CardVisionTests", dependencies: ["CardVision"])
+        .testTarget(name: "CardVisionTests", dependencies: ["CardVision", "CardVisionEval"])
     ]
 )

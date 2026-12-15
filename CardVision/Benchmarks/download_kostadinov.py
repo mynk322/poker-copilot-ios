@@ -28,14 +28,8 @@ def photo(stem):
         temporary.replace(local)
 
     raw, _ = fetch(f"{DATA}/test/labels/{stem}.txt")
-    cards = []
-    for line in raw.decode().splitlines():
-        label, *coords = line.split()
-        code = RANKS[int(label)] + "h"
-        x, y, width, height = map(float, coords)
-        cards.append({"code": code, "x": x - width / 2, "y": 1 - y - height / 2,
-                      "width": width, "height": height})
-    return {"image": f"images/{filename}", "cards": cards}
+    identities = {RANKS[int(line.split()[0])] + "h" for line in raw.decode().splitlines() if line.strip()}
+    return {"image": f"images/{filename}", "cardIdentities": sorted(identities)}
 
 
 def main():
@@ -43,7 +37,8 @@ def main():
     with ThreadPoolExecutor(max_workers=6) as pool:
         photos = list(pool.map(photo, TEST_FILES))
     (OUTPUT / "benchmark.json").write_text(json.dumps(photos) + "\n")
-    print(f"Kostadinov: {len(photos)} photos, {sum(len(row['cards']) for row in photos)} cards")
+    print(f"Kostadinov: {len(photos)} photos, "
+          f"{sum(len(row['cardIdentities']) for row in photos)} distinct card identities across photos")
 
 
 if __name__ == "__main__":
