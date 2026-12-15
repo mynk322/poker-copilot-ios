@@ -25,7 +25,7 @@ export function normalizedTable(table: TableState): TableState {
   }
   const top = Math.max(0, ...table.players.filter(p => p.active).map(p => p.committed || 0))
   toCall = Math.max(toCall, top - committed)
-  pot = Math.max(pot, committed + table.players.reduce((sum,p,i)=>sum+(p.committed || (p.active && table.street===0 && ['unknown','limped'].includes(p.preflop || 'unknown') ? inferredCommitment(table,p,i+1,committed+toCall) : 0)),0))
+  pot = Math.max(pot, committed + table.players.reduce((sum,p,i)=>sum+(p.committed || (table.street===0 && ['unknown','limped'].includes(p.preflop || 'unknown') ? inferredCommitment(table,p,i+1,committed+toCall) : 0)),0))
   return {...table, committed, toCall, pot}
 }
 export function repositionTable(table: TableState, dealer: number, players = table.players): TableState {

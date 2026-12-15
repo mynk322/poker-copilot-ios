@@ -99,6 +99,13 @@ test('X01 street changes reset betting but never discard later review cards', ()
   assert.equal(moveStreet(x,3),x); assert.equal(moveStreet(x,3).toCall,8)
   assert.equal(flop.bettingConfirmed,false)
 })
+test('folded blind chips stay in the pot when positions change',()=>{
+  const x=t(); x.street=0; x.dealer=0; x.toCall=0; x.committed=0; x.pot=50;
+  x.players=[{...x.players[0],id:'folded',active:false,preflop:'unknown',committed:0},{...x.players[0],id:'live',preflop:'unknown',committed:0}];
+  assert.equal(normalizedTable({...x,pot:0}).pot,3);
+  const moved=repositionTable(x,2);
+  assert.equal(moved.pot,50); assert.equal(normalizedTable(moved).pot,50);
+})
 test('native latest: funded opponents preserve the full BB after a short post; only all-ins do not',()=>{
   const x=t();x.street=0;x.board=Array(5).fill(null);x.pot=0;x.toCall=0;x.committed=0;
   x.players=[{...x.players[0],committed:0,stack:200},{...x.players[0],id:'bb',committed:.4,stack:0}];
