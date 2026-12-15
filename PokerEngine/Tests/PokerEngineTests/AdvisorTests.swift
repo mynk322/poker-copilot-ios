@@ -194,6 +194,14 @@ final class AdvisorTests: XCTestCase {
         XCTAssertTrue(HandAnalysis.drawStrength(hand: HoleCards("9c8d")!, board: Card.parseList("6s7hKd")!))
     }
 
+    func testNarrowingSkipsDeadCards() throws {
+        let board = Card.parseList("AsKd7c")!
+        let range = try HandRange(parsing: "AA, KK, 22")
+        let dead = Card.parseList("Ah Ad Ac Kh Kc Ks")!
+        let narrowed = Advisor.narrowed(range, board: board, hero: HoleCards("QsJs")!, dead: dead, keep: 0.3)
+        XCTAssertFalse(narrowed.combos(excluding: CardSet(board + dead)).isEmpty)
+    }
+
     func testPositionsForTableSizes() {
         XCTAssertEqual(Position.positions(forPlayers: 6), [.lojack, .hijack, .cutoff, .button, .smallBlind, .bigBlind])
         XCTAssertEqual(Position.positions(forPlayers: 9).count, 9)

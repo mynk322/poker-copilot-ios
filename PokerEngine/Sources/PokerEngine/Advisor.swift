@@ -194,20 +194,20 @@ public enum Advisor {
 
         // Players who reached later streets have usually continued against some aggression.
         if state.board.count >= 4 && !p.callsTooMuch {
-            range = narrowed(range, board: state.board, hero: state.hero, keep: state.board.count == 4 ? 0.85 : 0.75)
+            range = narrowed(range, board: state.board, hero: state.hero, dead: state.deadCards, keep: state.board.count == 4 ? 0.85 : 0.75)
         }
         switch opponent.streetAction {
-        case .bet: range = narrowed(range, board: state.board, hero: state.hero, keep: p.postflopBetFrequency)
-        case .raised: range = narrowed(range, board: state.board, hero: state.hero, keep: p.postflopBetFrequency * 0.5)
-        case .called: range = narrowed(range, board: state.board, hero: state.hero, keep: p.continueFrequency)
+        case .bet: range = narrowed(range, board: state.board, hero: state.hero, dead: state.deadCards, keep: p.postflopBetFrequency)
+        case .raised: range = narrowed(range, board: state.board, hero: state.hero, dead: state.deadCards, keep: p.postflopBetFrequency * 0.5)
+        case .called: range = narrowed(range, board: state.board, hero: state.hero, dead: state.deadCards, keep: p.continueFrequency)
         case .none, .checked: break
         }
         return range
     }
 
     /// Keeps the strongest `keep` share (by weight) of a range on this board; draws count as strong before the river.
-    static func narrowed(_ range: HandRange, board: [Card], hero: HoleCards, keep: Double) -> HandRange {
-        let dead = CardSet(board + hero.cards)
+    static func narrowed(_ range: HandRange, board: [Card], hero: HoleCards, dead deadCards: [Card] = [], keep: Double) -> HandRange {
+        let dead = CardSet(board + hero.cards + deadCards)
         let boardSet = CardSet(board)
         let combos = range.combos(excluding: dead)
         guard !combos.isEmpty else { return range }
