@@ -54,3 +54,10 @@ test("seat evidence excludes the pot, groups repeated seat badges and stays expl
   ]), { count: 3, confidence: 0.7, issue: "incomplete-table" });
   assert.equal(occupiedSeats([{ text: "$900", x: 0.47, y: 0.41 }]), null);
 });
+
+test("seat evidence accepts big blind amounts with and without a space", () => {
+  assert.equal(occupiedSeats([
+    { text: "25 BB", x: 0.15, y: 0.4 },
+    { text: "30BB", x: 0.83, y: 0.42 },
+  ])?.count, 2);
+});

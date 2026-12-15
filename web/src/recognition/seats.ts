@@ -16,7 +16,7 @@ export function occupiedSeats(lines: TextLine[], heroPair = false): PlayerCount 
     if (y < 0.11 || y > 0.88 || x < 0.035 || x > 0.965) continue;
     if (x > 0.25 && x < 0.75 && y > 0.275 && y < 0.65) continue;
     const empty = vacant.test(text);
-    const stack = amount.test(text) && (/[€£$.,]/.test(text) || /\d{3}|\dbb\b/i.test(text));
+    const stack = amount.test(text) && (/[€£$.,]/.test(text) || /\d{3}|\d\s*bb$/i.test(text));
     const state = occupied.test(text);
     if (!empty && !stack && !state) continue;
     const heroStrip = x > 0.34 && x < 0.66 && y > 0.71;
