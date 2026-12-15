@@ -350,6 +350,10 @@ public enum Advisor {
         /// an opponent can still call, and upgraded to all-in when it would commit most of the stack.
         func raise(to total: Double, margin: Double, reasons: [String]) -> Decision {
             guard state.canRaise else {
+                if let required = requiredEquity, equity.equity < required {
+                    return checkOrFold(margin: required - equity.equity,
+                                       reasons: ["Nobody left can call a raise, and you need \(percent(required)) equity to call but have \(percent(equity.equity))."])
+                }
                 let why = "Nobody left can call a raise, so just \(state.toCall > 0 ? "call" : "check")."
                 return state.toCall > 0 ? call(margin: margin, reasons: reasons + [why]) : Decision(action: .check, margin: margin, reasons: reasons + [why])
             }

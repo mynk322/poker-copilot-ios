@@ -199,6 +199,12 @@ final class AdvisorTests: XCTestCase {
         XCTAssertEqual(r.amount, 20)
     }
 
+    func testFoldsADrawThatCannotRaiseAnAllIn() throws {
+        let villain = Opponent(profile: tag, position: .bigBlind, preflopAction: .called, streetAction: .bet, stack: 0, committed: 200)
+        let r = try advise("6h5h", board: "Kh8h4c", opponents: [villain], pot: 230, toCall: 200, stack: 1000)
+        XCTAssertEqual(r.action, .fold, "a draw facing a big all-in needs pot odds, not fold equity")
+    }
+
     func testChecksWhenEveryOpponentIsAllIn() throws {
         let villain = Opponent(profile: tag, position: .bigBlind, preflopAction: .raised, stack: 0)
         let r = try advise("AhKh", board: "Qh7h2h", opponents: [villain], pot: 60, toCall: 0, stack: 300)
