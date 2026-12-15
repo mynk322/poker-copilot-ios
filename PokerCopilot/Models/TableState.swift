@@ -127,7 +127,6 @@ final class TableStore: ObservableObject {
             table.players[index].streetAction = nil
             table.players[index].committed = nil
         }
-        table.dealerSeat = table.effectiveDealerSeat
     }
     func setBoard(_ cards: [PlayingCard?]) {
         guard cards.count == 5 else { return }
@@ -152,6 +151,7 @@ final class TableStore: ObservableObject {
             table.players[index].streetAction = nil
             table.players[index].committed = nil
         }
+        table.dealerSeat = table.effectiveDealerSeat
     }
     func setPlayerCount(_ total: Int) {
         let opponents = max(1, min(8, total - 1))

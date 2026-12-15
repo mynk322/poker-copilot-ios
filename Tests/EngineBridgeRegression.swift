@@ -68,6 +68,11 @@ struct EngineBridgeRegression {
         let headsUp = table.engineState!
         precondition(headsUp.heroPosition == .button && headsUp.opponents[0].position == .bigBlind)
         precondition(headsUp.heroCommitted == 1 && headsUp.toCall == 1, "A busted third seat must not change heads-up blind posting")
+        table.players[1].stack = 0
+        table.players[1].committed = 1.5
+        table.pot = 2.5
+        let shortBlind = table.engineState!
+        precondition(shortBlind.toCall == 0.5 && shortBlind.pot == 2.5, "A short all-in blind must not be increased to the full big blind")
         print("Engine bridge passed: card codes, future-card isolation, styles/actions, folds, position, amounts, and advice")
     }
 }
