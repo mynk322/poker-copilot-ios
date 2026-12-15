@@ -110,7 +110,8 @@ public struct GameState: Codable, Sendable, Equatable {
             if heroPosition != .bigBlind && (topBet == 0 || liveBigBlind) { s.toCall = max(s.toCall, bigBlind - s.heroCommitted) }
         }
         s.toCall = max(s.toCall, topBet - s.heroCommitted)
-        s.pot = max(s.pot, s.heroCommitted + opponents.reduce(0) { $0 + $1.committed })
+        let bet = s.heroCommitted + s.toCall
+        s.pot = max(s.pot, s.heroCommitted + opponents.reduce(0) { $0 + s.committed(of: $1, currentBet: bet) })
         return s
     }
 
@@ -118,9 +119,10 @@ public struct GameState: Codable, Sendable, Equatable {
     public var currentBet: Double { let s = normalized; return s.heroCommitted + s.toCall }
 
     /// Chips an opponent has in on this street, inferred from their action when `committed` is 0.
-    func committed(of o: Opponent) -> Double {
+    func committed(of o: Opponent) -> Double { committed(of: o, currentBet: currentBet) }
+
+    func committed(of o: Opponent, currentBet bet: Double) -> Double {
         if o.committed > 0 { return o.committed }
-        let bet = currentBet
         if board.isEmpty {
             switch o.preflopAction {
             case .raised, .threeBet, .called: return bet

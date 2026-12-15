@@ -157,6 +157,11 @@ final class AdvisorTests: XCTestCase {
         XCTAssertEqual(state.normalized.toCall, 1, "the small blind still owes the live big blind's 2")
     }
 
+    func testPreflopPotIncludesUnenteredBlinds() throws {
+        let r = try advise("AsKd", position: .utg, opponents: blinds, pot: 0, toCall: 0)
+        XCTAssertEqual(r.requiredEquity ?? 1, 2.0 / 5.0, accuracy: 1e-9, "a 2 call into the 3 chips of blinds")
+    }
+
     func testShortBlindDoesNotInflateThePot() throws {
         let shortBB = Opponent(position: .bigBlind, stack: 0, committed: 0.4)
         let state = GameState(hero: HoleCards("7d2c")!, heroPosition: .button, opponents: [shortBB],
