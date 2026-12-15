@@ -24,13 +24,22 @@ public struct Opponent: Codable, Sendable, Equatable {
     public var position: Position?
     public var preflopAction: PreflopAction
     public var streetAction: StreetAction
+    /// Chips behind after what they put in on this street: 0 when all-in, nil when unknown (treated as deep).
+    public var stack: Double?
+    /// Chips they put in on this street (preflop: blinds included). 0 when unknown; then it is inferred from their actions.
+    public var committed: Double
 
-    public init(profile: PlayerProfile = .unknown, position: Position? = nil, preflopAction: PreflopAction = .unknown, streetAction: StreetAction = .none) {
+    public init(profile: PlayerProfile = .unknown, position: Position? = nil, preflopAction: PreflopAction = .unknown,
+                streetAction: StreetAction = .none, stack: Double? = nil, committed: Double = 0) {
         self.profile = profile
         self.position = position
         self.preflopAction = preflopAction
         self.streetAction = streetAction
+        self.stack = stack
+        self.committed = committed
     }
+
+    public var isAllIn: Bool { stack == 0 }
 }
 
 /// Everything the advisor needs about the hand, in chips.
@@ -49,6 +58,8 @@ public struct GameState: Codable, Sendable, Equatable {
     /// Hero's stack behind, before acting.
     public var heroStack: Double
     public var bigBlind: Double
+    /// Defaults to half the big blind.
+    public var smallBlind: Double
     /// True when the hero made the last preflop raise (enables continuation bets).
     public var heroIsPreflopAggressor: Bool
     /// Cards known to be out of play (e.g. shown or mucked face up).
@@ -64,6 +75,7 @@ public struct GameState: Codable, Sendable, Equatable {
         heroCommitted: Double = 0,
         heroStack: Double,
         bigBlind: Double,
+        smallBlind: Double? = nil,
         heroIsPreflopAggressor: Bool = false,
         deadCards: [Card] = []
     ) {
@@ -76,11 +88,77 @@ public struct GameState: Codable, Sendable, Equatable {
         self.heroCommitted = heroCommitted
         self.heroStack = heroStack
         self.bigBlind = bigBlind
+        self.smallBlind = smallBlind ?? bigBlind / 2
         self.heroIsPreflopAggressor = heroIsPreflopAggressor
         self.deadCards = deadCards
     }
 
     public var street: Street? { Street(boardCount: board.count) }
+
+    /// The state with the amounts the rules imply filled in: preflop only the big blind may check, and a bet
+    /// recorded in an opponent's `committed` must be called.
+    public var normalized: GameState {
+        var s = self
+        if board.isEmpty {
+            s.pot = max(pot, smallBlind + bigBlind)
+            if heroPosition == .bigBlind && heroCommitted == 0 && toCall == 0 {
+                s.heroCommitted = min(bigBlind, heroStack)
+            } else if heroPosition != .bigBlind {
+                let posted = heroCommitted > 0 ? heroCommitted : (heroPosition == .smallBlind ? smallBlind : 0)
+                s.toCall = max(s.toCall, bigBlind - posted)
+            }
+        }
+        let topBet = opponents.map(\.committed).max() ?? 0
+        s.toCall = max(s.toCall, topBet - s.heroCommitted)
+        return s
+    }
+
+    /// The bet the hero must match on this street.
+    public var currentBet: Double { let s = normalized; return s.heroCommitted + s.toCall }
+
+    /// Chips an opponent has in on this street, inferred from their action when `committed` is 0.
+    func committed(of o: Opponent) -> Double {
+        if o.committed > 0 { return o.committed }
+        let bet = currentBet
+        if board.isEmpty {
+            switch o.preflopAction {
+            case .raised, .threeBet, .called: return bet
+            case .limped: return bigBlind
+            case .unknown: return o.position == .bigBlind ? bigBlind : (o.position == .smallBlind ? smallBlind : 0)
+            }
+        }
+        return [.bet, .raised, .called].contains(o.streetAction) ? bet : 0
+    }
+
+    /// Most an opponent can have in on this street (their committed chips plus their stack).
+    func reach(of o: Opponent) -> Double {
+        guard let stack = o.stack else { return .infinity }
+        return committed(of: o) + stack
+    }
+
+    /// False when nobody left could call more (every opponent all-in or covered) or the hero has nothing extra.
+    public var canRaise: Bool {
+        let s = normalized
+        let bet = s.heroCommitted + s.toCall
+        return s.heroStack > s.toCall && opponents.contains { s.reach(of: $0) > bet }
+    }
+
+    /// Smallest legal raise (or bet) target on this street: the current bet plus the last raise, at least a big blind.
+    /// Lower only when it puts the hero all-in.
+    public var minimumRaiseTo: Double {
+        let s = normalized
+        let bet = s.heroCommitted + s.toCall
+        let levels = opponents.map { s.committed(of: $0) } + [s.heroCommitted]
+        let below = levels.filter { $0 < bet }.max() ?? 0
+        return min(bet + max(bigBlind, bet - below), s.heroCommitted + s.heroStack)
+    }
+
+    /// Largest raise target worth making: what the deepest remaining opponent can match, capped by the hero's stack.
+    public var maximumRaiseTo: Double {
+        let s = normalized
+        let deepest = opponents.map { s.reach(of: $0) }.max() ?? 0
+        return min(s.heroCommitted + s.heroStack, max(deepest, minimumRaiseTo))
+    }
 
     /// Hero acts after every remaining opponent postflop.
     public var heroHasPosition: Bool {
@@ -153,9 +231,11 @@ public enum Advisor {
         guard !state.opponents.isEmpty else { throw AdvisorError.noOpponents }
         let cards = state.hero.cards + state.board + state.deadCards
         guard Set(cards).count == cards.count else { throw AdvisorError.duplicateCards }
-        guard state.pot >= 0, state.toCall >= 0, state.heroStack >= 0, state.heroCommitted >= 0, state.bigBlind > 0 else {
+        guard state.pot >= 0, state.toCall >= 0, state.heroStack >= 0, state.heroCommitted >= 0, state.bigBlind > 0,
+              state.smallBlind >= 0, state.opponents.allSatisfy({ $0.committed >= 0 && ($0.stack ?? 0) >= 0 }) else {
             throw AdvisorError.invalidAmounts
         }
+        let state = state.normalized
 
         let ranges = state.opponents.map { estimatedRange(for: $0, state: state) }
         let hand = HandAnalysis(hero: state.hero, board: state.board, dead: state.deadCards)
@@ -194,20 +274,20 @@ public enum Advisor {
 
         // Players who reached later streets have usually continued against some aggression.
         if state.board.count >= 4 && !p.callsTooMuch {
-            range = narrowed(range, board: state.board, hero: state.hero, keep: state.board.count == 4 ? 0.85 : 0.75)
+            range = narrowed(range, board: state.board, hero: state.hero, dead: state.deadCards, keep: state.board.count == 4 ? 0.85 : 0.75)
         }
         switch opponent.streetAction {
-        case .bet: range = narrowed(range, board: state.board, hero: state.hero, keep: p.postflopBetFrequency)
-        case .raised: range = narrowed(range, board: state.board, hero: state.hero, keep: p.postflopBetFrequency * 0.5)
-        case .called: range = narrowed(range, board: state.board, hero: state.hero, keep: p.continueFrequency)
+        case .bet: range = narrowed(range, board: state.board, hero: state.hero, dead: state.deadCards, keep: p.postflopBetFrequency)
+        case .raised: range = narrowed(range, board: state.board, hero: state.hero, dead: state.deadCards, keep: p.postflopBetFrequency * 0.5)
+        case .called: range = narrowed(range, board: state.board, hero: state.hero, dead: state.deadCards, keep: p.continueFrequency)
         case .none, .checked: break
         }
         return range
     }
 
     /// Keeps the strongest `keep` share (by weight) of a range on this board; draws count as strong before the river.
-    static func narrowed(_ range: HandRange, board: [Card], hero: HoleCards, keep: Double) -> HandRange {
-        let dead = CardSet(board + hero.cards)
+    static func narrowed(_ range: HandRange, board: [Card], hero: HoleCards, dead deadCards: [Card] = [], keep: Double) -> HandRange {
+        let dead = CardSet(board + hero.cards + deadCards)
         let boardSet = CardSet(board)
         let combos = range.combos(excluding: dead)
         guard !combos.isEmpty else { return range }
@@ -250,32 +330,47 @@ public enum Advisor {
         let ranges: [HandRange]
 
         var bb: Double { state.bigBlind }
-        var chip: Double { state.bigBlind >= 2 ? (state.bigBlind / 2).rounded(.down) : state.bigBlind / 2 }
         var currentBet: Double { state.heroCommitted + state.toCall }
         var maxPutIn: Double { state.heroStack }
 
-        func round(_ amount: Double) -> Double {
-            guard chip > 0 else { return amount }
-            return max(chip, (amount / chip).rounded() * chip)
+        /// Sizing step: the largest of 1, 0.5, 0.25, 0.1, 0.05, 0.01 that divides the big blind at least twice.
+        var chip: Double {
+            for step in [1, 0.5, 0.25, 0.1, 0.05, 0.01] where step <= bb / 2 + 1e-9 {
+                let q = bb / step
+                if abs(q - q.rounded()) < 1e-6 { return step }
+            }
+            return bb / 2
         }
 
-        /// A raise to `total` on this street, upgraded to all-in when it would commit most of the stack.
+        func round(_ amount: Double) -> Double { (amount / chip).rounded() * chip }
+
+        func roundUp(_ amount: Double) -> Double { (amount / chip - 1e-9).rounded(.up) * chip }
+
+        /// A raise (or a bet, with no bet to face) to `total` on this street. Kept between the legal minimum and what
+        /// an opponent can still call, and upgraded to all-in when it would commit most of the stack.
         func raise(to total: Double, margin: Double, reasons: [String]) -> Decision {
-            let minRaiseTo = currentBet + max(state.toCall, bb)
-            let target = round(max(total, minRaiseTo))
-            let putIn = target - state.heroCommitted
-            if putIn >= maxPutIn * 0.7 || putIn >= maxPutIn {
-                return Decision(action: .allIn, amount: maxPutIn, raiseTo: state.heroCommitted + maxPutIn, margin: margin, reasons: reasons)
+            guard state.canRaise else {
+                let why = "Nobody left can call a raise, so just \(state.toCall > 0 ? "call" : "check")."
+                return state.toCall > 0 ? call(margin: margin, reasons: reasons + [why]) : Decision(action: .check, margin: margin, reasons: reasons + [why])
             }
+            let heroAll = state.heroCommitted + state.heroStack
+            let minTo = state.minimumRaiseTo, maxTo = state.maximumRaiseTo
+            var target = max(round(total), minTo < heroAll ? roundUp(minTo) : minTo)
+            var reasons = reasons
+            if target >= maxTo {
+                target = maxTo
+                if maxTo < heroAll { reasons.append("That puts them all-in; more would not be called.") }
+            }
+            let putIn = target - state.heroCommitted
+            if maxTo >= heroAll && (putIn >= maxPutIn * 0.7 || putIn >= maxPutIn) {
+                return Decision(action: .allIn, amount: maxPutIn, raiseTo: heroAll, margin: margin, reasons: reasons)
+            }
+            if currentBet == 0 { return Decision(action: .bet, amount: putIn, margin: margin, reasons: reasons) }
             return Decision(action: .raise, amount: putIn, raiseTo: target, margin: margin, reasons: reasons)
         }
 
         func bet(_ amount: Double, margin: Double, reasons: [String]) -> Decision {
-            let size = round(max(amount, bb))
-            if size >= maxPutIn * 0.7 {
-                return Decision(action: .allIn, amount: maxPutIn, margin: margin, reasons: reasons)
-            }
-            return Decision(action: .bet, amount: size, margin: margin, reasons: reasons)
+            raise(to: state.heroCommitted + amount, margin: margin, reasons: reasons)
         }
 
         func call(margin: Double, reasons: [String]) -> Decision {
@@ -292,7 +387,12 @@ public enum Advisor {
         var requiredEquity: Double? {
             guard state.toCall > 0 else { return nil }
             let call = min(state.toCall, state.heroStack)
-            return call / (state.pot + call)
+            return call / (winnablePot(call: call) + call)
+        }
+
+        /// The pot hero can win when calling `call`: chips beyond hero's call go back to whoever put them in.
+        func winnablePot(call: Double) -> Double {
+            state.pot - max(0, min(state.toCall - call, state.pot - call))
         }
 
         func finish(_ d: Decision) -> Recommendation {
@@ -311,7 +411,7 @@ public enum Advisor {
             reasons.append("Equity \(percent(equity.equity)) vs \(state.opponents.count == 1 ? "1 opponent" : "\(state.opponents.count) opponents")\(equity.isExact ? " (exact)" : "").")
             let callEV = requiredEquity.map { _ -> Double in
                 let call = min(state.toCall, state.heroStack)
-                return equity.equity * (state.pot + call) - call
+                return equity.equity * (winnablePot(call: call) + call) - call
             }
             return Recommendation(
                 action: d.action,
@@ -486,9 +586,14 @@ extension HandAnalysis {
             return true
         }
         let ranks = UInt32(cards.reduce(0) { $0 | (1 << $1.rank.rawValue) })
+        let boardRanks = UInt32(board.reduce(0) { $0 | (1 << $1.rank.rawValue) })
         guard HandEvaluator.straightHigh(ranks) == nil else { return false }
         var completing = 0
-        for r in 0..<13 where ranks & (1 << r) == 0 && HandEvaluator.straightHigh(ranks | (1 << r)) != nil { completing += 1 }
+        for r in 0..<13 where ranks & (1 << r) == 0 {
+            guard let high = HandEvaluator.straightHigh(ranks | (1 << r)) else { continue }
+            if let boardOnly = HandEvaluator.straightHigh(boardRanks | (1 << r)), boardOnly >= high { continue }
+            completing += 1
+        }
         return completing >= 2
     }
 }

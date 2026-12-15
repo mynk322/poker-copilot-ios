@@ -43,10 +43,10 @@ public enum Position: String, CaseIterable, Codable, Sendable, Identifiable {
         }
     }
 
-    /// Positions in use at a table of `players` (2...10), in preflop action order.
+    /// Positions in use at a table of `players` (2...9; larger tables use the 9-handed set), in preflop action order.
     public static func positions(forPlayers players: Int) -> [Position] {
-        switch max(2, min(players, 10)) {
-        case 2: return [.smallBlind, .bigBlind] // heads-up: the button posts the small blind
+        switch max(2, min(players, 9)) {
+        case 2: return [.button, .bigBlind] // heads-up: the button posts the small blind and acts last postflop
         case 3: return [.button, .smallBlind, .bigBlind]
         case 4: return [.cutoff, .button, .smallBlind, .bigBlind]
         case 5: return [.hijack, .cutoff, .button, .smallBlind, .bigBlind]
@@ -58,11 +58,16 @@ public enum Position: String, CaseIterable, Codable, Sendable, Identifiable {
     }
 
     /// Position of the seat `seatsAfterButton` places clockwise from the button (0 = button).
+    /// Early seats beyond the nine named positions are all under the gun.
     public static func position(seatsAfterButton offset: Int, players: Int) -> Position {
+        let players = max(2, players)
+        let seat = (offset % players + players) % players
+        if players == 2 { return seat == 0 ? .button : .bigBlind }
+        if seat == 1 { return .smallBlind }
+        if seat == 2 { return .bigBlind }
         let order = positions(forPlayers: players)
-        let n = order.count
-        let buttonIndex = n == 2 ? 0 : n - 3
-        return order[((buttonIndex + offset) % n + n) % n]
+        let index = order.count - 3 - (players - seat) % players
+        return index >= 0 ? order[index] : .utg
     }
 
     /// Postflop acting order: blinds first, button last.

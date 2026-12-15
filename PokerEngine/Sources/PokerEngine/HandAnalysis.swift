@@ -87,8 +87,8 @@ public struct HandAnalysis: Sendable {
                 let holeInSuit = hero.cards.filter { $0.suit == suit }
                 if count == 4 && !holeInSuit.isEmpty {
                     fd = true
-                    let missingHigher = Rank.allCases.reversed().first { r in !(hero.cards + board).contains(Card(r, suit)) }
-                    nfd = holeInSuit.contains { $0.rank == missingHigher }
+                    let nutRank = Rank.allCases.reversed().first { r in !board.contains(Card(r, suit)) }
+                    nfd = holeInSuit.contains { $0.rank == nutRank }
                 }
             }
         }
