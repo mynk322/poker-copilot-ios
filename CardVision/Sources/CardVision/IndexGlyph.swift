@@ -88,8 +88,9 @@ struct IndexGlyph {
         }.sorted { $0.score > $1.score }
         guard let best = ranked.first, best.score >= 0.77 else { return nil }
         let margin = best.score - (ranked.dropFirst().first?.score ?? 0)
-        guard margin >= 0.045 else { return nil }
-        let confidence = min(best.score, 0.52 + 2.5 * margin)
+        guard margin >= 0.03 else { return nil }
+        let confidence = min(best.score, 0.52 + 2.5 * margin,
+                             margin < 0.045 ? CardIndex.minimumConfidence.nextDown : 1)
         return (best.suit, confidence)
     }
 

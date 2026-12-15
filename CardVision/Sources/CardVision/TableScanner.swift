@@ -82,8 +82,11 @@ public struct TableScanner: Sendable {
                 detections.append(CardDetection(card: nil, confidence: max(first.confidence, second.confidence),
                                                 boundingBox: box, issue: .conflictingCorners))
             } else if let best = [first, second].compactMap({ $0 }).max(by: { $0.confidence < $1.confidence }) {
-                detections.append(CardDetection(card: best.card, confidence: best.confidence,
-                                                boundingBox: box, issue: best.confidence >= CardIndex.minimumConfidence
+                let agreement = first?.card == best.card && second?.card == best.card
+                let corroborated = agreement && min(first?.confidence ?? 0, second?.confidence ?? 0) >= 0.595
+                let confidence = corroborated ? max(best.confidence, CardIndex.minimumConfidence) : best.confidence
+                detections.append(CardDetection(card: best.card, confidence: confidence,
+                                                boundingBox: box, issue: confidence >= CardIndex.minimumConfidence
                                                     ? nil : .lowConfidence))
             } else {
                 detections.append(CardDetection(card: nil, confidence: 0,
