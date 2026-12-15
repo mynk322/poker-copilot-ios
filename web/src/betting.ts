@@ -1,0 +1,53 @@
+import { seatPosition } from './types'
+import type { Player, TableState } from './types'
+
+function inferredCommitment(table:TableState,p:Player,seat:number,current:number) {
+  if(p.committed) return p.committed
+  if(table.street===0) {
+    if(['raised','threeBet','fourBet','squeeze','called'].includes(p.preflop || '')) return current
+    if(p.preflop==='limped') return table.bigBlind
+    const pos=seatPosition(table,seat)
+    return pos==='BB' ? table.bigBlind : pos==='SB' || (pos==='BTN' && table.players.length===1) ? table.smallBlind : 0
+  }
+  return ['bet','raised','called'].includes(p.action || '') ? current : 0
+}
+
+export function normalizedTable(table: TableState): TableState {
+  let committed = table.committed || 0
+  let toCall = table.toCall
+  let pot = table.pot
+  const entered = table.players.some(p => p.active && (p.committed || 0)>0)
+  if (table.street === 0) {
+    const pos = seatPosition(table)
+    if (!committed) committed = pos === 'BB' ? table.bigBlind : pos === 'SB' || (pos === 'BTN' && table.players.length === 1) ? table.smallBlind : 0
+    const funded=table.players.some(p=>p.active && p.stack!==0)
+    if (pos!=='BB' && (!entered || funded)) toCall = Math.max(toCall, table.bigBlind - committed)
+  }
+  const top = Math.max(0, ...table.players.filter(p => p.active).map(p => p.committed || 0))
+  toCall = Math.max(toCall, top - committed)
+  pot = Math.max(pot, committed + table.players.reduce((sum,p,i)=>sum+(p.committed || (p.active && table.street===0 && ['unknown','limped'].includes(p.preflop || 'unknown') ? inferredCommitment(table,p,i+1,committed+toCall) : 0)),0))
+  return {...table, committed, toCall, pot}
+}
+export function chipStep(bb: number) {
+  return [1, 0.5, 0.25, 0.1, 0.05, 0.01].find(step => step <= bb / 2 + 1e-9 && Math.abs(bb / step - Math.round(bb / step)) < 1e-6) ?? bb / 2
+}
+export function callPrice(table: TableState) {
+  const call = Math.min(table.toCall, table.stack)
+  const pot = table.pot - Math.max(0, Math.min(table.toCall - call, table.pot - call))
+  return {call, pot, required: call > 0 ? call / (pot + call) : 0}
+}
+export function bettingLimits(table: TableState) {
+  const committed = table.committed || 0
+  const current = committed + table.toCall
+  const opponents = table.players.flatMap((p, i) => p.active ? [{p, in: inferredCommitment(table,p,i+1,current)}] : [])
+  const levels = [...new Set([0,committed,current,...opponents.map(o=>o.in)])].sort((a,b)=>a-b)
+  const lastRaise = Math.max(table.bigBlind,...levels.slice(1).map((x,i)=>x-levels[i]))
+  const all = committed + table.stack
+  const minimum = Math.min(Math.max(current + lastRaise, table.minRaise), all)
+  const deepest = Math.max(0, ...opponents.map(o => o.in + o.p.stack))
+  const maximum = Math.min(all, Math.max(deepest,minimum))
+  const gap=1e-6*Math.max(1,table.bigBlind)
+  const canRaise = table.stack > table.toCall+gap && deepest > current+gap && maximum >= minimum
+  const effectiveStack=Math.max(0,Math.min(table.stack,deepest-committed))
+  return {current, all, minimum, maximum, canRaise, effectiveStack,deepest}
+}

@@ -1,90 +1,11 @@
 import type { Card, TableState } from "./types";
 import { BOARD_COUNT, tableError } from "./types";
 import { decision, opponentRange } from "./native-model";
+import { callPrice, normalizedTable } from "./betting";
 
+import { encode, evaluate, handName } from "./evaluator";
+export { encode, evaluate, handName } from "./evaluator";
 const rankOf = (card: number) => Math.floor(card / 4) + 2;
-export const encode = (c: Card) =>
-  "23456789TJQKA".indexOf(c[0]) * 4 + "shcd".indexOf(c[1]);
-const pack = (category: number, ranks: number[]) =>
-  ranks
-    .slice(0, 5)
-    .reduce((n, r, i) => n + r * 15 ** (4 - i), category * 15 ** 5);
-function straight(ranks: number[]) {
-  const set = new Set(ranks);
-  if (set.has(14)) set.add(1);
-  for (let top = 14; top >= 5; top--)
-    if ([0, 1, 2, 3, 4].every((d) => set.has(top - d))) return top;
-  return 0;
-}
-/** Exact five-to-seven-card ranking; larger numbers win. No Monte Carlo here. */
-export function evaluate(cards: number[]): number {
-  const ranks = cards.map(rankOf).sort((a, b) => b - a);
-  const groups = new Map<number, number>();
-  for (const r of ranks) groups.set(r, (groups.get(r) || 0) + 1);
-  const byCount = [...groups].sort((a, b) => b[1] - a[1] || b[0] - a[0]);
-  const flush = [0, 1, 2, 3]
-    .map((s) =>
-      cards
-        .filter((c) => c % 4 === s)
-        .map(rankOf)
-        .sort((a, b) => b - a),
-    )
-    .find((rs) => rs.length >= 5);
-  const sf = flush && straight(flush);
-  if (sf) return pack(8, [sf]);
-  if (byCount[0][1] === 4)
-    return pack(7, [
-      byCount[0][0],
-      ...ranks.filter((r) => r !== byCount[0][0]).slice(0, 1),
-    ]);
-  if (byCount[0][1] === 3 && byCount[1]?.[1] >= 2)
-    return pack(6, [byCount[0][0], byCount[1][0]]);
-  if (flush) return pack(5, flush);
-  const run = straight(ranks);
-  if (run) return pack(4, [run]);
-  if (byCount[0][1] === 3)
-    return pack(3, [
-      byCount[0][0],
-      ...ranks.filter((r) => r !== byCount[0][0]).slice(0, 2),
-    ]);
-  const pairs = byCount
-    .filter((g) => g[1] === 2)
-    .map((g) => g[0])
-    .sort((a, b) => b - a);
-  if (pairs.length >= 2)
-    return pack(2, [
-      pairs[0],
-      pairs[1],
-      ...ranks.filter((r) => !pairs.slice(0, 2).includes(r)).slice(0, 1),
-    ]);
-  if (pairs.length)
-    return pack(1, [
-      pairs[0],
-      ...ranks.filter((r) => r !== pairs[0]).slice(0, 3),
-    ]);
-  return pack(0, ranks);
-}
-export const HAND_NAMES = [
-  "High card",
-  "One pair",
-  "Two pair",
-  "Three of a kind",
-  "Straight",
-  "Flush",
-  "Full house",
-  "Four of a kind",
-  "Straight flush",
-];
-export const handName = (cards: Card[]) =>
-  cards.length >= 5
-    ? HAND_NAMES[Math.floor(evaluate(cards.map(encode)) / 15 ** 5)]
-    : cards.length === 2
-      ? cards[0][0] === cards[1][0]
-        ? "Pocket pair"
-        : cards[0][1] === cards[1][1]
-          ? "Suited"
-          : "Offsuit"
-      : "Your hand";
 
 export interface Analysis {
   equity: number;
@@ -107,6 +28,8 @@ export function analyze(
 ): Analysis {
   const error = tableError(table);
   if (error) throw new Error(error);
+  if (table.stack === 0) throw new Error("You are already all-in. There is no betting decision; you can still save this hand.");
+  table = normalizedTable(table);
   const hero = table.hero.filter((c): c is Card => !!c).map(encode);
   const board = table.board
     .slice(0, BOARD_COUNT[table.street])
@@ -117,6 +40,11 @@ export function analyze(
     (c) => !known.has(c),
   );
   const opponents = table.players.filter((p) => p.active);
+  const advanced = opponents.filter(p => p.preflop === 'fourBet' || p.preflop === 'squeeze' || (p.preflop === 'threeBet' && (opponents.filter(o=>o.preflop==='threeBet').length > 1 || ((table.committed || 0)+table.toCall >= 20*table.bigBlind && p.stack>0))));
+  const uncertain = advanced.filter(p=>!p.range?.trim());
+  if (table.street === 0 && uncertain.length) throw new Error(`Complex re-raise sequence: enter explicit ranges for ${uncertain.map(p=>p.name).join(', ')} in Betting context. A single action label cannot model a cold 4-bet or large squeeze.`);
+  const riverBettors = opponents.filter(p => ['bet','raised'].includes(p.action || '') && !p.range?.trim());
+  if (table.street === 3 && table.toCall>0 && riverBettors.length) throw new Error(`River value/bluff range needed for ${riverBettors.map(p=>p.name).join(', ')}. Add hands in Betting context; a profile alone cannot infer a polarized river line. A bluff catcher must beat at least ${(callPrice(table).required*100).toFixed(1)}% of the weighted betting range.`);
   const samplers = table.players.flatMap((p, i) => {
     if (!p.active) return [];
     const combos = opponentRange(p, i + 1, table, hero, board);
@@ -132,7 +60,16 @@ export function analyze(
     wins = 0,
     ties = 0;
   let completed = 0;
-  for (let trial = 0; trial < trials; trial++) {
+  const exact = board.length===5 && samplers.length===1;
+  if (exact) {
+    const score=evaluate([...hero,...board]);
+    for (const {a,b,weight} of samplers[0].combos) {
+      const theirs=evaluate([a,b,...board]); completed+=weight;
+      if(theirs===score) {equity+=weight/2; ties+=weight;}
+      else if(theirs<score) {equity+=weight; wins+=weight;}
+    }
+  }
+  for (let trial = 0; !exact && trial < trials; trial++) {
     let hands: number[][] = [],
       used = new Set<number>(),
       valid = false;
@@ -185,13 +122,10 @@ export function analyze(
     }
   }
   if (!completed)
-    throw new Error(
-      "These opponent ranges cannot share a valid deal. Widen a profile or change the actions.",
-    );
+    throw new Error(`Conflicting ranges for ${opponents.map(p=>p.name).join(', ')} cannot produce a shared deal. Review each entered range and the action sequence; do not change actual history to force advice.`);
   equity /= completed;
-  const call = Math.min(table.toCall, table.stack);
-  const required = call > 0 ? call / (table.pot + call) : 0;
-  const callEV = equity * (table.pot + call) - call;
+  const { call, pot, required } = callPrice(table);
+  const callEV = equity * (pot + call) - call;
   const { action, amount, reason } = decision(table, equity, hero, board);
   const suits = board.map((c) => c % 4);
   const paired = new Set(board.map(rankOf)).size < board.length;
@@ -205,16 +139,17 @@ export function analyze(
               ...suits.map((s) => suits.filter((x) => x === s).length),
             ) >= 3
           ? "Flush possible · pay attention to suited ranges."
-          : suits.length >= 3 && new Set(suits).size === suits.length
-            ? "Rainbow board · no immediate flush draw on the flop."
-            : "Two-tone board · suited hands may have a flush draw.";
+          : board.length===5 ? 'No flush is possible on this completed river.'
+            : suits.length >= 3 && new Set(suits).size === suits.length
+              ? `Rainbow ${table.street===1 ? 'flop' : 'turn'} · no immediate flush draw.`
+              : 'Two-tone board · suited hands may have a flush draw.';
   return {
     equity,
     win: wins / completed,
     tie: ties / completed,
-    trials: completed,
+    trials: exact ? samplers[0].combos.length : completed,
     hand: handName(
-      [...table.hero, ...table.board].filter((c): c is Card => !!c),
+      [...table.hero, ...table.board.slice(0, BOARD_COUNT[table.street])].filter((c): c is Card => !!c),
     ),
     required,
     callEV,

@@ -1,5 +1,4 @@
 import {
-  BOARD_COUNT,
   PREFLOP_ACTIONS,
   STREET_ACTIONS,
   STYLES,
@@ -26,8 +25,7 @@ export function validTable(value: unknown): value is TableState {
   if (
     !Number.isInteger(t.street) ||
     t.street < 0 ||
-    t.street > 3 ||
-    t.board.slice(BOARD_COUNT[t.street]).some(Boolean)
+    t.street > 3
   )
     return false;
   const cards = [...t.hero, ...t.board].filter(Boolean);
@@ -35,7 +33,7 @@ export function validTable(value: unknown): value is TableState {
     new Set(cards).size !== cards.length ||
     !Array.isArray(t.players) ||
     t.players.length < 1 ||
-    t.players.length > 8
+    t.players.length > 9
   )
     return false;
   if (
@@ -48,6 +46,8 @@ export function validTable(value: unknown): value is TableState {
         p.name.length <= 30 &&
         STYLES.includes(p.style) &&
         isAmount(p.stack) &&
+        (p.committed === undefined || isAmount(p.committed)) &&
+        (p.range === undefined || (typeof p.range === 'string' && p.range.length <= 4000)) &&
         typeof p.active === "boolean" &&
         (p.preflop === undefined || PREFLOP_ACTIONS.includes(p.preflop)) &&
         (p.action === undefined || STREET_ACTIONS.includes(p.action)),
@@ -69,7 +69,8 @@ export function validTable(value: unknown): value is TableState {
     Number.isInteger(t.dealer) &&
     t.dealer >= 0 &&
     t.dealer <= t.players.length &&
-    typeof t.example === "boolean"
+    typeof t.example === "boolean" &&
+    (t.bettingConfirmed === undefined || typeof t.bettingConfirmed === 'boolean')
   );
 }
 export function readTable(): TableState {
@@ -82,7 +83,7 @@ export function readTable(): TableState {
     return exampleTable();
   }
 }
-export function readHands(): SavedHand[] {
+export function readHands(fallback: SavedHand[] = []): SavedHand[] {
   try {
     const h: unknown = JSON.parse(
       localStorage.getItem("river.web.hands.v1") || "[]",
@@ -101,7 +102,7 @@ export function readHands(): SavedHand[] {
           .slice(0, 100)
       : [];
   } catch {
-    return [];
+    return fallback;
   }
 }
 export function persist(key: "table" | "hands", value: unknown) {

@@ -30,7 +30,7 @@ test('free action checks or bets, never folds; pot odds and EV use capped call',
   const t = exampleTable(); t.toCall = 0
   assert.ok(['Check', 'Bet'].includes(analyze(t, 200, seeded()).action))
   t.toCall = 90; t.stack = 10; t.pot = 30
-  const a = analyze(t, 200, seeded()); assert.equal(a.required, .25); assert.ok(Math.abs(a.callEV - (a.equity * 40 - 10)) < 1e-10); assert.ok(a.amount <= 10)
+  const a = analyze(t, 200, seeded()); assert.equal(a.required, .5); assert.ok(Math.abs(a.callEV - (a.equity * 20 - 10)) < 1e-10); assert.ok(a.amount <= 10)
 })
 test('invalid and duplicate cards cannot be analyzed', () => {
   const t = exampleTable(); t.hero[1] = null; assert.throws(() => analyze(t), /hole cards/)

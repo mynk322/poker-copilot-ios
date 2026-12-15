@@ -42,8 +42,8 @@ test('native preflop references: premium open, position, 3-bet, weak ace, set mi
 test('native postflop references: value, river aggression, draw call, multiway check and continuation bet', () => {
   const value = run(spot('AhKh', 'Qh7h2h', 'BTN', 12, 0, [{...regular, style: 'Recreational', action: 'checked'}]))
   assert.equal(value.action, 'Bet'); assert.ok(value.amount > 6)
-  assert.equal(run(spot('AhKh', 'Qh7h2h9c3s', 'BTN', 60, 20, [regular], {stack: 300})).action, 'Raise')
-  assert.equal(run(spot('6c5c', 'AsKd9h2sJd', 'BTN', 80, 60, [{...regular, style: 'Tight'}])).action, 'Fold')
+  assert.equal(run(spot('AhKh', 'Qh7h2h9c3s', 'BTN', 60, 20, [{...regular,range:'AA,KK,QQ,JJ,TT,99,88,77,AKs,AQs,KQs'}], {stack: 300})).action, 'Raise')
+  assert.equal(run(spot('6c5c', 'AsKd9h2sJd', 'BTN', 80, 60, [{...regular, style: 'Tight',range:'AA,KK,QQ,JJ,TT,99,88,77,AKs,AQs,KQs'}])).action, 'Fold')
   const draw = run(spot('Jh9h', 'Ah7h2c', 'BTN', 16, 4, [regular]))
   assert.equal(draw.action, 'Call'); assert.equal(draw.required, 0.2)
   assert.equal(draw.callEV, draw.equity * 20 - 4)
@@ -55,7 +55,7 @@ test('native short-stack references: value shove and capped all-in call', () => 
   const shove = run(spot('QsQd', 'Qh8c3d', 'BTN', 40, 15, [regular], {stack: 30}))
   assert.equal(shove.action, 'All-in'); assert.equal(shove.amount, 30)
   const call = run(spot('AhAd', 'Kc8c3d', 'BTN', 200, 150, [regular], {stack: 50}))
-  assert.equal(call.action, 'All-in'); assert.equal(call.amount, 50); assert.equal(call.required, 0.2)
+  assert.equal(call.action, 'All-in'); assert.equal(call.amount, 50); assert.equal(call.required, 1/3)
 })
 test('native draw analysis: nine flush outs and fifteen combined flush/straight outs', () => {
   assert.equal(drawInfo(['Jh','9h'].map(encode), ['Ah','7h','2c'].map(encode)).outs, 9)
