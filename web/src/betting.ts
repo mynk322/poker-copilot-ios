@@ -32,8 +32,13 @@ export function repositionTable(table: TableState, dealer: number, players = tab
   if (dealer === table.dealer && players.length === table.players.length) return {...table, players}
   const next = {...table, dealer, players, bettingConfirmed: false}
   if (table.street !== 0) return next
-  const blind = (t: TableState) => seatPosition(t) === 'BB' ? t.bigBlind : seatPosition(t) === 'SB' || (seatPosition(t) === 'BTN' && t.players.length === 1) ? t.smallBlind : 0
-  // A posted blind follows the position; voluntary contributions remain entered.
+  const blind = (t: TableState, seat = 0) => seatPosition(t,seat) === 'BB' ? t.bigBlind : seatPosition(t,seat) === 'SB' || (seatPosition(t,seat) === 'BTN' && t.players.length === 1) ? t.smallBlind : 0
+  // Posted blinds follow every position; voluntary contributions remain entered.
+  next.players = players.map((p,i) => {
+    const oldSeat = table.players.findIndex(previous => previous.id === p.id) + 1
+    return oldSeat > 0 && (p.preflop || 'unknown') === 'unknown' && p.committed && p.committed === blind(table,oldSeat)
+      ? {...p, committed: blind(next,i+1)} : p
+  })
   if ((table.committed || 0) !== blind(table)) return next
   const committed = blind(next)
   return {...next, committed, toCall: Math.max(0, (table.committed || 0) + table.toCall - committed)}

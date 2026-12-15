@@ -71,6 +71,16 @@ test('rotating the dealer or changing seat count moves inferred blinds but prese
   assert.equal(repositionTable(x,0).board,x.board);
   assert.equal(normalizedTable(repositionTable(sb,0,[...sb.players,{...sb.players[0],id:'extra'}])).committed,0);
 })
+test('dealer swaps move both explicitly posted blinds without inventing a second big blind',()=>{
+  const x=t(); x.street=0; x.pot=0; x.toCall=0; x.committed=0;
+  x.players[0].committed=2; x.players[0].preflop='unknown';
+  const posted=normalizedTable(x); assert.equal(posted.pot,3);
+  const swapped=normalizedTable(repositionTable(posted,1));
+  assert.equal(swapped.committed,2); assert.equal(swapped.players[0].committed,1);
+  assert.equal(swapped.toCall,0); assert.equal(swapped.pot,3);
+  posted.players[0].preflop='called';
+  assert.equal(normalizedTable(repositionTable(posted,1)).pot,4);
+})
 test('X01 street changes reset betting but never discard later review cards', () => {
   const x=t(); x.street=3; x.board=['Qh','8c','2s','7d','Jd']; x.toCall=8; x.committed=4; x.players[0].action='bet'; x.players[0].committed=12
   const flop=moveStreet(x,1); assert.equal(flop.toCall,0); assert.equal(flop.committed,0); assert.equal(flop.players[0].committed,0); assert.equal(flop.players[0].action,'none')
