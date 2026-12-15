@@ -27,3 +27,43 @@ On iOS, `TablePhotoPicker(onResult:label:)` wraps the system picker and returns 
 - Player count is a **visible people estimate**, from face and upper-body detections. Frame everyone you want counted; the photographer, hidden players and off-frame seats cannot be inferred, and spectators can be counted. No estimate is returned without a detected person. Always let the user confirm the actual number playing.
 
 Run the synthetic photo and unit tests with `swift test --package-path CardVision` from the repository root. These do not establish accuracy on real photos.
+
+## Real-photo benchmarks
+
+The default Vision scanner is **not reliable enough to fill in a poker hand automatically**. On these held-out photos, it missed most cards and sometimes accepted an identity not present in the annotations. Use photo results as suggestions and keep manual entry available.
+
+| Held-out photo set | Photos | Card precision / recall | Localization recall | False-card rate | Exact photo | Scan p50 / p95 |
+| --- | ---: | --- | --- | --- | --- | --- |
+| RF100 poker cards | 128 | 64.7% (22/34) / 4.0% (22/545) | 35.6% (194/545) | 35.3% (12/34) | 0/128 | 1,263 / 3,365 ms |
+| Kostadinov (hearts only) | 11 | n/a (no accepted predictions) / 0/37 | 2.7% (1/37) | n/a | 1/11 (empty annotation) | 383 / 1,579 ms |
+| Wikimedia Commons poker tables | 12 | n/a | n/a | n/a | n/a | 3,065 / 5,318 ms |
+
+The Commons smoke set has sparse labels: exact hole pair **0/1**, exact board **0/1**, and exact visible-player count **0/3** (all three counts estimated; mean absolute error 1.67 people). This is not enough data to estimate layout or player-count accuracy reliably. None of these latency measurements are from an iPhone; they are macOS 26.6.2 VM timings including image decode, recognition and layout, excluding disk reads and model loading. Concurrent workloads can affect them. Glare, occlusion, steep angles, small cards and people outside the frame remain limitations.
+
+Precision and recall count one-to-one matches with the same identity and box IoU of at least 0.5, excluding detections flagged uncertain. Localization recall also counts uncertain detections without requiring an identity. The false-card rate is the share of accepted predictions whose identity is absent from the photo's labels; a prediction on the wrong box is still a precision error even if that identity appears elsewhere in the photo. Exact photo requires all annotated cards and no extra accepted predictions. Hole cards are compared unordered, the board left to right.
+
+From `CardVision/` on macOS (Python 3 and Xcode Swift), download and run:
+
+```sh
+python3 Benchmarks/download_rf100.py test
+python3 Benchmarks/download_kostadinov.py
+python3 Benchmarks/download_commons.py
+swift run -c release CardVisionEval .benchmark-data/rf100/test/benchmark.json
+swift run -c release CardVisionEval .benchmark-data/kostadinov/benchmark.json
+swift run -c release CardVisionEval .benchmark-data/commons/benchmark.json
+```
+
+- [LibreYOLO RF100 poker-cards-cxcvz](https://huggingface.co/datasets/LibreYOLO/poker-cards-cxcvz/tree/34c99d732c18ce7e8dc68fb25e306d1e8c52984e), CC BY 4.0: the pinned export has 964 train, 193 validation and 128 test photos. The downloader converts YOLO boxes and omits the extraneous class `59`. The test split had no byte-identical images in train or validation; this does not establish source/session independence.
+- [Teodor Kostadinov's playing-card detector dataset](https://github.com/TeogopK/Playing-Cards-Object-Detection/tree/6da007263c51cf5a44a3c06ea840030ff72ce678), CC0: use only its pinned real test split; its labels cover hearts, not all 52 cards.
+- [Wikimedia Commons smoke set](Benchmarks/commons.json): credits, licenses and file pages are listed per image; manually supplied layout and player counts cover only the labeled photos.
+
+Downloads and local models are ignored by Git. To experiment with a Create ML detector, download only train/validation for fitting and threshold selection; keep the test images for the final evaluation:
+
+```sh
+python3 Benchmarks/download_rf100.py train valid
+swift Benchmarks/train_detector.swift .benchmark-data/rf100 .benchmark-data/rf100/CardDetector.mlmodel 1500
+swift run -c release CardVisionEval .benchmark-data/rf100/valid/benchmark.json \
+  .benchmark-data/rf100/CardDetector.mlmodel 0.65
+```
+
+The threshold shown is an example, not a recommendation. After choosing it on validation, run the same evaluator with the test manifest and the fixed threshold. The optional detector is benchmark-only; no model is bundled and no model-backed accuracy improvement has been established.

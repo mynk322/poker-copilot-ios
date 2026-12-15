@@ -4,7 +4,14 @@ import ImageIO
 import Vision
 
 public struct TableScanner: Sendable {
-    public init() {}
+    private let model: ModelCards?
+
+    public init() { model = nil }
+
+    @_spi(Benchmarking)
+    public init(modelURL: URL, minimumConfidence: Float) throws {
+        model = try ModelCards(url: modelURL, minimumConfidence: minimumConfidence)
+    }
 
     public func scan(
         image: CGImage, orientation: CGImagePropertyOrientation = .up
@@ -16,7 +23,7 @@ public struct TableScanner: Sendable {
         try await Self.background {
             let context = CIContext(options: [.cacheIntermediates: false])
             let prepared = try Self.prepare(ciImage, orientation: orientation, context: context)
-            return try Self.analyze(prepared, context: context)
+            return try analyze(prepared, context: context)
         }
     }
 
@@ -30,7 +37,7 @@ public struct TableScanner: Sendable {
                   ] as CFDictionary) else {
                 throw ScanError.invalidImage
             }
-            return try Self.analyze(image, context: CIContext(options: [.cacheIntermediates: false]))
+            return try analyze(image, context: CIContext(options: [.cacheIntermediates: false]))
         }
     }
 
@@ -70,7 +77,16 @@ public struct TableScanner: Sendable {
         }
     }
 
-    private static func analyze(_ image: CGImage, context: CIContext) throws -> ScanResult {
+    private func analyze(_ image: CGImage, context: CIContext) throws -> ScanResult {
+        if let model {
+            let cards = try model.detect(in: image)
+            try Task.checkCancellation()
+            return TableLayout.summarize(cards, people: PlayerCounter.estimate(in: image))
+        }
+        return try Self.analyzeRectangles(image, context: context)
+    }
+
+    private static func analyzeRectangles(_ image: CGImage, context: CIContext) throws -> ScanResult {
         let rectangles = VNDetectRectanglesRequest()
         rectangles.maximumObservations = 16
         rectangles.minimumSize = 0.035

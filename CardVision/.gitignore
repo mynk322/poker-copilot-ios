@@ -1,2 +1,4 @@
 .build/
 .swiftpm/
+.benchmark-data/
+__pycache__/
