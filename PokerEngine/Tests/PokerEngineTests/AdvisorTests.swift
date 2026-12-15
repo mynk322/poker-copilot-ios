@@ -215,6 +215,15 @@ final class AdvisorTests: XCTestCase {
         XCTAssertEqual(called.minimumRaiseTo, 24)
     }
 
+    func testUnenteredRaiseBeforeAShortAllInKeepsAFullRaise() {
+        // Hero bet 10, a raise to 30 had no amount entered, a caller put in 30 and a short all-in made it 32.
+        let state = GameState(hero: HoleCards("AsKd")!, board: Card.parseList("Kc8c2h")!, heroPosition: .button,
+            opponents: [Opponent(streetAction: .raised), Opponent(streetAction: .called, committed: 30),
+                        Opponent(streetAction: .raised, stack: 0, committed: 32)],
+            pot: 120, toCall: 22, heroCommitted: 10, heroStack: 200, bigBlind: 2)
+        XCTAssertEqual(state.minimumRaiseTo, 52, "the last full raise was 20")
+    }
+
     func testShortAllInLimpDoesNotInflateThePot() {
         // The button limped all-in for 0.5; with no amount entered the 3.50 pot must stand.
         let state = GameState(hero: HoleCards("AsKd")!, heroPosition: .smallBlind,

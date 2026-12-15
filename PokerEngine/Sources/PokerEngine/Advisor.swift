@@ -172,11 +172,11 @@ public struct GameState: Codable, Sendable, Equatable {
         // The largest step between bet levels is the last full raise; a short all-in does not shrink it.
         let levels = Set(opponents.map { s.committed(of: $0) } + [s.heroCommitted, 0, bet]).filter { $0 <= bet }.sorted()
         var lastRaise = zip(levels, levels.dropFirst()).map { $1 - $0 }.max() ?? 0
-        // A raiser with chips behind made a full raise over the bet before it, which every funded level below
-        // was already in; that caps the last raise even when bets between them were never entered.
+        // A raiser with chips behind and an entered amount made a full raise over the bet before it, which every
+        // funded level below was already in; that caps the last raise even when bets between them were never entered.
         let raised = opponents.contains { o in
             let raise = board.isEmpty ? [.raised, .threeBet].contains(o.preflopAction) : o.streetAction == .raised
-            return raise && o.stack != 0 && s.committed(of: o) == bet && bet > s.heroCommitted
+            return raise && o.stack != 0 && o.committed > 0 && o.committed == bet && bet > s.heroCommitted
         }
         if raised {
             let below = opponents.filter { $0.stack != 0 }.map { s.committed(of: $0) } + [s.heroCommitted]
