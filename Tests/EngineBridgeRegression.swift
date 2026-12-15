@@ -17,6 +17,7 @@ struct EngineBridgeRegression {
         precondition(game.hero == HoleCards("AsQs")!)
         precondition(game.board == PokerEngine.Card.parseList("Qh8c2s")!, "Future board cards must not leak into Flop equity")
         precondition(game.opponents.count == 4 && game.opponents[0].profile.style == .rock)
+        precondition(game.tableSize == 6, "Folded seats must still count toward the dealt table size")
         precondition(game.opponents[0].preflopAction == .raised && game.opponents[0].streetAction == .bet)
         precondition(game.heroCommitted == 4 && game.heroIsPreflopAggressor)
         precondition(game.pot == 24 && game.toCall == 8 && game.heroStack == 200)
@@ -66,7 +67,7 @@ struct EngineBridgeRegression {
         table.smallBlind = 1
         table.bigBlind = 2
         let headsUp = table.engineState!
-        precondition(headsUp.heroPosition == .button && headsUp.opponents[0].position == .bigBlind)
+        precondition(headsUp.tableSize == 2 && headsUp.heroPosition == .button && headsUp.opponents[0].position == .bigBlind)
         precondition(headsUp.heroCommitted == 1 && headsUp.toCall == 1, "A busted third seat must not change heads-up blind posting")
         table.players[1].stack = 0
         table.players[1].committed = 1.5

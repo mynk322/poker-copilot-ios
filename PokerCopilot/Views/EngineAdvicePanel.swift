@@ -149,7 +149,7 @@ extension TableState {
                          heroPosition: position,
                          opponents: opponents, pot: pot, toCall: toCall,
                          heroCommitted: investment, heroStack: heroStack, bigBlind: bigBlind,
-                         smallBlind: smallBlind, heroIsPreflopAggressor: heroWasPreflopAggressor ?? false).normalized
+                         smallBlind: smallBlind, tableSize: count, heroIsPreflopAggressor: heroWasPreflopAggressor ?? false).normalized
     }
 }
 
