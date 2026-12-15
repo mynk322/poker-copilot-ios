@@ -37,6 +37,22 @@ test("keeps the river board when a distant sixth card is aligned with it", () =>
   assert.equal(assignCards([...cards, card("8s", 0.665, 0.44)]).board.length, 0);
 });
 
+test("keeps the missing slot despite aligned outliers beyond the board", () => {
+  const result = assignCards([
+    card("3s", 0.36, 0.44), card("Th", 0.425, 0.44),
+    card("2d", 0.555, 0.44), card("5c", 0.62, 0.44),
+    card("8s", 0.83, 0.44), card("8d", 0.895, 0.44),
+  ]);
+  assert.deepEqual(result.board.map((read) => read?.card ?? null), ["3s", "Th", null, "2d", "5c"]);
+});
+
+test("does not treat either side of one missing slot in an overlong row as a flop", () => {
+  const cards = ["3s", "Th", "Jh", "2d", "5c", "8s"];
+  const result = assignCards(cards.map((code, i) => card(code, 0.31 + (i < 3 ? i : i + 1) * 0.065, 0.44)));
+  assert.deepEqual(result.board, []);
+  assert.equal(result.unassignedCards.length, 6);
+});
+
 test("does not assign part of a fan or Omaha-style four-card group to the hero", () => {
   const result = assignCards(["As", "2s", "3s", "4s"].map((code, i) => card(code, 0.39 + i * 0.06, 0.78)));
   assert.equal(result.holeCards.length, 0);
