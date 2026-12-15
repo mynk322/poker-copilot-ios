@@ -35,7 +35,7 @@ export const HAND_RANKINGS: HandRanking[] = [
     name: "Four of a kind",
     tag: "4 of a kind",
     summary:
-      "Four cards of matching rank plus one kicker. Higher quads win.",
+      "Four cards of matching rank plus one kicker. Higher quads win, then kicker.",
     cards: ["Qs", "Qh", "Qd", "Qc", "9s"],
     activeCount: 4,
   },
@@ -44,7 +44,7 @@ export const HAND_RANKINGS: HandRanking[] = [
     name: "Full house",
     tag: "Trips + pair",
     summary:
-      "Three of a kind paired with a separate pair. Higher trips break ties.",
+      "Three of a kind paired with a separate pair. Higher trips win, then higher pair.",
     cards: ["Ks", "Kh", "Kd", "7c", "7d"],
     activeCount: 5,
     groupSplit: 3,
@@ -54,7 +54,7 @@ export const HAND_RANKINGS: HandRanking[] = [
     name: "Flush",
     tag: "5 same suit",
     summary:
-      "Any five cards of the same suit, not in sequence. Highest card breaks ties.",
+      "Any five cards of the same suit, not in sequence. Compare highest card down to the fifth.",
     cards: ["Ad", "Jd", "9d", "6d", "3d"],
     activeCount: 5,
   },
@@ -72,7 +72,7 @@ export const HAND_RANKINGS: HandRanking[] = [
     name: "Three of a kind",
     tag: "3 of a kind",
     summary:
-      "Three cards of the same rank plus two kickers. Highest set wins.",
+      "Three cards of the same rank plus two kickers. Higher set wins, then kickers.",
     cards: ["8s", "8h", "8d", "Kc", "4s"],
     activeCount: 3,
   },
@@ -81,7 +81,7 @@ export const HAND_RANKINGS: HandRanking[] = [
     name: "Two pair",
     tag: "2 pairs",
     summary:
-      "Two different pairs plus one kicker. Higher top pair wins ties.",
+      "Two different pairs plus one kicker. Higher top pair wins, then second pair, then kicker.",
     cards: ["Js", "Jh", "5d", "5c", "As"],
     activeCount: 4,
     groupSplit: 2,
@@ -91,7 +91,7 @@ export const HAND_RANKINGS: HandRanking[] = [
     name: "One pair",
     tag: "1 pair",
     summary:
-      "Two cards of the same rank plus three kickers. Higher pair wins.",
+      "Two cards of the same rank plus three kickers. Higher pair wins, then kickers.",
     cards: ["Ts", "Th", "Ad", "7c", "3s"],
     activeCount: 2,
   },
