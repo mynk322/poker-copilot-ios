@@ -292,7 +292,12 @@ public enum Advisor {
         var requiredEquity: Double? {
             guard state.toCall > 0 else { return nil }
             let call = min(state.toCall, state.heroStack)
-            return call / (state.pot - (state.toCall - call) + call)
+            return call / (winnablePot(call: call) + call)
+        }
+
+        /// The pot hero can win when calling `call`: chips beyond hero's call go back to whoever put them in.
+        func winnablePot(call: Double) -> Double {
+            state.pot - max(0, min(state.toCall - call, state.pot - call))
         }
 
         func finish(_ d: Decision) -> Recommendation {
@@ -311,7 +316,7 @@ public enum Advisor {
             reasons.append("Equity \(percent(equity.equity)) vs \(state.opponents.count == 1 ? "1 opponent" : "\(state.opponents.count) opponents")\(equity.isExact ? " (exact)" : "").")
             let callEV = requiredEquity.map { _ -> Double in
                 let call = min(state.toCall, state.heroStack)
-                return equity.equity * (state.pot - (state.toCall - call) + call) - call
+                return equity.equity * (winnablePot(call: call) + call) - call
             }
             return Recommendation(
                 action: d.action,

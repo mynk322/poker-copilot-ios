@@ -205,6 +205,13 @@ final class AdvisorTests: XCTestCase {
         XCTAssertFalse(narrowed.combos(excluding: CardSet(board + dead)).isEmpty)
     }
 
+    func testShortBigBlindKeepsPotOddsBelowOne() throws {
+        let shortBlind = Opponent(profile: .unknown, position: .bigBlind)
+        let r = try advise("AsKs", position: .utg, opponents: [shortBlind], pot: 1.5, toCall: 2, stack: 0.4)
+        XCTAssertEqual(r.action, .allIn)
+        XCTAssertLessThanOrEqual(r.requiredEquity ?? 1, 0.5 + 1e-9)
+    }
+
     func testPositionsForTableSizes() {
         XCTAssertEqual(Position.positions(forPlayers: 6), [.lojack, .hijack, .cutoff, .button, .smallBlind, .bigBlind])
         XCTAssertEqual(Position.positions(forPlayers: 9).count, 9)
