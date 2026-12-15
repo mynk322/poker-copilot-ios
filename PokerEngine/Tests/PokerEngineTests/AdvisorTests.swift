@@ -150,6 +150,14 @@ final class AdvisorTests: XCTestCase {
         XCTAssertEqual(state.currentBet, 2)
     }
 
+    func testShortBlindDoesNotInflateThePot() throws {
+        let shortBB = Opponent(position: .bigBlind, stack: 0, committed: 0.4)
+        let state = GameState(hero: HoleCards("7d2c")!, heroPosition: .button, opponents: [shortBB],
+                              pot: 1.4, toCall: 0.4, heroCommitted: 0, heroStack: 100, bigBlind: 2)
+        XCTAssertEqual(state.normalized.pot, 1.4, accuracy: 1e-9)
+        XCTAssertEqual(state.normalized.toCall, 0.4, accuracy: 1e-9)
+    }
+
     func testBigBlindRaiseCountsThePostedBlind() throws {
         let limpers = [Opponent(position: .button, preflopAction: .limped), Opponent(position: .cutoff, preflopAction: .limped)]
         let r = try advise("AsAh", position: .bigBlind, opponents: limpers, pot: 7, toCall: 0)

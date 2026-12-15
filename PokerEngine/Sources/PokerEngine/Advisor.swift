@@ -99,15 +99,16 @@ public struct GameState: Codable, Sendable, Equatable {
     /// recorded in an opponent's `committed` must be called.
     public var normalized: GameState {
         var s = self
+        let topBet = opponents.map(\.committed).max() ?? 0
         if board.isEmpty {
-            s.pot = max(pot, smallBlind + bigBlind)
             if heroCommitted == 0 {
                 s.heroCommitted = heroPosition == .bigBlind ? bigBlind : (heroPosition == .smallBlind ? smallBlind : 0)
             }
-            if heroPosition != .bigBlind { s.toCall = max(s.toCall, bigBlind - s.heroCommitted) }
+            // Without entered bets, every seat but the big blind owes at least the big blind.
+            if heroPosition != .bigBlind && topBet == 0 { s.toCall = max(s.toCall, bigBlind - s.heroCommitted) }
         }
-        let topBet = opponents.map(\.committed).max() ?? 0
         s.toCall = max(s.toCall, topBet - s.heroCommitted)
+        s.pot = max(s.pot, s.heroCommitted + opponents.reduce(0) { $0 + $1.committed })
         return s
     }
 
