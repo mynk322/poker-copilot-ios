@@ -62,9 +62,19 @@ struct TableState: Codable, Hashable {
     var isExample = true
     var heroCommitted: Double? = nil
     var heroWasPreflopAggressor: Bool? = nil
+    var participatingSeats: [Int] {
+        [0] + players.enumerated().compactMap { $0.element.stack > 0 || $0.element.isInHand ? $0.offset + 1 : nil }
+    }
+    var effectiveDealerSeat: Int { participatingSeats.first(where: { $0 >= dealerSeat }) ?? 0 }
+    func seatsAfterButton(_ seat: Int) -> Int? {
+        let seats = participatingSeats
+        guard let index = seats.firstIndex(of: seat), let dealer = seats.firstIndex(of: effectiveDealerSeat) else { return nil }
+        return (index - dealer + seats.count) % seats.count
+    }
     var heroPosition: String {
-        let count = players.count + 1
-        let distance = (count - dealerSeat) % count
+        let count = participatingSeats.count
+        let distance = seatsAfterButton(0) ?? 0
+        if count == 1 { return "BTN" }
         if count == 2 { return distance == 0 ? "BTN / SB" : "BB" }
         let positions: [String]
         switch count {
@@ -117,6 +127,7 @@ final class TableStore: ObservableObject {
             table.players[index].streetAction = nil
             table.players[index].committed = nil
         }
+        table.dealerSeat = table.effectiveDealerSeat
     }
     func setBoard(_ cards: [PlayingCard?]) {
         guard cards.count == 5 else { return }

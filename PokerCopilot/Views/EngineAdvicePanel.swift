@@ -127,15 +127,15 @@ extension TableState {
     var engineState: GameState? {
         guard isReady, let hand = HoleCards(hero.compactMap { $0?.id }.joined()),
               let community = PokerEngine.Card.parseList(board.prefix(street.cardCount).compactMap { $0?.id }.joined()) else { return nil }
-        let count = players.count + 1
+        let count = participatingSeats.count
         func blind(_ seat: Position) -> Double {
             seat == .smallBlind || (count == 2 && seat == .button) ? smallBlind : seat == .bigBlind ? bigBlind : 0
         }
-        let position = Position.position(seatsAfterButton: (count - dealerSeat) % count, players: count)
+        let position = Position.position(seatsAfterButton: seatsAfterButton(0) ?? 0, players: count)
         let enteredInvestment = heroCommitted ?? 0
         let investment = street == .preflop && enteredInvestment == 0 ? blind(position) : enteredInvestment
         let opponents = players.enumerated().filter { $0.element.isInHand }.map { index, player in
-            let opponentPosition = Position.position(seatsAfterButton: (index + 1 - dealerSeat + count) % count, players: count)
+            let opponentPosition = Position.position(seatsAfterButton: seatsAfterButton(index + 1) ?? 0, players: count)
             let preflopAction = PreflopAction(rawValue: player.preflopAction ?? "unknown") ?? .unknown
             let entered = player.committed ?? 0
             let committed = street == .preflop && entered == 0 && preflopAction == .unknown ? blind(opponentPosition) : entered

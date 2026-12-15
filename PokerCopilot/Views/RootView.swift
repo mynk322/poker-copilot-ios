@@ -192,11 +192,11 @@ struct PokerTableView: View {
                             ZStack(alignment: .bottomTrailing) {
                                 Circle().fill(Palette.canvas).frame(width: 39, height: 39).overlay(Circle().stroke(Palette.line, lineWidth: 1))
                                     .overlay(Text(String(player.name.prefix(1)).uppercased()).font(.system(size: 13, weight: .semibold)).foregroundStyle(Palette.green))
-                                if table.dealerSeat == index + 1 { Text("D").font(.system(size: 8, weight: .bold)).foregroundStyle(Palette.green).frame(width: 16, height: 16).background(.white, in: Circle()).overlay(Circle().stroke(Palette.gold, lineWidth: 1)).offset(x: 4, y: 1) }
+                                if table.effectiveDealerSeat == index + 1 { Text("D").font(.system(size: 8, weight: .bold)).foregroundStyle(Palette.green).frame(width: 16, height: 16).background(.white, in: Circle()).overlay(Circle().stroke(Palette.gold, lineWidth: 1)).offset(x: 4, y: 1) }
                             }
                             VStack(spacing: 2) {
                                 Text(player.name).font(.system(size: 9, weight: .semibold)).lineLimit(1).foregroundStyle(Palette.ink)
-                                Text(player.isInHand ? player.style.rawValue : "Folded").font(.system(size: 7)).foregroundStyle(Palette.muted)
+                                Text(player.isInHand ? player.style.rawValue : player.stack == 0 ? "Sitting out" : "Folded").font(.system(size: 7)).foregroundStyle(Palette.muted)
                             }.padding(.horizontal, 5).padding(.vertical, 4).background(Palette.canvas, in: RoundedRectangle(cornerRadius: 6))
                         }.frame(width: 67)
                     }.buttonStyle(.plain).position(point).accessibilityLabel("\(player.name), \(player.style.rawValue), \(player.isInHand ? "in hand" : "folded"). Edit player")
@@ -204,7 +204,7 @@ struct PokerTableView: View {
                 HStack(spacing: 4) {
                     Circle().fill(Palette.green).frame(width: 5, height: 5)
                     Text("YOU").font(.system(size: 8, weight: .bold)).tracking(1)
-                    if table.dealerSeat == 0 { Text("· D").font(.system(size: 8, weight: .bold)) }
+                    if table.effectiveDealerSeat == 0 { Text("· D").font(.system(size: 8, weight: .bold)) }
                 }.foregroundStyle(Palette.green).padding(.horizontal, 10).padding(.vertical, 6).background(Palette.canvas, in: Capsule()).position(x: size.width / 2, y: size.height - 19)
             }
         }.frame(height: 305)

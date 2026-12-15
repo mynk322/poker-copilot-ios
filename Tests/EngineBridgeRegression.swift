@@ -58,6 +58,16 @@ struct EngineBridgeRegression {
                 precondition(table.heroPosition == position.shortName || (count == 2 && table.heroPosition == "BTN / SB" && position == .button), "UI and engine positions must agree")
             }
         }
+        table.players = [TablePlayer(name: "Busted", stack: 0, isInHand: false), TablePlayer(name: "Active")]
+        table.street = .preflop
+        table.dealerSeat = 0
+        table.heroCommitted = 0
+        table.toCall = 0
+        table.smallBlind = 1
+        table.bigBlind = 2
+        let headsUp = table.engineState!
+        precondition(headsUp.heroPosition == .button && headsUp.opponents[0].position == .bigBlind)
+        precondition(headsUp.heroCommitted == 1 && headsUp.toCall == 1, "A busted third seat must not change heads-up blind posting")
         print("Engine bridge passed: card codes, future-card isolation, styles/actions, folds, position, amounts, and advice")
     }
 }
