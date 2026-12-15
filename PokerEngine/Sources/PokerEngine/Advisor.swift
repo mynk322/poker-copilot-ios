@@ -172,7 +172,11 @@ public struct GameState: Codable, Sendable, Equatable {
         // The largest step between bet levels is the last full raise; a short all-in does not shrink it.
         // Preflop the big blind is the first bet level, even when the big blind has since folded.
         let blind = board.isEmpty ? [bigBlind] : []
-        let levels = Set(opponents.map { s.committed(of: $0) } + [s.heroCommitted, 0, bet] + blind)
+        // A call for less all-in is not a bet level: it may have come after the raise it splits.
+        let shortCall = { (o: Opponent) in
+            o.stack == 0 && (board.isEmpty ? [.called, .limped].contains(o.preflopAction) : o.streetAction == .called)
+        }
+        let levels = Set(opponents.filter { !shortCall($0) }.map { s.committed(of: $0) } + [s.heroCommitted, 0, bet] + blind)
             .filter { $0 <= bet }.sorted()
         var lastRaise = zip(levels, levels.dropFirst()).map { $1 - $0 }.max() ?? 0
         // A raiser with chips behind made a full raise over the bet before it, which every funded level below was

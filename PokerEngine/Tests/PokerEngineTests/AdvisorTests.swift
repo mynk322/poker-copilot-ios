@@ -246,6 +246,16 @@ final class AdvisorTests: XCTestCase {
         XCTAssertEqual(state.minimumRaiseTo, 14)
     }
 
+    func testShortCallDoesNotSplitTheOpeningRaise() {
+        // At 1/2 the big blind posted 1 all-in, the open was to 6 and a short call for 5 came after it.
+        let state = GameState(hero: HoleCards("AsAh")!, heroPosition: .button,
+            opponents: [Opponent(position: .bigBlind, stack: 0, committed: 1),
+                        Opponent(position: .utg, preflopAction: .raised, stack: 3, committed: 6),
+                        Opponent(position: .cutoff, preflopAction: .called, stack: 0, committed: 5)],
+            pot: 12, toCall: 6, heroStack: 200, bigBlind: 2)
+        XCTAssertEqual(state.minimumRaiseTo, 10, "the open was a raise of 4")
+    }
+
     func testShortAllInLimpDoesNotInflateThePot() {
         // The button limped all-in for 0.5; with no amount entered the 3.50 pot must stand.
         let state = GameState(hero: HoleCards("AsKd")!, heroPosition: .smallBlind,
