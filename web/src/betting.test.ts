@@ -106,6 +106,14 @@ test('folded blind chips stay in the pot when positions change',()=>{
   const moved=repositionTable(x,2);
   assert.equal(moved.pot,50); assert.equal(normalizedTable(moved).pot,50);
 })
+test('position edits do not copy an opponent bet into the call field before a later fold',()=>{
+  const x=t(); x.street=0; x.dealer=0; x.toCall=0; x.committed=0; x.pot=50;
+  x.players=[{...x.players[0],id:'raiser',preflop:'raised',committed:50},{...x.players[0],id:'live',preflop:'unknown',committed:0}];
+  const moved=repositionTable(x,2);
+  moved.players=moved.players.map((p,i)=>i===0 ? {...p,active:false} : p);
+  assert.equal(normalizedTable(moved).toCall,1);
+  assert.ok(normalizedTable(moved).pot>=51);
+})
 test('native latest: funded opponents preserve the full BB after a short post; only all-ins do not',()=>{
   const x=t();x.street=0;x.board=Array(5).fill(null);x.pot=0;x.toCall=0;x.committed=0;
   x.players=[{...x.players[0],committed:0,stack:200},{...x.players[0],id:'bb',committed:.4,stack:0}];

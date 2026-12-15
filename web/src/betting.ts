@@ -54,7 +54,8 @@ export function repositionTable(table: TableState, dealer: number, players = tab
   const before = normalizedTable({...table,pot:0}).pot
   const after = normalizedTable({...next,pot:0}).pot
   next.pot = Math.max(0,table.pot+after-before)
-  return normalizedTable(next)
+  // Derive opponent call amounts on Save, after all draft action/fold edits.
+  return next
 }
 export function chipStep(bb: number) {
   return [1, 0.5, 0.25, 0.1, 0.05, 0.01].find(step => step <= bb / 2 + 1e-9 && Math.abs(bb / step - Math.round(bb / step)) < 1e-6) ?? bb / 2
