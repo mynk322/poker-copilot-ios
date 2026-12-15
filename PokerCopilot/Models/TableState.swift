@@ -116,5 +116,5 @@ final class TableStore: ObservableObject {
         table.players = Array(table.players.prefix(opponents))
         table.dealerSeat = min(table.dealerSeat, opponents)
     }
-    func saveHand() { saved.insert(SavedHand(table: table), at: 0); saved = Array(saved.prefix(100)) }
+    func saveHand() { saved.insert(SavedHand(table: table), at: 0) }
 }
