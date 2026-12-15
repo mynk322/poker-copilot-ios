@@ -1466,6 +1466,10 @@ export default function App() {
       setToast("Complete your cards before saving this hand.");
       return;
     }
+    if (readHands(hands).length >= 100) {
+      setToast("Your library is full (100 hands). Delete a hand before saving another; no hands were removed.");
+      return;
+    }
     changeHands((h) =>
       [
         {
@@ -1475,7 +1479,7 @@ export default function App() {
           note: "",
         },
         ...h,
-      ].slice(0, 100),
+      ],
     );
     setToast("Hand saved. Find it in your library.");
   };
