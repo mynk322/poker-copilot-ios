@@ -60,6 +60,8 @@ public struct GameState: Codable, Sendable, Equatable {
     public var bigBlind: Double
     /// Defaults to half the big blind.
     public var smallBlind: Double
+    /// Players dealt in, folded ones included; nil when unknown (not treated as heads-up).
+    public var tableSize: Int?
     /// True when the hero made the last preflop raise (enables continuation bets).
     public var heroIsPreflopAggressor: Bool
     /// Cards known to be out of play (e.g. shown or mucked face up).
@@ -76,6 +78,7 @@ public struct GameState: Codable, Sendable, Equatable {
         heroStack: Double,
         bigBlind: Double,
         smallBlind: Double? = nil,
+        tableSize: Int? = nil,
         heroIsPreflopAggressor: Bool = false,
         deadCards: [Card] = []
     ) {
@@ -89,6 +92,7 @@ public struct GameState: Codable, Sendable, Equatable {
         self.heroStack = heroStack
         self.bigBlind = bigBlind
         self.smallBlind = smallBlind ?? bigBlind / 2
+        self.tableSize = tableSize
         self.heroIsPreflopAggressor = heroIsPreflopAggressor
         self.deadCards = deadCards
     }
@@ -104,11 +108,14 @@ public struct GameState: Codable, Sendable, Equatable {
             if heroCommitted == 0 {
                 s.heroCommitted = heroPosition == .bigBlind ? bigBlind : (heroPosition == .smallBlind ? smallBlind : 0)
             }
-            // Without entered bets, every seat but the big blind owes at least the big blind.
-            if heroPosition != .bigBlind && topBet == 0 { s.toCall = max(s.toCall, bigBlind - s.heroCommitted) }
+            // Every seat but the big blind owes at least the big blind unless bets are entered, and a live big
+            // blind with nothing entered has still posted it.
+            let liveBigBlind = opponents.contains { $0.position == .bigBlind && $0.committed == 0 && $0.stack != 0 }
+            if heroPosition != .bigBlind && (topBet == 0 || liveBigBlind) { s.toCall = max(s.toCall, bigBlind - s.heroCommitted) }
         }
         s.toCall = max(s.toCall, topBet - s.heroCommitted)
-        s.pot = max(s.pot, s.heroCommitted + opponents.reduce(0) { $0 + $1.committed })
+        let bet = s.heroCommitted + s.toCall
+        s.pot = max(s.pot, s.heroCommitted + opponents.reduce(0) { $0 + s.committed(of: $1, currentBet: bet) })
         return s
     }
 
@@ -116,9 +123,10 @@ public struct GameState: Codable, Sendable, Equatable {
     public var currentBet: Double { let s = normalized; return s.heroCommitted + s.toCall }
 
     /// Chips an opponent has in on this street, inferred from their action when `committed` is 0.
-    func committed(of o: Opponent) -> Double {
+    func committed(of o: Opponent) -> Double { committed(of: o, currentBet: currentBet) }
+
+    func committed(of o: Opponent, currentBet bet: Double) -> Double {
         if o.committed > 0 { return o.committed }
-        let bet = currentBet
         if board.isEmpty {
             switch o.preflopAction {
             case .raised, .threeBet, .called: return bet
@@ -139,7 +147,15 @@ public struct GameState: Codable, Sendable, Equatable {
     public var canRaise: Bool {
         let s = normalized
         let bet = s.heroCommitted + s.toCall
-        return s.heroStack > s.toCall && opponents.contains { s.reach(of: $0) > bet }
+        let gap = 1e-6 * max(1, bigBlind)
+        return s.heroStack > s.toCall + gap && opponents.contains { s.reach(of: $0) > bet + gap }
+    }
+
+    /// Chips the hero can still win or lose this hand: the hero's stack, capped by the deepest opponent's.
+    public var effectiveStack: Double {
+        let s = normalized
+        let deepest = opponents.map { s.reach(of: $0) }.max() ?? 0
+        return max(0, min(s.heroStack, deepest - s.heroCommitted))
     }
 
     /// Smallest legal raise (or bet) target on this street: the current bet plus the last raise, at least a big blind.
@@ -263,7 +279,7 @@ public enum Advisor {
         case .raised:
             // Opens get wider toward the button, and widest heads-up.
             var seat = opponent.position?.openRaiseFraction ?? 0.2
-            if state.opponents.count == 1 && opponent.position == .button && state.heroPosition == .bigBlind { seat = 0.8 }
+            if state.tableSize == 2 && opponent.position == .button { seat = 0.8 }
             range = .top(min(1, p.pfr * min(seat, 0.8) / 0.2))
         case .called, .limped:
             range = .top(p.vpip)
@@ -336,8 +352,9 @@ public enum Advisor {
             .sorted { $0.1 < $1.1 }
         var result = value
         for (c, _) in candidates where budget > 0 {
-            result.setWeight(c.weight, for: c.hand)
-            budget -= c.weight
+            let weight = min(c.weight, budget)
+            result.setWeight(weight, for: c.hand)
+            budget -= weight
         }
         return result
     }
@@ -498,7 +515,7 @@ public enum Advisor {
             if pct <= 0.065 + aggressor.profile.threeBet * 0.15, s.toCall <= s.heroStack * 0.25, e >= need {
                 return c.call(margin: e - need, reasons: ["\(name) is strong enough to call the re-raise but not to build a bigger pot."])
             }
-            if isPair, reraisers == 1, s.toCall * 20 <= s.heroStack {
+            if isPair, reraisers == 1, s.toCall * 20 <= s.effectiveStack {
                 return c.call(margin: 0.02, reasons: ["Calling to hit a set: stacks are deep enough (20x the call) to get paid."])
             }
             return c.checkOrFold(margin: pct - premium, reasons: ["\(name) is too weak against a re-raise range (\(c.ranges[s.opponents.firstIndex(of: aggressor)!].summary))."])
@@ -527,10 +544,10 @@ public enum Advisor {
             if s.heroPosition == .bigBlind && s.toCall <= s.heroStack * 0.1 && e >= required + 0.06 {
                 return c.call(margin: e - required - 0.06, reasons: ["Defend your big blind: you need \(percent(required)) and have \(percent(e)), closing the action."])
             }
-            if isPair && s.toCall * 15 <= s.heroStack {
+            if isPair && s.toCall * 15 <= s.effectiveStack {
                 return c.call(margin: 0.03, reasons: ["Set mining: a cheap call (under 1/15 of your stack) to hit three of a kind."])
             }
-            if isSuitedConnector && s.heroHasPosition && s.toCall * 20 <= s.heroStack && s.opponents.count >= 2 {
+            if isSuitedConnector && s.heroHasPosition && s.toCall * 20 <= s.effectiveStack && s.opponents.count >= 2 {
                 return c.call(margin: 0.02, reasons: ["Suited connector in position in a multiway pot: good implied odds."])
             }
             return c.checkOrFold(margin: pct - callCut, reasons: ["\(name) is too weak to continue against a raise from a \(raiser.profile.style.displayName.lowercased()) player."])
@@ -572,7 +589,7 @@ public enum Advisor {
         let outs = hand.outs.count
         let stations = s.opponents.allSatisfy { $0.profile.callsTooMuch }
         let foldsOften = s.opponents.allSatisfy { !$0.profile.callsTooMuch }
-        let spr = s.pot > 0 ? s.heroStack / s.pot : 10
+        let spr = s.pot > 0 ? s.effectiveStack / s.pot : 10
         let drawingStreet = c.street != .river
         var reasons: [String] = [hand.summary + "."]
 
