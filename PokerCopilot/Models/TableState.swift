@@ -35,6 +35,8 @@ struct TablePlayer: Codable, Identifiable, Equatable {
     var style: PlayerStyle = .unknown
     var stack: Double = 200
     var isInHand = true
+    var preflopAction: String? = nil
+    var streetAction: String? = nil
 }
 
 enum Street: Int, Codable, CaseIterable, Identifiable {
@@ -57,6 +59,8 @@ struct TableState: Codable, Equatable {
     var heroStack = 200.0
     var currency = "USD"
     var isExample = true
+    var heroCommitted: Double? = nil
+    var heroWasPreflopAggressor: Bool? = nil
     var heroPosition: String {
         let count = players.count + 1
         let distance = (count - dealerSeat) % count
@@ -113,8 +117,14 @@ final class TableStore: ObservableObject {
         table.street = .preflop
         table.pot = 0
         table.toCall = 0
+        table.heroCommitted = nil
+        table.heroWasPreflopAggressor = nil
         table.isExample = false
-        for index in table.players.indices { table.players[index].isInHand = true }
+        for index in table.players.indices {
+            table.players[index].isInHand = true
+            table.players[index].preflopAction = nil
+            table.players[index].streetAction = nil
+        }
     }
     func setPlayerCount(_ total: Int) {
         let opponents = max(1, min(8, total - 1))

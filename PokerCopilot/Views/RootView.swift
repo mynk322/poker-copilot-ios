@@ -59,7 +59,11 @@ struct TableView: View {
                     }
                     heroPanel
                     amountsPanel
+                    #if canImport(PokerEngine)
+                    EngineAdvicePanel()
+                    #else
                     AdvicePanel()
+                    #endif
                     HStack {
                         Button { store.saveHand(); savedNotice = true } label: { Label("Save hand", systemImage: "bookmark").font(.system(size: 13, weight: .semibold)) }
                             .disabled(!store.table.hasCompleteCards)
@@ -188,7 +192,7 @@ struct PokerTableView: View {
                                 Text(player.name).font(.system(size: 9, weight: .semibold)).lineLimit(1).foregroundStyle(Palette.ink)
                                 Text(player.isInHand ? player.style.rawValue : "Folded").font(.system(size: 7)).foregroundStyle(Palette.muted)
                             }.padding(.horizontal, 5).padding(.vertical, 4).background(Palette.canvas, in: RoundedRectangle(cornerRadius: 6))
-                        }.frame(width: 67).opacity(player.isInHand ? 1 : 0.4)
+                        }.frame(width: 67)
                     }.buttonStyle(.plain).position(point).accessibilityLabel("\(player.name), \(player.style.rawValue), \(player.isInHand ? "in hand" : "folded"). Edit player")
                 }
                 HStack(spacing: 4) {

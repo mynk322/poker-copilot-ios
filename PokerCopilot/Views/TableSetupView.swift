@@ -6,7 +6,7 @@ struct TableSetupView: View {
     @State private var draft = TableState()
     @State private var playerCount = 6
     private var isValid: Bool {
-        [draft.pot, draft.toCall, draft.heroStack, draft.smallBlind, draft.bigBlind].allSatisfy { $0.isFinite && $0 >= 0 && $0 <= 1_000_000_000 } && draft.bigBlind > 0 && draft.smallBlind > 0 && draft.smallBlind <= draft.bigBlind && draft.heroStack > 0 && draft.toCall <= draft.pot
+        [draft.pot, draft.toCall, draft.heroStack, draft.smallBlind, draft.bigBlind, draft.heroCommitted ?? 0].allSatisfy { $0.isFinite && $0 >= 0 && $0 <= 1_000_000_000 } && draft.bigBlind > 0 && draft.smallBlind > 0 && draft.smallBlind <= draft.bigBlind && draft.heroStack > 0 && draft.toCall <= draft.pot
     }
     var body: some View {
         NavigationStack {
@@ -34,6 +34,8 @@ struct TableSetupView: View {
                     AmountField(title: "Pot", value: $draft.pot, currency: draft.currency)
                     AmountField(title: "Amount to call", value: $draft.toCall, currency: draft.currency)
                     AmountField(title: "Your remaining stack", value: $draft.heroStack, currency: draft.currency)
+                    AmountField(title: "Already in this street", value: Binding(get: { draft.heroCommitted ?? 0 }, set: { draft.heroCommitted = $0 }), currency: draft.currency)
+                    Toggle("I was the last preflop raiser", isOn: Binding(get: { draft.heroWasPreflopAggressor ?? false }, set: { draft.heroWasPreflopAggressor = $0 }))
                 } header: { Text("This decision") } footer: { Text("Pot includes all chips already on the table, including the bet you face. Amount to call is the extra you need to put in; use 0 when you can check.") }
                 if !isValid {
                     Section { Text("Use positive blinds and stack, a small blind no larger than the big blind, and nonnegative amounts up to 1 billion. The amount to call cannot exceed the pot.").font(.footnote).foregroundStyle(Palette.red) }
@@ -88,6 +90,22 @@ struct PlayerEditorView: View {
                     AmountField(title: "Remaining stack", value: $draft.stack, currency: store.table.currency)
                     Toggle("Still in this hand", isOn: $draft.isInHand)
                 }
+                Section {
+                    Picker("Preflop action", selection: Binding(get: { draft.preflopAction ?? "unknown" }, set: { draft.preflopAction = $0 })) {
+                        Text("Unknown").tag("unknown")
+                        Text("Limped").tag("limped")
+                        Text("Called a raise").tag("called")
+                        Text("Raised").tag("raised")
+                        Text("Re-raised / 3-bet").tag("threeBet")
+                    }
+                    Picker("This street", selection: Binding(get: { draft.streetAction ?? "none" }, set: { draft.streetAction = $0 })) {
+                        Text("Unknown / not acted").tag("none")
+                        Text("Checked").tag("checked")
+                        Text("Called").tag("called")
+                        Text("Bet").tag("bet")
+                        Text("Raised").tag("raised")
+                    }
+                } header: { Text("Actions before your decision") } footer: { Text("Known actions refine the estimated range. Leave unknown rather than guessing.") }
                 Section {
                     ForEach(PlayerStyle.allCases) { style in
                         Button { draft.style = style } label: {
