@@ -46,7 +46,7 @@ import {
 } from "./types";
 import type { Card, SavedHand, TableState } from "./types";
 import type { ScanResult } from "./recognition/layout";
-import { changeTableStreet } from "./table-street";
+import { changeTableStreet, streetForBoard } from "./table-street";
 import { handName } from "./engine";
 import type { Analysis } from "./engine";
 import { persist, readHands, readTable } from "./storage";
@@ -161,12 +161,14 @@ function CardEditor({
   table,
   initialHero,
   initialIndex,
+  photoReview = false,
   onApply,
   onClose,
 }: {
   table: TableState;
   initialHero: boolean;
   initialIndex: number;
+  photoReview?: boolean;
   onApply: (t: TableState) => void;
   onClose: () => void;
 }) {
@@ -306,8 +308,9 @@ function CardEditor({
         <button
           className="primary-button"
           onClick={() => {
+            const street = photoReview ? streetForBoard(draft.board) : draft.street;
             if (
-              draft.board.slice(0, BOARD_COUNT[draft.street]).some((c) => !c) &&
+              draft.board.slice(0, BOARD_COUNT[street]).some((c) => !c) &&
               draft.board.some(Boolean)
             ) {
               setError(
@@ -315,8 +318,10 @@ function CardEditor({
               );
               return;
             }
-            if (!draft.board.some(Boolean)) draft.street = 0;
-            onApply({ ...draft, example: false });
+            const reviewed = photoReview && street !== table.street
+              ? changeTableStreet(draft, street)
+              : draft;
+            onApply({ ...reviewed, street: draft.board.some(Boolean) ? street : 0, example: false });
             onClose();
           }}
         >
@@ -1197,7 +1202,7 @@ function PhotoEntry({
       const card = (read: ScanResult["board"][number]) => read?.issue ? null : read?.card ?? null;
       const hero = Array.from({ length: 2 }, (_, i) => card(result.holeCards[i]));
       const board = Array.from({ length: 5 }, (_, i) => card(result.board[i]));
-      const street = result.board.length >= 3 ? result.board.length - 2 : 0;
+      const street = streetForBoard(board);
       setDraft((current) => ({
         ...(street === current.street ? current : changeTableStreet(current, street)),
         hero,
@@ -1366,6 +1371,7 @@ function PhotoEntry({
       table={draft}
       initialHero={editing.hero}
       initialIndex={editing.index}
+      photoReview
       onApply={setDraft}
       onClose={() => setEditing(null)}
     />}

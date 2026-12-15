@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { changeTableStreet } from "./table-street";
+import { changeTableStreet, streetForBoard } from "./table-street";
 import { exampleTable } from "./types";
 import type { TableState } from "./types";
 
@@ -16,4 +16,13 @@ test("changing streets resets per-street betting context but keeps preflop histo
   assert.equal(next.committed, 0);
   assert.equal(next.minRaise, current.bigBlind);
   assert.deepEqual(next.players, current.players.map((player) => ({ ...player, action: "none" })));
+});
+
+test("photo review backs down to the flop when an extra turn card is cleared", () => {
+  const board = ["Qh", "8c", "2s", "4d", null];
+  assert.equal(streetForBoard(board), 2);
+  board[3] = null;
+  assert.equal(streetForBoard(board), 1);
+  assert.equal(streetForBoard([null, null, null, null, null]), 0);
+  assert.equal(streetForBoard(["Qh", "8c", "2s", null, "4d"]), 3);
 });
