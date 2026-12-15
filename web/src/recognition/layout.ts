@@ -30,21 +30,18 @@ export interface ScanResult {
 const midpoint = (values: number[]) => [...values].sort((a, b) => a - b)[Math.floor(values.length / 2)];
 const bound = (a: number, lo: number, hi: number) => a >= lo && a <= hi;
 const MAX_BOARD_SLOTS = 5;
+const MAX_MISSING_SLOT_GAP = 2.32;
 
-function* boardWindows(aligned: Detection[]) {
-  if (aligned.length <= MAX_BOARD_SLOTS) {
-    yield aligned;
-    return;
-  }
-  for (let start = 0; start <= aligned.length - 3; start++) {
-    for (let end = start + 3; end <= Math.min(aligned.length, start + MAX_BOARD_SLOTS); end++) {
-      yield aligned.slice(start, end);
+function* boardWindows(count: number) {
+  for (let start = 0; start <= count - 3; start++) {
+    for (let end = start + 3; end <= Math.min(count, start + MAX_BOARD_SLOTS); end++) {
+      yield [start, end] as const;
     }
   }
 }
 
 function boardRows(cards: Detection[]) {
-  const rows = new Map<string, { slots: (Detection | null)[]; outliers: Detection[]; score: number }>();
+  const rows = new Map<string, { slots: (Detection | null)[]; count: number; score: number }>();
   for (const a of cards) for (const b of cards) {
     const slope = (b.y - a.y) / (b.x - a.x);
     if (b.x <= a.x || !bound(slope, -0.42, 0.42) || Math.abs(a.y - b.y) > 0.17) continue;
@@ -54,42 +51,44 @@ function boardRows(cards: Detection[]) {
       bound(c.width / a.width, 0.58, 1.7) &&
       bound(c.height / a.height, 0.59, 1.65),
     ).sort((l, r) => l.x - r.x);
-    const oversized = aligned.length > MAX_BOARD_SLOTS;
-    for (const group of boardWindows(aligned)) {
-      if (group.length < 3) continue;
+    for (const [start, end] of boardWindows(aligned.length)) {
+      const group = aligned.slice(start, end);
       const center = group.reduce((sum, c) => sum + c.x / group.length, 0);
       if (!bound(center, 0.26, 0.75)) continue;
       const gaps = group.slice(1).map((c, i) => c.x - group[i].x);
-      const step = Math.min(...gaps);
+      const step = [...gaps].sort((l, r) => l - r)[Math.floor((gaps.length - 1) / 2)];
       const width = midpoint(group.map((c) => c.width));
       if (!bound(step / width, 0.55, 1.85)) continue;
       const slots: (Detection | null)[] = [group[0]];
       let spacingError = 0;
       for (let i = 0; i < gaps.length; i++) {
         const pitch = gaps[i] / step;
-        const missing = bound(pitch, 1.65, 2.32);
+        const missing = bound(pitch, 1.65, MAX_MISSING_SLOT_GAP);
         if (missing) slots.push(null);
-        else if (pitch > 1.5) {
+        else if (!bound(pitch, 0.55, 1.5)) {
           slots.length = 0;
           break;
         }
         spacingError += Math.abs(pitch - (missing ? 2 : 1));
         slots.push(group[i + 1]);
       }
-      if (slots.length < (oversized ? MAX_BOARD_SLOTS : 3) || slots.length > MAX_BOARD_SLOTS) continue;
+      if (slots.length < 3 || slots.length > MAX_BOARD_SLOTS) continue;
+      const separation = group.length === MAX_BOARD_SLOTS ? 1.35 : MAX_MISSING_SLOT_GAP;
+      if ((start > 0 && group[0].x - aligned[start - 1].x <= separation * step) ||
+          (end < aligned.length && aligned[end].x - group[group.length - 1].x <= separation * step)) continue;
       const height = midpoint(group.map((c) => c.height));
       const sizeError = group.reduce((sum, c) => sum + Math.abs(c.width / width - 1) + Math.abs(c.height / height - 1), 0);
-      const consistencyPenalty = oversized ? spacingError + sizeError : 0;
-      const score = group.length + group.reduce((sum, c) => sum + c.confidence / group.length, 0)
-        - Math.abs(center - 0.5) - 0.8 * Math.abs(slope) - 0.18 * (slots.length - group.length) - consistencyPenalty;
+      const score = group.reduce((sum, c) => sum + c.confidence / group.length, 0)
+        - Math.abs(center - 0.5) - 0.8 * Math.abs(slope) - 0.18 * (slots.length - group.length)
+        - spacingError / gaps.length - sizeError / group.length;
       const key = group.map((c) => cards.indexOf(c)).join(",");
       const previous = rows.get(key);
       if (!previous || score > previous.score) {
-        rows.set(key, { slots, score, outliers: aligned.filter((card) => !group.includes(card)) });
+        rows.set(key, { slots, count: group.length, score });
       }
     }
   }
-  return [...rows.values()].sort((a, b) => b.score - a.score);
+  return [...rows.values()].sort((a, b) => b.count - a.count || b.score - a.score);
 }
 
 function heroPairs(cards: Detection[], board: (Detection | null)[]) {
@@ -118,9 +117,9 @@ function heroPairs(cards: Detection[], board: (Detection | null)[]) {
 export function assignCards(detections: Detection[]): Omit<ScanResult, "playerCount"> {
   const cards = detections.filter((c) => c.confidence >= 0.27);
   const [first, next] = boardRows(cards);
-  const row = first && !(next && first.score - next.score < 0.18) ? first : null;
+  const row = first && !(next && first.count === next.count && first.score - next.score < 0.18) ? first : null;
   const board = row?.slots ?? [];
-  const [pair, alternative] = heroPairs(cards.filter((card) => !row?.outliers.includes(card)), board);
+  const [pair, alternative] = heroPairs(cards, board);
   const holeCards = pair && !(alternative && pair.score - alternative.score < 0.2) ? pair.cards : [];
   const assigned = [...holeCards, ...board];
   const toRead = (card: Detection | null): CardRead | null => {

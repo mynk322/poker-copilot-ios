@@ -64,6 +64,31 @@ test("does not treat either side of one missing slot in an overlong row as a flo
   assert.equal(result.unassignedCards.length, 6);
 });
 
+test("keeps all five community cards when one real spacing is tight", () => {
+  const board = ["3s", "Th", "Jh", "2d", "5c"];
+  const cards = board.map((code, i) => card(code, [0.33, 0.37, 0.435, 0.50, 0.565][i], 0.44));
+  const result = assignCards([...cards, card("8s", 0.695, 0.44)]);
+  assert.deepEqual(result.board.map((read) => read?.card), board);
+});
+
+test("keeps a clearly separated flop or turn despite six aligned detections", () => {
+  for (const count of [3, 4]) {
+    const board = ["3s", "Th", "Jh", "2d"].slice(0, count);
+    const cards = board.map((code, i) => card(code, 0.36 + i * 0.06, 0.44));
+    const outliers = ["8s", "8d", "9s"].slice(0, 6 - count)
+      .map((code, i) => card(code, 0.79 + i * 0.08, 0.44));
+    assert.deepEqual(assignCards([...cards, ...outliers]).board.map((read) => read?.card), board);
+  }
+});
+
+test("can assign a hero pair that aligns with a slanted board", () => {
+  const board = ["3s", "Th", "Jh", "2d", "5c"];
+  const cards = board.map((code, i) => card(code, 0.26 + i * 0.06, 0.44 + i * 0.024));
+  const result = assignCards([...cards, card("As", 0.61, 0.58), card("Kh", 0.67, 0.604)]);
+  assert.deepEqual(result.board.map((read) => read?.card), board);
+  assert.deepEqual(result.holeCards.map((read) => read?.card), ["As", "Kh"]);
+});
+
 test("does not assign part of a fan or Omaha-style four-card group to the hero", () => {
   const result = assignCards(["As", "2s", "3s", "4s"].map((code, i) => card(code, 0.39 + i * 0.06, 0.78)));
   assert.equal(result.holeCards.length, 0);
