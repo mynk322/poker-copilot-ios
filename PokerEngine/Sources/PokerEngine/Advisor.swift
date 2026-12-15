@@ -171,9 +171,7 @@ public struct GameState: Codable, Sendable, Equatable {
         // The largest step between bet levels is the last full raise; a short all-in does not shrink it.
         let levels = Set(opponents.map { s.committed(of: $0) } + [s.heroCommitted, 0, bet]).filter { $0 <= bet }.sorted()
         let lastRaise = zip(levels, levels.dropFirst()).map { $1 - $0 }.max() ?? 0
-        // Chips beyond what the deepest opponent can match would come straight back, so stop there.
-        let deepest = opponents.map { s.reach(of: $0) }.max() ?? .infinity
-        return min(bet + max(bigBlind, lastRaise), s.heroCommitted + s.heroStack, max(deepest, bet))
+        return min(bet + max(bigBlind, lastRaise), s.heroCommitted + s.heroStack)
     }
 
     /// Largest raise target worth making: what the deepest remaining opponent can match, capped by the hero's stack.
