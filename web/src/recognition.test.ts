@@ -28,6 +28,15 @@ test("leaves gaps in the board and flags low-confidence and duplicate identities
   assert.equal(result.holeCards[0]?.issue, "duplicate");
 });
 
+test("keeps the river board when a distant sixth card is aligned with it", () => {
+  const board = ["3s", "Th", "Jh", "2d", "5c"];
+  const cards = board.map((code, i) => card(code, 0.34 + i * 0.065, 0.44));
+  const result = assignCards([...cards, card("8s", 0.82, 0.44)]);
+  assert.deepEqual(result.board.map((read) => read?.card), board);
+  assert.equal(result.unassignedCards.find((read) => read.card === "8s")?.issue, "position");
+  assert.equal(assignCards([...cards, card("8s", 0.665, 0.44)]).board.length, 0);
+});
+
 test("does not assign part of a fan or Omaha-style four-card group to the hero", () => {
   const result = assignCards(["As", "2s", "3s", "4s"].map((code, i) => card(code, 0.39 + i * 0.06, 0.78)));
   assert.equal(result.holeCards.length, 0);

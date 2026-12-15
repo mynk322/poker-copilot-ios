@@ -30,37 +30,52 @@ export interface ScanResult {
 const midpoint = (values: number[]) => [...values].sort((a, b) => a - b)[Math.floor(values.length / 2)];
 const bound = (a: number, lo: number, hi: number) => a >= lo && a <= hi;
 
+function boardGroups(aligned: Detection[]) {
+  if (aligned.length <= 5) return [aligned];
+  const gaps = aligned.slice(1).map((card, i) => card.x - aligned[i].x);
+  const step = Math.min(...gaps);
+  if (step <= 0) return [];
+  const groups = [[aligned[0]]];
+  for (const [i, gap] of gaps.entries()) {
+    if (gap > 1.5 * step) groups.push([]);
+    groups[groups.length - 1].push(aligned[i + 1]);
+  }
+  return groups;
+}
+
 function boardRows(cards: Detection[]) {
   const rows = new Map<string, { slots: (Detection | null)[]; score: number }>();
   for (const a of cards) for (const b of cards) {
     const slope = (b.y - a.y) / (b.x - a.x);
     if (b.x <= a.x || !bound(slope, -0.42, 0.42) || Math.abs(a.y - b.y) > 0.17) continue;
     if (!bound(a.y, 0.2, 0.75) || !bound(b.y, 0.2, 0.75)) continue;
-    const group = cards.filter((c) =>
+    const aligned = cards.filter((c) =>
       Math.abs(c.y - a.y - slope * (c.x - a.x)) < 0.23 * a.height &&
       bound(c.width / a.width, 0.58, 1.7) &&
       bound(c.height / a.height, 0.59, 1.65),
     ).sort((l, r) => l.x - r.x);
-    if (group.length < 3 || group.length > 5) continue;
-    const center = group.reduce((sum, c) => sum + c.x / group.length, 0);
-    if (!bound(center, 0.26, 0.75)) continue;
-    const gaps = group.slice(1).map((c, i) => c.x - group[i].x);
-    const step = Math.min(...gaps);
-    const width = midpoint(group.map((c) => c.width));
-    if (!bound(step / width, 0.55, 1.85)) continue;
-    const slots: (Detection | null)[] = [group[0]];
-    for (let i = 0; i < gaps.length; i++) {
-      if (bound(gaps[i] / step, 1.65, 2.32)) slots.push(null);
-      else if (gaps[i] / step > 1.5) {
-        slots.length = 0;
-        break;
+    for (const group of boardGroups(aligned)) {
+      if (group.length < 3 || group.length > 5) continue;
+      const center = group.reduce((sum, c) => sum + c.x / group.length, 0);
+      if (!bound(center, 0.26, 0.75)) continue;
+      const gaps = group.slice(1).map((c, i) => c.x - group[i].x);
+      const step = Math.min(...gaps);
+      const width = midpoint(group.map((c) => c.width));
+      if (!bound(step / width, 0.55, 1.85)) continue;
+      const slots: (Detection | null)[] = [group[0]];
+      for (let i = 0; i < gaps.length; i++) {
+        if (bound(gaps[i] / step, 1.65, 2.32)) slots.push(null);
+        else if (gaps[i] / step > 1.5) {
+          slots.length = 0;
+          break;
+        }
+        slots.push(group[i + 1]);
       }
-      slots.push(group[i + 1]);
+      if (slots.length < 3 || slots.length > 5) continue;
+      const score = group.length + group.reduce((sum, c) => sum + c.confidence / group.length, 0)
+        - Math.abs(center - 0.5) - 0.8 * Math.abs(slope) - 0.18 * (slots.length - group.length);
+      rows.set(group.map((c) => cards.indexOf(c)).join(","), { slots, score });
     }
-    if (slots.length < 3 || slots.length > 5) continue;
-    const score = group.length + group.reduce((sum, c) => sum + c.confidence / group.length, 0)
-      - Math.abs(center - 0.5) - 0.8 * Math.abs(slope) - 0.18 * (slots.length - group.length);
-    rows.set(group.map((c) => cards.indexOf(c)).join(","), { slots, score });
   }
   return [...rows.values()].sort((a, b) => b.score - a.score);
 }
