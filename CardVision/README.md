@@ -40,6 +40,8 @@ The default Vision scanner is **not reliable enough to fill in a poker hand auto
 
 The Commons smoke set has sparse labels: exact hole pair **0/1**, exact board **0/1**, and exact visible-player count **0/3** (all three counts estimated; mean absolute error 1.67 people). This is not enough data to estimate layout or player-count accuracy reliably. None of these latency measurements are from an iPhone; they are macOS 26.6.2 VM timings including image decode, recognition and layout, excluding disk reads and model loading. Concurrent workloads can affect them. Glare, occlusion, steep angles, small cards and people outside the frame remain limitations.
 
+The RF100 and Commons rows show the pre-corroboration baseline. Re-running after adding glyph corroboration for low-confidence OCR left all their accuracy counts unchanged. The rerun scan p50/p95 was 2,361/5,323 ms on RF100 and 2,333/5,186 ms on Commons, while the training process was active. The Kostadinov row uses the corrected identity-only scoring and the updated scanner.
+
 Precision and recall count one-to-one matches with the same identity and box IoU of at least 0.5, excluding detections flagged uncertain. Localization recall also counts uncertain detections without requiring an identity. The false-card rate is the share of accepted predictions whose identity is absent from the photo's labels; a prediction on the wrong box is still a precision error even if that identity appears elsewhere in the photo. Exact photo requires all annotated cards and no extra accepted predictions. Hole cards are compared unordered, the board left to right.
 
 From `CardVision/` on macOS (Python 3 and Xcode Swift), download and run:
