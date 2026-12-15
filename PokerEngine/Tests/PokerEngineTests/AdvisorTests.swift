@@ -177,6 +177,16 @@ final class AdvisorTests: XCTestCase {
         XCTAssertEqual(state.normalized.toCall, 2, "funded players still face the full big blind")
     }
 
+    func testRaiseFloorStopsAtTheShortOpponentsStack() throws {
+        let villain = Opponent(profile: tag, streetAction: .bet, stack: 10)
+        let state = GameState(hero: HoleCards("8s8h")!, board: Card.parseList("8d5c2h")!, heroPosition: .button,
+                              opponents: [villain], pot: 100, toCall: 40, heroStack: 400, bigBlind: 2)
+        XCTAssertEqual(state.minimumRaiseTo, 50)
+        XCTAssertEqual(state.maximumRaiseTo, 50)
+        let r = try Advisor.recommend(state)
+        XCTAssertEqual(r.raiseTo ?? r.amount, 50, "they can only match 50")
+    }
+
     func testShortBlindDoesNotInflateThePot() throws {
         let shortBB = Opponent(position: .bigBlind, stack: 0, committed: 0.4)
         let state = GameState(hero: HoleCards("7d2c")!, heroPosition: .button, opponents: [shortBB],
