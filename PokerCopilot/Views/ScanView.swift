@@ -136,13 +136,13 @@ struct ScanReviewView: View {
                     store.table.hero = hero
                     store.table.board = board
                     let last = board.lastIndex(where: { $0 != nil })
-                    store.table.street = last == 4 ? .river : last == 3 ? .turn : last != nil ? .flop : .preflop
+                    store.setStreet(last == 4 ? .river : last == 3 ? .turn : last != nil ? .flop : .preflop)
                     if usePlayerCount { store.setPlayerCount(players) }
                     store.table.isExample = false
                     onApply()
                 }.disabled(selectedCards.isEmpty || Set(selectedCards).count != selectedCards.count).opacity(selectedCards.isEmpty ? 0.5 : 1)
                 Button("Try another photo", action: onRetry).font(.subheadline).frame(maxWidth: .infinity)
-                Text("This replaces your current hole cards and board, including empty slots. Your pot and wagers stay unchanged.").font(.footnote).foregroundStyle(Palette.muted)
+                Text("This replaces your current hole cards and board, including empty slots. If the street changes, its call amount and actions reset; your pot and stack stay unchanged.").font(.footnote).foregroundStyle(Palette.muted)
             }.padding(24)
         }.background(Palette.canvas)
             .onAppear {

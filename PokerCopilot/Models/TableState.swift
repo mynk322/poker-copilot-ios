@@ -101,14 +101,18 @@ final class TableStore: ObservableObject {
         if let data = try? JSONEncoder().encode(saved) { defaults.set(data, forKey: "river.hands.v1") }
     }
     func setStreet(_ street: Street) {
+        guard table.street != street else { return }
         table.street = street
+        table.heroCommitted = nil
+        table.toCall = 0
+        for index in table.players.indices { table.players[index].streetAction = nil }
     }
     func setBoard(_ cards: [PlayingCard?]) {
         guard cards.count == 5 else { return }
         table.board = cards
         if let last = cards.lastIndex(where: { $0 != nil }) {
             let required: Street = last == 4 ? .river : last == 3 ? .turn : .flop
-            if required.rawValue > table.street.rawValue { table.street = required }
+            if required.rawValue > table.street.rawValue { setStreet(required) }
         }
     }
     func newHand() {

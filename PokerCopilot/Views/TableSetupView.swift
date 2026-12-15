@@ -36,7 +36,7 @@ struct TableSetupView: View {
                     AmountField(title: "Your remaining stack", value: $draft.heroStack, currency: draft.currency)
                     AmountField(title: "Already in this street", value: Binding(get: { draft.heroCommitted ?? 0 }, set: { draft.heroCommitted = $0 }), currency: draft.currency)
                     Toggle("I was the last preflop raiser", isOn: Binding(get: { draft.heroWasPreflopAggressor ?? false }, set: { draft.heroWasPreflopAggressor = $0 }))
-                } header: { Text("This decision") } footer: { Text("Pot includes all chips already on the table, including the bet you face. Amount to call is the extra you need to put in; use 0 when you can check.") }
+                } header: { Text("This decision") } footer: { Text("Pot includes all chips already on the table, including the bet you face. Amount to call is the extra you need to put in; use 0 when you can check. Changing streets clears the call amount, your street investment, and opponent street actions; update the pot and stacks for your new decision.") }
                 if !isValid {
                     Section { Text("Use positive blinds and stack, a small blind no larger than the big blind, and nonnegative amounts up to 1 billion. The amount to call cannot exceed the pot.").font(.footnote).foregroundStyle(Palette.red) }
                 }

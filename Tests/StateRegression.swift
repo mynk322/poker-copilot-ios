@@ -8,6 +8,13 @@ struct StateRegression {
         let defaults = UserDefaults(suiteName: suite)!
         defer { defaults.removePersistentDomain(forName: suite) }
         let store = TableStore(defaults: defaults)
+        store.table.heroCommitted = 20
+        store.table.toCall = 8
+        store.table.players[0].streetAction = "bet"
+        store.setStreet(.flop)
+        precondition(store.table.heroCommitted == 20, "Selecting the same street must retain its decision")
+        store.setStreet(.turn)
+        precondition(store.table.heroCommitted == nil && store.table.toCall == 0 && store.table.players[0].streetAction == nil, "A new street must not reuse previous street wagers or actions")
         store.table.board[3] = PlayingCard(rank: "K", suit: "d")
         store.table.board[4] = PlayingCard(rank: "J", suit: "h")
         store.setStreet(.river)
