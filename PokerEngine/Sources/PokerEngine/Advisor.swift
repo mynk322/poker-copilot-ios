@@ -172,9 +172,16 @@ public struct GameState: Codable, Sendable, Equatable {
         // The largest step between bet levels is the last full raise; a short all-in does not shrink it.
         // Preflop the big blind is the first bet level, even when the big blind has since folded.
         let blind = board.isEmpty ? [bigBlind] : []
-        // A call for less all-in is not a bet level: it may have come after the raise it splits.
+        let gap = 1e-6 * max(1, bigBlind)
+        let isRaise = { (o: Opponent) in
+            board.isEmpty ? [.raised, .threeBet].contains(o.preflopAction) : o.streetAction == .raised
+        }
+        // An all-in call below an entered raise by a player with chips behind was a call for less, which may have
+        // come after the raise it splits, so it is not a bet level.
+        let enteredRaise = opponents.filter { isRaise($0) && $0.stack != 0 }.map(\.committed).max() ?? 0
         let shortCall = { (o: Opponent) in
-            o.stack == 0 && (board.isEmpty ? [.called, .limped].contains(o.preflopAction) : o.streetAction == .called)
+            o.stack == 0 && (board.isEmpty ? [.called, .limped].contains(o.preflopAction) : o.streetAction == .called) &&
+                s.committed(of: o) < enteredRaise - gap
         }
         let levels = Set(opponents.filter { !shortCall($0) }.map { s.committed(of: $0) } + [s.heroCommitted, 0, bet] + blind)
             .filter { $0 <= bet }.sorted()
@@ -182,10 +189,8 @@ public struct GameState: Codable, Sendable, Equatable {
         // A raiser with chips behind made a full raise over the bet before it, which every funded level below was
         // already in; that caps the last raise even when bets between them were never entered. Without an entered
         // amount, only a lone opponent's raise is known to be the current bet.
-        let gap = 1e-6 * max(1, bigBlind)
         let raised = opponents.contains { o in
-            let raise = board.isEmpty ? [.raised, .threeBet].contains(o.preflopAction) : o.streetAction == .raised
-            return raise && o.stack != 0 && (o.committed > 0 || opponents.count == 1) && abs(s.committed(of: o) - bet) <= gap && bet > s.heroCommitted + gap
+            isRaise(o) && o.stack != 0 && (o.committed > 0 || opponents.count == 1) && abs(s.committed(of: o) - bet) <= gap && bet > s.heroCommitted + gap
         }
         if raised {
             let below = opponents.filter { $0.stack != 0 }.map { s.committed(of: $0) } + [s.heroCommitted] + blind

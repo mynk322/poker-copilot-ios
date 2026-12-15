@@ -256,6 +256,15 @@ final class AdvisorTests: XCTestCase {
         XCTAssertEqual(state.minimumRaiseTo, 10, "the open was a raise of 4")
     }
 
+    func testFullAllInCallStaysARaiseLevel() {
+        // Hero bet 10, an unentered raise to 30 was called all-in for 30, then a short shove made it 34.
+        let state = GameState(hero: HoleCards("AsKd")!, board: Card.parseList("Kc8c2h")!, heroPosition: .button,
+            opponents: [Opponent(streetAction: .raised), Opponent(streetAction: .called, stack: 0, committed: 30),
+                        Opponent(streetAction: .raised, stack: 0, committed: 34)],
+            pot: 140, toCall: 24, heroCommitted: 10, heroStack: 200, bigBlind: 2)
+        XCTAssertEqual(state.minimumRaiseTo, 54, "the last full raise was 20")
+    }
+
     func testShortAllInLimpDoesNotInflateThePot() {
         // The button limped all-in for 0.5; with no amount entered the 3.50 pot must stand.
         let state = GameState(hero: HoleCards("AsKd")!, heroPosition: .smallBlind,
