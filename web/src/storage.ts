@@ -82,7 +82,7 @@ export function readTable(): TableState {
     return exampleTable();
   }
 }
-export function readHands(): SavedHand[] {
+export function readHands(fallback: SavedHand[] = []): SavedHand[] {
   try {
     const h: unknown = JSON.parse(
       localStorage.getItem("river.web.hands.v1") || "[]",
@@ -101,7 +101,7 @@ export function readHands(): SavedHand[] {
           .slice(0, 100)
       : [];
   } catch {
-    return [];
+    return fallback;
   }
 }
 export function persist(key: "table" | "hands", value: unknown) {

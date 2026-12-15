@@ -1413,8 +1413,17 @@ export default function App() {
     if (!persist("table", table)) setStorageError(true);
   }, [table]);
   useEffect(() => {
-    if (!persist("hands", hands)) setStorageError(true);
-  }, [hands]);
+    const sync = (e: StorageEvent) => {
+      if (e.key === "river.web.hands.v1" || e.key === null) setHands(readHands());
+    };
+    window.addEventListener("storage", sync);
+    return () => window.removeEventListener("storage", sync);
+  }, []);
+  const changeHands = (edit: (latest: SavedHand[]) => SavedHand[]) => {
+    const next = edit(readHands(hands));
+    if (!persist("hands", next)) setStorageError(true);
+    setHands(next);
+  };
   useEffect(() => {
     if (!toast) return;
     const id = setTimeout(() => setToast(""), 3500);
@@ -1466,7 +1475,7 @@ export default function App() {
       setToast("Complete your cards before saving this hand.");
       return;
     }
-    setHands((h) =>
+    changeHands((h) =>
       [
         {
           id: localId(),
@@ -1728,7 +1737,7 @@ export default function App() {
             onRestore={setConfirmHand}
             onDelete={setDeleteHand}
             onNote={(id, note) =>
-              setHands((h) => h.map((x) => (x.id === id ? { ...x, note } : x)))
+              changeHands((h) => h.map((x) => (x.id === id ? { ...x, note } : x)))
             }
           />
         ) : (
@@ -1917,7 +1926,7 @@ export default function App() {
             <button
               className="primary-button"
               onClick={() => {
-                setHands((h) => h.filter((x) => x.id !== deleteHand));
+                changeHands((h) => h.filter((x) => x.id !== deleteHand));
                 setDeleteHand(null);
                 setToast("Hand removed from your library.");
               }}
