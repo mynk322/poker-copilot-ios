@@ -1,4 +1,5 @@
 import CoreGraphics
+import CoreImage
 import CoreText
 import Foundation
 import ImageIO
@@ -12,6 +13,18 @@ final class CardVisionTests: XCTestCase {
         XCTAssertNil(CardIndex.rank(from: "1"))
         XCTAssertNil(CardIndex.rank(from: "QO"))
         XCTAssertNil(CardIndex.rank(from: "8♣"))
+    }
+
+    func testUnsupportedOCRTextFallsBackToTheCornerGlyph() throws {
+        let table = try tableImage([("K", .hearts, CGPoint(x: 389, y: 95))])
+        let photo = CIImage(cgImage: table).cropped(to: CGRect(x: 389, y: 95, width: 128, height: 180))
+            .transformed(by: CGAffineTransform(translationX: -389, y: -95))
+
+        let reading = try CardIndex.read(photo, context: CIContext()) { _ in
+            [CardIndex.OCRText(text: "X", confidence: 1, bounds: CGRect(x: 0.2, y: 0.2, width: 0.3, height: 0.5))]
+        }
+
+        XCTAssertEqual(reading?.card.code, "Kh")
     }
 
     func testLayoutOrdersRowsAndPreservesUncertainSlots() {
