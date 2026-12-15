@@ -76,3 +76,12 @@ test('range card conversion, blockers, native 1326 combo weights and aggression 
   const sizes = ['checked','bet','raised'].map(action => opponentRange({...regular, id:'p',name:'P',stack:200,active:true, action: action as Player['action']}, 2, t, hero, board).length)
   assert.ok(sizes[0] > sizes[1] && sizes[1] > sizes[2])
 })
+test('an unacted heads-up button keeps all combinations; a folded SB does not make a three-seat table heads-up',()=>{
+  const t=spot('AsAh','','BB',3,0,[{position:'BTN'}]);
+  const hero=t.hero.map(c=>encode(c!));
+  const p={...newPlayer(1),style:'Regular' as const,preflop:'unknown' as const};
+  t.players=[p]; t.dealer=1;
+  assert.equal(t.players.length,1); assert.equal(opponentRange(p,1,t,hero,[]).length,1225);
+  t.players=[p,{...p,id:'folded-sb',active:false}]; t.dealer=1;
+  assert.ok(opponentRange(p,1,t,hero,[]).length<1225);
+})
