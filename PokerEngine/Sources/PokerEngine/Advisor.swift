@@ -432,6 +432,10 @@ public enum Advisor {
                                        reasons: ["Nobody left can call a raise, and you need \(percent(required)) equity to call but have \(percent(equity.equity))."])
                 }
                 let why = "Nobody left can call a raise, so just \(state.toCall > 0 ? "call" : "check")."
+                let reasons = reasons.filter { !$0.contains("all-in if they push") }.map {
+                    $0.replacingOccurrences(of: ": re-raise for value.", with: ".")
+                        .replacingOccurrences(of: ": raise for value.", with: ".")
+                }
                 return state.toCall > 0 ? call(margin: margin, reasons: reasons + [why]) : Decision(action: .check, margin: margin, reasons: reasons + [why])
             }
             let heroAll = state.heroCommitted + state.heroStack
