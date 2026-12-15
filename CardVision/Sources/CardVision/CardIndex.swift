@@ -36,6 +36,17 @@ enum CardIndex {
             let rankBottom = rankArea.minY + text.bounds.minY * rankArea.height
             if let reading = readSuit(scaled, context: context, rank: rank, confidence: text.confidence,
                                       centerX: centerX, rankBottom: rankBottom) {
+                if text.confidence < minimumConfidence,
+                   let glyph = IndexGlyph.read(rankImage), glyph.bounds.height >= 21,
+                   let matchedRank = glyph.matchRank(), matchedRank.rank == rank,
+                   let corroborated = readSuit(scaled, context: context, rank: rank,
+                                               confidence: matchedRank.confidence,
+                                               centerX: rankArea.minX + glyph.bounds.midX,
+                                               rankBottom: rankArea.minY + glyph.bounds.minY),
+                   corroborated.card == reading.card,
+                   corroborated.confidence > reading.confidence {
+                    return corroborated
+                }
                 return reading
             }
         }

@@ -27,6 +27,25 @@ final class CardVisionTests: XCTestCase {
         XCTAssertEqual(reading?.card.code, "Kh")
     }
 
+    func testLowConfidenceOCRCanBeCorroboratedByTheCornerGlyph() throws {
+        let table = try tableImage([("K", .hearts, CGPoint(x: 389, y: 95))])
+        let photo = CIImage(cgImage: table).cropped(to: CGRect(x: 389, y: 95, width: 128, height: 180))
+            .transformed(by: CGAffineTransform(translationX: -389, y: -95))
+        let context = CIContext()
+        let bounds = CGRect(x: 0.35, y: 0.12, width: 0.4, height: 0.55)
+
+        let matching = try XCTUnwrap(CardIndex.read(photo, context: context) { _ in
+            [CardIndex.OCRText(text: "K", confidence: 0.5, bounds: bounds)]
+        })
+        XCTAssertEqual(matching.card.code, "Kh")
+        XCTAssertGreaterThanOrEqual(matching.confidence, CardIndex.minimumConfidence)
+
+        let conflicting = try XCTUnwrap(CardIndex.read(photo, context: context) { _ in
+            [CardIndex.OCRText(text: "J", confidence: 0.5, bounds: bounds)]
+        })
+        XCTAssertLessThan(conflicting.confidence, CardIndex.minimumConfidence)
+    }
+
     func testLayoutOrdersRowsAndPreservesUncertainSlots() {
         let detections = [
             detection(.queen, .spades, x: 0.6, y: 0.58, issue: .lowConfidence),
