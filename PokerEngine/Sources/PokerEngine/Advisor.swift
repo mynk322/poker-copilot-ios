@@ -654,7 +654,10 @@ public enum Advisor {
     }
 
     static func format(_ amount: Double) -> String {
-        amount == amount.rounded() ? String(Int(amount)) : String(format: "%.1f", amount)
+        if amount == amount.rounded() { return String(Int(amount)) }
+        var text = String(format: "%.2f", amount)
+        if text.hasSuffix("0") { text.removeLast() }
+        return text
     }
 
     static func percent(_ x: Double) -> String { String(format: "%.0f%%", x * 100) }
