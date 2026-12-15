@@ -15,24 +15,36 @@ enum PlayerCounter {
     static func combine(faces: [(CGRect, Float)], people: [(CGRect, Float)]) -> PlayerEstimate? {
         let bodies = unique(people)
         let heads = unique(faces)
-        var unmatchedBodies = bodies
-        var confidence: [Float] = []
-        for (face, score) in heads {
+        let eligibleBodies = heads.map { face, _ in
             let center = CGPoint(x: face.midX, y: face.midY)
-            let nearest = unmatchedBodies.indices.filter { index in
-                let box = unmatchedBodies[index].0
+            return bodies.indices.filter { index in
+                let box = bodies[index].0
                 return box.insetBy(dx: -0.08 * box.width, dy: -0.15 * box.height).contains(center)
                     && center.y >= box.midY
-            }.min { lhs, rhs in
-                abs(unmatchedBodies[lhs].0.midX - center.x) < abs(unmatchedBodies[rhs].0.midX - center.x)
-            }
-            if let nearest {
-                confidence.append(min(0.85, max(score, unmatchedBodies.remove(at: nearest).1)))
-            } else {
-                confidence.append(min(0.7, score))
+            }.sorted { lhs, rhs in
+                abs(bodies[lhs].0.midX - center.x) < abs(bodies[rhs].0.midX - center.x)
             }
         }
-        confidence += unmatchedBodies.map { min(0.65, $0.1) }
+        var headByBody: [Int: Int] = [:]
+        func match(_ head: Int, visited: inout Set<Int>) -> Bool {
+            for body in eligibleBodies[head] where visited.insert(body).inserted {
+                if let otherHead = headByBody[body], !match(otherHead, visited: &visited) { continue }
+                headByBody[body] = head
+                return true
+            }
+            return false
+        }
+        for head in heads.indices {
+            var visited = Set<Int>()
+            _ = match(head, visited: &visited)
+        }
+        var unmatchedHeads = Set(heads.indices)
+        var confidence = bodies.enumerated().map { body, candidate in
+            guard let head = headByBody[body] else { return min(0.65, candidate.1) }
+            unmatchedHeads.remove(head)
+            return min(0.85, max(heads[head].1, candidate.1))
+        }
+        confidence += heads.indices.filter { unmatchedHeads.contains($0) }.map { min(0.7, heads[$0].1) }
         guard !confidence.isEmpty else { return nil }
         return PlayerEstimate(count: confidence.count, confidence: confidence.reduce(0, +) / Float(confidence.count))
     }
