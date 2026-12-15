@@ -68,9 +68,8 @@ struct TableState: Codable, Equatable {
     }
     var activeOpponents: Int { players.filter(\.isInHand).count }
     var allCards: [PlayingCard] { hero.compactMap { $0 } + board.compactMap { $0 } }
-    var isReady: Bool {
-        hero.compactMap { $0 }.count == 2 && board.prefix(street.cardCount).compactMap { $0 }.count == street.cardCount && activeOpponents > 0
-    }
+    var hasCompleteCards: Bool { hero.compactMap { $0 }.count == 2 && board.prefix(street.cardCount).compactMap { $0 }.count == street.cardCount }
+    var isReady: Bool { hasCompleteCards && activeOpponents > 0 }
     func money(_ amount: Double) -> String {
         amount.formatted(.currency(code: currency).precision(.fractionLength(amount.rounded() == amount ? 0 : 2)))
     }

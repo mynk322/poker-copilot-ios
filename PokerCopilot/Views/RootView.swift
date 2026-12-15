@@ -62,7 +62,7 @@ struct TableView: View {
                     AdvicePanel()
                     HStack {
                         Button { store.saveHand(); savedNotice = true } label: { Label("Save hand", systemImage: "bookmark").font(.system(size: 13, weight: .semibold)) }
-                            .disabled(!store.table.isReady)
+                            .disabled(!store.table.hasCompleteCards)
                         Spacer()
                         Button("New hand", role: .destructive) { resetConfirmation = true }.font(.system(size: 13, weight: .semibold)).foregroundStyle(Palette.muted)
                     }.padding(.horizontal, 6)
