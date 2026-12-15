@@ -179,8 +179,10 @@ struct PokerTableView: View {
                                     .overlay(Text(String(player.name.prefix(1)).uppercased()).font(.system(size: 13, weight: .semibold)).foregroundStyle(Palette.green))
                                 if table.dealerSeat == index + 1 { Text("D").font(.system(size: 8, weight: .bold)).foregroundStyle(Palette.green).frame(width: 16, height: 16).background(.white, in: Circle()).overlay(Circle().stroke(Palette.gold, lineWidth: 1)).offset(x: 4, y: 1) }
                             }
-                            Text(player.name).font(.system(size: 9, weight: .semibold)).lineLimit(1).foregroundStyle(Palette.ink)
-                            Text(player.isInHand ? player.style.rawValue : "Folded").font(.system(size: 7)).foregroundStyle(Palette.muted)
+                            VStack(spacing: 2) {
+                                Text(player.name).font(.system(size: 9, weight: .semibold)).lineLimit(1).foregroundStyle(Palette.ink)
+                                Text(player.isInHand ? player.style.rawValue : "Folded").font(.system(size: 7)).foregroundStyle(Palette.muted)
+                            }.padding(.horizontal, 5).padding(.vertical, 4).background(Palette.canvas, in: RoundedRectangle(cornerRadius: 6))
                         }.frame(width: 67).opacity(player.isInHand ? 1 : 0.4)
                     }.buttonStyle(.plain).position(point).accessibilityLabel("\(player.name), \(player.style.rawValue), \(player.isInHand ? "in hand" : "folded"). Edit player")
                 }

@@ -14,6 +14,12 @@ xcodebuild -project PokerCopilot.xcodeproj -scheme PokerCopilot -sdk iphonesimul
 
 To run on an iPhone, select your Apple development team in Signing & Capabilities, choose a unique bundle identifier if necessary, and select the connected device. Device signing and App Store distribution require the owner's Apple account.
 
+State regression checks (macOS, no dependencies):
+
+```sh
+swiftc -parse-as-library PokerCopilot/Models/TableState.swift Tests/StateRegression.swift -o /tmp/river-state-tests && /tmp/river-state-tests
+```
+
 ## App structure
 
 - `PokerCopilot/Models`: table state, distinct card identities, player profiles, and local persistence.
