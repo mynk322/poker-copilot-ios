@@ -1,0 +1,494 @@
+import Foundation
+
+/// What an opponent did preflop; narrows their range.
+public enum PreflopAction: String, Codable, Sendable, CaseIterable {
+    /// Posted a blind and has not acted voluntarily, or we don't know.
+    case unknown
+    /// Called the big blind without raising.
+    case limped
+    /// Called a raise.
+    case called
+    /// Made the first raise.
+    case raised
+    /// Re-raised (3-bet or more).
+    case threeBet
+}
+
+/// What an opponent did on the current street before the hero acts.
+public enum StreetAction: String, Codable, Sendable, CaseIterable {
+    case none, checked, called, bet, raised
+}
+
+public struct Opponent: Codable, Sendable, Equatable {
+    public var profile: PlayerProfile
+    public var position: Position?
+    public var preflopAction: PreflopAction
+    public var streetAction: StreetAction
+
+    public init(profile: PlayerProfile = .unknown, position: Position? = nil, preflopAction: PreflopAction = .unknown, streetAction: StreetAction = .none) {
+        self.profile = profile
+        self.position = position
+        self.preflopAction = preflopAction
+        self.streetAction = streetAction
+    }
+}
+
+/// Everything the advisor needs about the hand, in chips.
+public struct GameState: Codable, Sendable, Equatable {
+    public var hero: HoleCards
+    public var board: [Card]
+    public var heroPosition: Position
+    /// Opponents still in the hand (folded players are left out).
+    public var opponents: [Opponent]
+    /// Total chips in the middle, including bets already made on this street.
+    public var pot: Double
+    /// Chips the hero must add to call (0 if no bet to face).
+    public var toCall: Double
+    /// Chips the hero already put in on this street (e.g. 1 BB in the big blind).
+    public var heroCommitted: Double
+    /// Hero's stack behind, before acting.
+    public var heroStack: Double
+    public var bigBlind: Double
+    /// True when the hero made the last preflop raise (enables continuation bets).
+    public var heroIsPreflopAggressor: Bool
+    /// Cards known to be out of play (e.g. shown or mucked face up).
+    public var deadCards: [Card]
+
+    public init(
+        hero: HoleCards,
+        board: [Card] = [],
+        heroPosition: Position,
+        opponents: [Opponent],
+        pot: Double,
+        toCall: Double,
+        heroCommitted: Double = 0,
+        heroStack: Double,
+        bigBlind: Double,
+        heroIsPreflopAggressor: Bool = false,
+        deadCards: [Card] = []
+    ) {
+        self.hero = hero
+        self.board = board
+        self.heroPosition = heroPosition
+        self.opponents = opponents
+        self.pot = pot
+        self.toCall = toCall
+        self.heroCommitted = heroCommitted
+        self.heroStack = heroStack
+        self.bigBlind = bigBlind
+        self.heroIsPreflopAggressor = heroIsPreflopAggressor
+        self.deadCards = deadCards
+    }
+
+    public var street: Street? { Street(boardCount: board.count) }
+
+    /// Hero acts after every remaining opponent postflop.
+    public var heroHasPosition: Bool {
+        let positions = opponents.compactMap(\.position)
+        guard positions.count == opponents.count else { return heroPosition == .button }
+        return positions.allSatisfy { $0.postflopOrder < heroPosition.postflopOrder }
+    }
+}
+
+public enum ActionKind: String, Codable, Sendable {
+    case fold, check, call, bet, raise, allIn
+
+    public var displayName: String {
+        switch self {
+        case .fold: return "Fold"
+        case .check: return "Check"
+        case .call: return "Call"
+        case .bet: return "Bet"
+        case .raise: return "Raise"
+        case .allIn: return "All-in"
+        }
+    }
+}
+
+public struct Recommendation: Sendable {
+    public let action: ActionKind
+    /// Chips to put in now (0 for fold/check).
+    public let amount: Double
+    /// For raises: the hero's total bet on this street after raising.
+    public let raiseTo: Double?
+    /// Bet or raise size as a share of the pot before it (nil for fold/check/call).
+    public let potFraction: Double?
+    public let street: Street
+    public let equity: EquityResult
+    /// Equity needed to call profitably (nil when nothing to call).
+    public let requiredEquity: Double?
+    /// Expected chips won by calling right now, ignoring future betting (nil when nothing to call).
+    public let callEV: Double?
+    public let hand: HandAnalysis
+    /// 0...1, how clear-cut the decision is.
+    public let confidence: Double
+    /// Short headline for the UI, e.g. "Raise to 75".
+    public let headline: String
+    /// One-line reasons, most important first.
+    public let reasons: [String]
+    /// Estimated range per opponent, in the same order as `GameState.opponents`.
+    public let opponentRanges: [HandRange]
+}
+
+public enum AdvisorError: Error, Equatable, LocalizedError {
+    case invalidBoard
+    case duplicateCards
+    case noOpponents
+    case invalidAmounts
+
+    public var errorDescription: String? {
+        switch self {
+        case .invalidBoard: return "The board must have 0, 3, 4 or 5 cards."
+        case .duplicateCards: return "The same card was entered twice."
+        case .noOpponents: return "Add at least one opponent still in the hand."
+        case .invalidAmounts: return "Pot, stack and bet amounts must be zero or more, with a big blind above zero."
+        }
+    }
+}
+
+/// Turns a `GameState` into a recommended action with a bet size and the reasons for it.
+public enum Advisor {
+    public static func recommend(_ state: GameState, options: EquityOptions = .interactive) throws -> Recommendation {
+        guard let street = state.street else { throw AdvisorError.invalidBoard }
+        guard !state.opponents.isEmpty else { throw AdvisorError.noOpponents }
+        let cards = state.hero.cards + state.board + state.deadCards
+        guard Set(cards).count == cards.count else { throw AdvisorError.duplicateCards }
+        guard state.pot >= 0, state.toCall >= 0, state.heroStack >= 0, state.heroCommitted >= 0, state.bigBlind > 0 else {
+            throw AdvisorError.invalidAmounts
+        }
+
+        let ranges = state.opponents.map { estimatedRange(for: $0, state: state) }
+        let hand = HandAnalysis(hero: state.hero, board: state.board, dead: state.deadCards)
+        let equity = try EquityCalculator.equity(
+            hero: state.hero, board: state.board, opponents: ranges, dead: state.deadCards, options: options
+        )
+        var context = Context(state: state, street: street, hand: hand, equity: equity, ranges: ranges)
+        let decision = street == .preflop ? preflop(&context) : postflop(&context)
+        return context.finish(decision)
+    }
+
+    /// Runs `recommend` off the main thread.
+    public static func recommendAsync(_ state: GameState, options: EquityOptions = .interactive) async throws -> Recommendation {
+        try await Task.detached(priority: .userInitiated) { try recommend(state, options: options) }.value
+    }
+
+    // MARK: - Ranges
+
+    /// The range an opponent likely holds given their profile and actions.
+    public static func estimatedRange(for opponent: Opponent, state: GameState) -> HandRange {
+        let p = opponent.profile
+        var range: HandRange
+        switch opponent.preflopAction {
+        case .threeBet: range = .top(p.threeBet)
+        case .raised: range = .top(p.pfr)
+        case .called, .limped:
+            range = .top(p.vpip)
+            // Aggressive players usually raise their best hands rather than just call.
+            if p.pfr / max(p.vpip, 0.01) > 0.5 {
+                for c in PreflopRanking.ordered.prefix(while: { $0.preflopPercentile <= p.threeBet }) { range.scale(c, by: 0.3) }
+            }
+        case .unknown:
+            range = opponent.position == .bigBlind || opponent.position == .smallBlind ? .any : .top(p.vpip)
+        }
+        guard state.board.count >= 3 else { return range }
+
+        // Players who reached later streets have usually continued against some aggression.
+        if state.board.count >= 4 && !p.callsTooMuch {
+            range = narrowed(range, board: state.board, hero: state.hero, keep: state.board.count == 4 ? 0.85 : 0.75)
+        }
+        switch opponent.streetAction {
+        case .bet: range = narrowed(range, board: state.board, hero: state.hero, keep: p.postflopBetFrequency)
+        case .raised: range = narrowed(range, board: state.board, hero: state.hero, keep: p.postflopBetFrequency * 0.5)
+        case .called: range = narrowed(range, board: state.board, hero: state.hero, keep: p.continueFrequency)
+        case .none, .checked: break
+        }
+        return range
+    }
+
+    /// Keeps the strongest `keep` share (by weight) of a range on this board; draws count as strong before the river.
+    static func narrowed(_ range: HandRange, board: [Card], hero: HoleCards, keep: Double) -> HandRange {
+        let dead = CardSet(board + hero.cards)
+        let boardSet = CardSet(board)
+        let combos = range.combos(excluding: dead)
+        guard !combos.isEmpty else { return range }
+        let values = combos.map { HandEvaluator.evaluate(boardSet.union(CardSet($0.hand.cards))).rawValue }
+        let order = values.indices.sorted { values[$0] < values[$1] }
+        var percentile = [Double](repeating: 0, count: combos.count)
+        let total = combos.reduce(0) { $0 + $1.weight }
+        var running = 0.0
+        for i in order {
+            running += combos[i].weight
+            percentile[i] = running / total
+        }
+        var result = HandRange()
+        let cutoff = 1 - max(0.05, min(1, keep))
+        for (i, c) in combos.enumerated() {
+            var score = percentile[i]
+            if board.count < 5 {
+                if HandAnalysis.drawStrength(hand: c.hand, board: board) { score = max(score, cutoff + (1 - cutoff) * 0.3) }
+            }
+            if score > cutoff { result.setWeight(c.weight, for: c.hand) }
+        }
+        return result.isEmpty ? range : result
+    }
+
+    // MARK: - Decisions
+
+    struct Decision {
+        var action: ActionKind
+        var amount: Double = 0
+        var raiseTo: Double? = nil
+        var margin: Double
+        var reasons: [String]
+    }
+
+    struct Context {
+        let state: GameState
+        let street: Street
+        let hand: HandAnalysis
+        let equity: EquityResult
+        let ranges: [HandRange]
+
+        var bb: Double { state.bigBlind }
+        var chip: Double { state.bigBlind >= 2 ? (state.bigBlind / 2).rounded(.down) : state.bigBlind / 2 }
+        var currentBet: Double { state.heroCommitted + state.toCall }
+        var maxPutIn: Double { state.heroStack }
+
+        func round(_ amount: Double) -> Double {
+            guard chip > 0 else { return amount }
+            return max(chip, (amount / chip).rounded() * chip)
+        }
+
+        /// A raise to `total` on this street, upgraded to all-in when it would commit most of the stack.
+        func raise(to total: Double, margin: Double, reasons: [String]) -> Decision {
+            let minRaiseTo = currentBet + max(state.toCall, bb)
+            let target = round(max(total, minRaiseTo))
+            let putIn = target - state.heroCommitted
+            if putIn >= maxPutIn * 0.7 || putIn >= maxPutIn {
+                return Decision(action: .allIn, amount: maxPutIn, raiseTo: state.heroCommitted + maxPutIn, margin: margin, reasons: reasons)
+            }
+            return Decision(action: .raise, amount: putIn, raiseTo: target, margin: margin, reasons: reasons)
+        }
+
+        func bet(_ amount: Double, margin: Double, reasons: [String]) -> Decision {
+            let size = round(max(amount, bb))
+            if size >= maxPutIn * 0.7 {
+                return Decision(action: .allIn, amount: maxPutIn, margin: margin, reasons: reasons)
+            }
+            return Decision(action: .bet, amount: size, margin: margin, reasons: reasons)
+        }
+
+        func call(margin: Double, reasons: [String]) -> Decision {
+            if state.toCall >= maxPutIn {
+                return Decision(action: .allIn, amount: maxPutIn, margin: margin, reasons: reasons)
+            }
+            return Decision(action: .call, amount: state.toCall, margin: margin, reasons: reasons)
+        }
+
+        func checkOrFold(margin: Double, reasons: [String]) -> Decision {
+            Decision(action: state.toCall > 0 ? .fold : .check, margin: margin, reasons: reasons)
+        }
+
+        var requiredEquity: Double? {
+            guard state.toCall > 0 else { return nil }
+            let call = min(state.toCall, state.heroStack)
+            return call / (state.pot + call)
+        }
+
+        func finish(_ d: Decision) -> Recommendation {
+            let potBefore = state.pot + (d.action == .raise || d.action == .allIn ? state.toCall : 0)
+            let sized = [.bet, .raise, .allIn].contains(d.action) && potBefore > 0
+            let fraction = sized ? (d.amount - (d.action == .bet ? 0 : state.toCall)) / potBefore : nil
+            let headline: String
+            switch d.action {
+            case .fold, .check: headline = d.action.displayName
+            case .call: headline = "Call \(format(d.amount))"
+            case .bet: headline = "Bet \(format(d.amount))"
+            case .raise: headline = "Raise to \(format(d.raiseTo ?? d.amount))"
+            case .allIn: headline = "All-in \(format(d.amount))"
+            }
+            var reasons = d.reasons
+            reasons.append("Equity \(percent(equity.equity)) vs \(state.opponents.count == 1 ? "1 opponent" : "\(state.opponents.count) opponents")\(equity.isExact ? " (exact)" : "").")
+            let callEV = requiredEquity.map { _ -> Double in
+                let call = min(state.toCall, state.heroStack)
+                return equity.equity * (state.pot + call) - call
+            }
+            return Recommendation(
+                action: d.action,
+                amount: d.amount,
+                raiseTo: d.action == .raise ? d.raiseTo : nil,
+                potFraction: fraction.map { max(0, $0) },
+                street: street,
+                equity: equity,
+                requiredEquity: requiredEquity,
+                callEV: callEV,
+                hand: hand,
+                confidence: max(0.05, min(1, 0.5 + d.margin * 2.5)),
+                headline: headline,
+                reasons: reasons,
+                opponentRanges: ranges
+            )
+        }
+    }
+
+    static func preflop(_ c: inout Context) -> Decision {
+        let s = c.state
+        let handClass = s.hero.handClass
+        let pct = handClass.preflopPercentile
+        let name = handClass.description
+        let threeBettor = s.opponents.first { $0.preflopAction == .threeBet }
+        let raiser = s.opponents.first { $0.preflopAction == .raised }
+        let limpers = s.opponents.filter { $0.preflopAction == .limped }.count
+        let stackBB = (s.heroStack + s.heroCommitted) / c.bb
+        let isPair = handClass.kind == .pair
+        let isSuitedConnector = handClass.kind == .suited && handClass.high.rawValue - handClass.low.rawValue <= 2
+
+        if let aggressor = threeBettor, s.toCall > 0 {
+            // Facing a 3-bet or more.
+            let premium = 0.026 + aggressor.profile.threeBet * 0.1
+            if pct <= premium {
+                return c.raise(to: c.currentBet * 2.3, margin: premium - pct + 0.1,
+                               reasons: ["\(name) is a premium hand: re-raise for value.", "Ready to get all-in if they push."])
+            }
+            if pct <= 0.065 + aggressor.profile.threeBet * 0.15, s.toCall <= s.heroStack * 0.25 {
+                return c.call(margin: 0.05, reasons: ["\(name) is strong enough to call the re-raise but not to build a bigger pot."])
+            }
+            if isPair, s.toCall * 20 <= s.heroStack {
+                return c.call(margin: 0.02, reasons: ["Calling to hit a set: stacks are deep enough (20x the call) to get paid."])
+            }
+            return c.checkOrFold(margin: pct - premium, reasons: ["\(name) is too weak against a re-raise range (\(c.ranges[s.opponents.firstIndex(of: aggressor)!].summary))."])
+        }
+
+        if let raiser {
+            // Facing a single raise.
+            let range = c.ranges[s.opponents.firstIndex(of: raiser)!]
+            let valueCut = max(0.025, raiser.profile.pfr * 0.22)
+            if pct <= valueCut {
+                let multiplier = s.heroHasPosition ? 3.0 : 3.8
+                let callers = s.opponents.filter { $0.preflopAction == .called }.count
+                return c.raise(to: c.currentBet * multiplier + Double(callers) * c.currentBet, margin: valueCut - pct + 0.1,
+                               reasons: ["\(name) is ahead of their raising range (\(range.summary)): 3-bet for value."])
+            }
+            let required = c.requiredEquity ?? 0
+            let defendWidth = s.heroPosition == .bigBlind ? 0.42 : (s.heroHasPosition ? 0.22 : 0.15)
+            var callCut = min(defendWidth, max(0.08, raiser.profile.pfr * 1.4))
+            if s.toCall > s.heroStack * 0.1 { callCut *= 0.6 }
+            if pct <= callCut && c.equity.equity + 0.04 >= required {
+                return c.call(margin: min(callCut - pct, c.equity.equity - required + 0.04),
+                              reasons: ["\(name) plays well against this raise.", "Pot odds need \(percent(required)); you have \(percent(c.equity.equity))."])
+            }
+            if isPair && s.toCall * 15 <= s.heroStack {
+                return c.call(margin: 0.03, reasons: ["Set mining: a cheap call (under 1/15 of your stack) to hit three of a kind."])
+            }
+            if isSuitedConnector && s.heroHasPosition && s.toCall * 20 <= s.heroStack && s.opponents.count >= 2 {
+                return c.call(margin: 0.02, reasons: ["Suited connector in position in a multiway pot: good implied odds."])
+            }
+            return c.checkOrFold(margin: pct - callCut, reasons: ["\(name) is too weak to continue against a raise from a \(raiser.profile.style.displayName.lowercased()) player."])
+        }
+
+        // Unraised pot.
+        if s.toCall == 0 {
+            // Big blind with the option.
+            if pct <= 0.15 {
+                return c.raise(to: c.bb * (3 + Double(limpers)), margin: 0.15 - pct,
+                               reasons: ["\(name) is strong: raise the limpers to take the lead."])
+            }
+            return Decision(action: .check, margin: pct - 0.15, reasons: ["Check your option and see a free flop."])
+        }
+        var openCut = s.heroPosition.openRaiseFraction - 0.03 * Double(limpers)
+        if stackBB < 25 { openCut *= 0.8 }
+        openCut = max(0.06, openCut)
+        if pct <= openCut {
+            let size = limpers == 0 ? (s.heroPosition == .smallBlind ? 3.0 : 2.5) : 3.0 + Double(limpers)
+            return c.raise(to: c.bb * size, margin: openCut - pct,
+                           reasons: [limpers == 0 ? "\(name) is in your opening range from \(s.heroPosition.phrase)." : "\(name) is strong enough to raise over \(limpers) limper\(limpers == 1 ? "" : "s")."])
+        }
+        if limpers >= 2 && (isPair || isSuitedConnector) && pct <= 0.55 {
+            return c.call(margin: 0.02, reasons: ["Several limpers: cheap call with a hand that can flop big."])
+        }
+        if s.heroPosition == .smallBlind && limpers >= 1 && pct <= 0.5 {
+            return c.call(margin: 0.02, reasons: ["Complete the small blind: you're getting a good price."])
+        }
+        return c.checkOrFold(margin: pct - openCut, reasons: ["\(name) is outside a profitable range from \(s.heroPosition.phrase)."])
+    }
+
+    static func postflop(_ c: inout Context) -> Decision {
+        let s = c.state
+        let e = c.equity.equity
+        let n = s.opponents.count
+        let hand = c.hand
+        let texture = hand.texture
+        let outs = hand.outs.count
+        let stations = s.opponents.allSatisfy { $0.profile.callsTooMuch }
+        let foldsOften = s.opponents.allSatisfy { !$0.profile.callsTooMuch }
+        let spr = s.pot > 0 ? s.heroStack / s.pot : 10
+        let drawingStreet = c.street != .river
+        var reasons: [String] = [hand.summary + "."]
+
+        if s.toCall > 0 {
+            let required = c.requiredEquity!
+            let impliedBonus = drawingStreet && outs >= 8 && spr > 2 ? (c.street == .flop ? 0.05 : 0.03) : 0
+            var raiseThreshold = 0.72 + 0.05 * Double(n - 1)
+            if stations { raiseThreshold -= 0.07 }
+            if e >= raiseThreshold && s.heroStack > s.toCall {
+                let target = c.currentBet + (s.pot + s.toCall) * (stations ? 1.0 : 0.8)
+                reasons.append("You're well ahead of their betting range: raise for value.")
+                return c.raise(to: target, margin: e - raiseThreshold + 0.1, reasons: reasons)
+            }
+            if c.street == .flop && n == 1 && outs >= 12 && foldsOften && s.heroStack > s.toCall * 3 {
+                reasons.append("Big draw (\(outs) outs): raising wins the pot now or builds it for when you hit.")
+                return c.raise(to: c.currentBet + (s.pot + s.toCall) * 0.8, margin: 0.05, reasons: reasons)
+            }
+            if e + impliedBonus >= required {
+                reasons.append("Pot odds need \(percent(required)) equity; you have \(percent(e))\(impliedBonus > 0 ? " plus implied odds from your draw" : "").")
+                return c.call(margin: e + impliedBonus - required, reasons: reasons)
+            }
+            reasons.append("You need \(percent(required)) equity to call but have \(percent(e)).")
+            return c.checkOrFold(margin: required - e - impliedBonus, reasons: reasons)
+        }
+
+        // No bet to face: bet or check.
+        var valueThreshold = 0.6 * pow(2.0 / Double(n + 1), 0.6)
+        if stations { valueThreshold -= 0.05 }
+        if e >= valueThreshold {
+            var fraction = texture.isWet ? 0.7 : 0.45
+            if c.street == .river { fraction = 0.65 }
+            if stations { fraction += 0.15 }
+            if n >= 3 { fraction += 0.1 }
+            if e > 0.85 && texture.isWet { fraction = max(fraction, 0.75) }
+            reasons.append(texture.isWet ? "Wet board (\(texture.description)): bet big to charge draws." : "Bet for value; worse hands will call.")
+            return c.bet(s.pot * fraction, margin: e - valueThreshold + 0.05, reasons: reasons)
+        }
+        if drawingStreet && outs >= 8 && n <= 2 && foldsOften {
+            reasons.append("Semi-bluff: \(outs) outs if called, and they may fold now.")
+            return c.bet(s.pot * 0.55, margin: 0.03, reasons: reasons)
+        }
+        if c.street == .flop && s.heroIsPreflopAggressor && n == 1 && texture.isDry && foldsOften && e >= 0.25 {
+            reasons.append("Continuation bet: small bets win often on dry boards after you raised preflop.")
+            return c.bet(s.pot * 0.33, margin: 0.03, reasons: reasons)
+        }
+        reasons.append(stations && e < valueThreshold ? "Don't bluff a player who rarely folds; check." : "Check and keep the pot small.")
+        return Decision(action: .check, margin: valueThreshold - e, reasons: reasons)
+    }
+
+    static func format(_ amount: Double) -> String {
+        amount == amount.rounded() ? String(Int(amount)) : String(format: "%.1f", amount)
+    }
+
+    static func percent(_ x: Double) -> String { String(format: "%.0f%%", x * 100) }
+}
+
+extension HandAnalysis {
+    /// True when a hand has a flush draw or an open-ended straight draw on this board.
+    static func drawStrength(hand: HoleCards, board: [Card]) -> Bool {
+        let cards = hand.cards + board
+        for suit in Suit.allCases where cards.filter({ $0.suit == suit }).count == 4 && hand.cards.contains(where: { $0.suit == suit }) {
+            return true
+        }
+        let ranks = UInt32(cards.reduce(0) { $0 | (1 << $1.rank.rawValue) })
+        guard HandEvaluator.straightHigh(ranks) == nil else { return false }
+        var completing = 0
+        for r in 0..<13 where ranks & (1 << r) == 0 && HandEvaluator.straightHigh(ranks | (1 << r)) != nil { completing += 1 }
+        return completing >= 2
+    }
+}

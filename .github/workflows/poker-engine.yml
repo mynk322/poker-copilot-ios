@@ -1,0 +1,16 @@
+name: PokerEngine
+
+on:
+  pull_request:
+    paths: ["PokerEngine/**", ".github/workflows/poker-engine.yml"]
+  push:
+    branches: [main]
+    paths: ["PokerEngine/**", ".github/workflows/poker-engine.yml"]
+
+jobs:
+  test:
+    runs-on: macos-15
+    steps:
+      - uses: actions/checkout@v4
+      - name: Run tests
+        run: swift test -c release --package-path PokerEngine
