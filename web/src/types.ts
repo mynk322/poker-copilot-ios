@@ -87,8 +87,10 @@ export const cardName = (card: Card | null) =>
   card
     ? `${({ A: "Ace", K: "King", Q: "Queen", J: "Jack", T: "Ten" } as Record<string, string>)[card[0]] || card[0]} of ${SUIT_NAMES[card[1]]}`
     : "Empty card";
+// LAN HTTP previews do not expose randomUUID; these are local identifiers, not secrets.
+export const localId = () => globalThis.crypto?.randomUUID?.() ?? `${Date.now().toString(36)}-${Math.random().toString(36).slice(2)}-${Math.random().toString(36).slice(2)}`;
 export const newPlayer = (index: number): Player => ({
-  id: crypto.randomUUID(),
+  id: localId(),
   name: `Player ${index}`,
   style: "Unknown",
   stack: 200,

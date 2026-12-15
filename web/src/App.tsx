@@ -39,6 +39,7 @@ import {
   SUIT_NAMES,
   SYMBOLS,
   cardName,
+  localId,
   money,
   newPlayer,
   position,
@@ -1468,7 +1469,7 @@ export default function App() {
     setHands((h) =>
       [
         {
-          id: crypto.randomUUID(),
+          id: localId(),
           date: new Date().toISOString(),
           table: clone(table),
           note: "",
