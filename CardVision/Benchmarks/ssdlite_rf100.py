@@ -51,10 +51,13 @@ def detector(pretrained):
 
 
 def train(args):
+    photos = TrainPhotos(args.rf100)
+    if len(photos) < args.batch:
+        raise SystemExit("Training needs at least one full batch: --batch exceeds the number of training photos.")
     torch.manual_seed(52)
     device = torch.device(args.device)
     model = detector(args.pretrained).to(device).train()
-    loader = DataLoader(TrainPhotos(args.rf100), batch_size=args.batch, shuffle=True, drop_last=True,
+    loader = DataLoader(photos, batch_size=args.batch, shuffle=True, drop_last=True,
                         collate_fn=lambda rows: tuple(zip(*rows)))
     optimizer = torch.optim.AdamW(model.parameters(), lr=0.001 if not args.pretrained else 0.0005)
     schedule = torch.optim.lr_scheduler.CosineAnnealingLR(optimizer, args.epochs, eta_min=0.00002)
@@ -172,6 +175,8 @@ def main():
     exporting.add_argument("output", type=Path)
     exporting.add_argument("--format", choices=("coreml", "onnx"), required=True)
     args = parser.parse_args()
+    if args.command == "train" and args.batch < 2:
+        training.error("--batch must be at least 2 for BatchNorm")
     (train if args.command == "train" else export)(args)
 
 
