@@ -36,9 +36,11 @@ The default Vision scanner is **not reliable enough to fill in a poker hand auto
 | --- | ---: | --- | --- | --- | --- | --- |
 | RF100 poker cards | 128 | 64.7% (22/34) / 4.0% (22/545) | 35.6% (194/545) | 35.3% (12/34) | 0/128 | 1,263 / 3,365 ms |
 | Kostadinov (hearts only; identity-only scoring) | 11 | n/a (no accepted predictions) / 0/13 | n/a | n/a | 1/11 (empty annotation) | 833 / 1,522 ms |
-| Wikimedia Commons poker tables | 12 | n/a | n/a | n/a | n/a | 3,065 / 5,318 ms |
+| Wikimedia Commons poker tables | 14 | n/a | n/a | n/a | n/a | 3,291 / 5,793 ms |
 
-The Commons smoke set has sparse labels: exact hole pair **0/1**, exact board **0/1**, and exact visible-player count **0/3** (all three counts estimated; mean absolute error 1.67 people). This is not enough data to estimate layout or player-count accuracy reliably. None of these latency measurements are from an iPhone; they are macOS 26.6.2 VM timings including image decode, recognition and layout, excluding disk reads and model loading. Concurrent workloads can affect them. Glare, occlusion, steep angles, small cards and people outside the frame remain limitations.
+The Commons smoke set has sparse labels: exact hole pair **0/1**, exact board **0/1**, and exact visible-player count **1/5** (all five counts estimated; mean absolute error 1.20 people). The earlier, three-label subset scored **0/3** with mean absolute error 1.67 people; the scanner did not change between these measurements. The two newly labeled photos are a historic poker party and a posed publicity shot, so the set does not credibly measure the actual number playing. None of these latency measurements are from an iPhone; they are macOS 26.6.2 VM timings including image decode, recognition and layout, excluding disk reads and model loading. Concurrent workloads can affect them. Glare, occlusion, steep angles, small cards and people outside the frame remain limitations.
+
+The RF100 row shows the pre-corroboration baseline. Adding glyph corroboration for low-confidence OCR left all RF100 accuracy counts unchanged; its rerun p50/p95 was 2,361/5,323 ms while training was active. The Kostadinov row uses the corrected identity-only scoring and the updated scanner.
 
 Precision and recall count one-to-one matches with the same identity and box IoU of at least 0.5, excluding detections flagged uncertain. Localization recall also counts uncertain detections without requiring an identity. The false-card rate is the share of accepted predictions whose identity is absent from the photo's labels; a prediction on the wrong box is still a precision error even if that identity appears elsewhere in the photo. Exact photo requires all annotated cards and no extra accepted predictions. Hole cards are compared unordered, the board left to right.
 
@@ -66,4 +68,21 @@ swift run -c release CardVisionEval .benchmark-data/rf100/valid/benchmark.json \
   .benchmark-data/rf100/CardDetector.mlmodel 0.65
 ```
 
-The threshold shown is an example, not a recommendation. After choosing it on validation, run the same evaluator with the test manifest and the fixed threshold. The optional detector is benchmark-only; no model is bundled and no model-backed accuracy improvement has been established.
+The threshold shown is an example, not a recommendation. After choosing it on validation, run the same evaluator with the test manifest and the fixed threshold. The optional detector is benchmark-only; no model is bundled and no model-backed improvement has been established on the held-out test.
+
+### Detector experiments
+
+| RF100 validation (193 photos, 822 labels) | Card precision | Card recall | Localization recall | False-card rate | Scan p50 / p95 |
+| --- | --- | --- | --- | --- | --- |
+| Vision baseline | 46.3% (25/54) | 3.0% (25/822) | 37.7% (310/822) | 53.7% (29/54) | 1,885 / 3,767 ms |
+| Pretrained YOLO11n, threshold 0.50 | 0/254 | 0/822 | 0/822 | 66.5% (169/254) | 49 / 406 ms |
+| Pretrained YOLOv8n, threshold 0.50 | 0/225 | 0/822 | 0/822 | 74.2% (167/225) | 49 / 401 ms |
+| SSDLite epoch 7, threshold 0.50 | 94.9% (651/686) | 79.2% (651/822) | 99.0% (814/822) | 3.8% (26/686) | 41 / 379 ms |
+| SSDLite epoch 7, threshold 0.75 | 97.5% (634/650) | 77.1% (634/822) | 99.0% (814/822) | 2.0% (13/650) | 53 / 466 ms |
+| SSDLite epoch 7, threshold 0.90 | 98.8% (569/576) | 69.2% (569/822) | 99.0% (814/822) | 0.9% (5/576) | 45 / 378 ms |
+
+Inspecting a validation image showed that the pretrained YOLO models produce corner boxes, not the full-card boxes used in RF100. A manual spot check also found apparent RF100 suit-label errors: several photographed spades are annotated as hearts. Neither exported YOLO model qualified for the held-out test.
+
+The interim SSDLite export is approximately 18 MB and uses torchvision's ImageNet initialization, whose redistribution rights are not established by torchvision's BSD-3-Clause code license. It improves validation recall substantially, but at this checkpoint none of the thresholds gave both high recall and a near-zero false-card rate. A from-scratch training run avoids the ImageNet initialization. These are validation-only results; no SSDLite threshold has been selected for held-out testing.
+
+See [the detector experiment instructions](Benchmarks/README.md) for the exact checkpoints, license caveats and Core ML/ONNX export commands.
