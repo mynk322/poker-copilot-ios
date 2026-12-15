@@ -154,6 +154,5 @@ export function tableError(table: TableState) {
     return "A card can only appear once. Check your hand and board.";
   if (!table.players.some((p) => p.active))
     return "Mark at least one opponent as in the hand.";
-  if (table.stack <= 0) return "Add your remaining stack in table setup.";
   return "";
 }

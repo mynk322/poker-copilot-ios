@@ -107,6 +107,7 @@ export function analyze(
 ): Analysis {
   const error = tableError(table);
   if (error) throw new Error(error);
+  if (table.stack === 0) throw new Error("You are already all-in. There is no betting decision; you can still save this hand.");
   const hero = table.hero.filter((c): c is Card => !!c).map(encode);
   const board = table.board
     .slice(0, BOARD_COUNT[table.street])
