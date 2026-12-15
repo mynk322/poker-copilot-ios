@@ -45,6 +45,7 @@ import {
   tableError,
 } from "./types";
 import type { Card, SavedHand, TableState } from "./types";
+import type { ScanResult } from "./recognition/layout";
 import { handName } from "./engine";
 import type { Analysis } from "./engine";
 import { persist, readHands, readTable } from "./storage";
@@ -1149,7 +1150,7 @@ function PhotoEntry({
   const [url, setUrl] = useState("");
   const [busy, setBusy] = useState(false);
   const [status, setStatus] = useState("");
-  const [ranks, setRanks] = useState<string[]>([]);
+  const [recognition, setRecognition] = useState<ScanResult | null>(null);
   const [draft, setDraft] = useState(() => clone(table));
   const [editing, setEditing] = useState<{
     hero: boolean;
@@ -1157,20 +1158,16 @@ function PhotoEntry({
   } | null>(null);
   const [error, setError] = useState("");
   const urlRef = useRef("");
-  const workerRef = useRef<import("tesseract.js").Worker | null>(null);
-  const alive = useRef(true);
+  const scanRef = useRef<AbortController | null>(null);
   useEffect(() => {
-    alive.current = true;
     return () => {
-      alive.current = false;
+      scanRef.current?.abort();
       URL.revokeObjectURL(urlRef.current);
-      void workerRef.current?.terminate();
     };
   }, []);
   async function loadPhoto(file?: File) {
     if (!file) return;
     setError("");
-    setRanks([]);
     if (!["image/jpeg", "image/png", "image/webp"].includes(file.type)) {
       setError(
         "Choose a JPEG, PNG, or WebP image. On iPhone, export HEIC as JPEG first.",
@@ -1181,69 +1178,40 @@ function PhotoEntry({
       setError("Choose a photo smaller than 15 MB.");
       return;
     }
+    setRecognition(null);
     URL.revokeObjectURL(urlRef.current);
     const nextUrl = URL.createObjectURL(file);
     urlRef.current = nextUrl;
     setUrl(nextUrl);
     setBusy(true);
-    setStatus("Preparing private, on-device text recognition…");
+    setStatus("Looking for cards and occupied seats on this device…");
+    const scan = new AbortController();
+    scanRef.current?.abort();
+    scanRef.current = scan;
     try {
-      const { createWorker } = await import("tesseract.js");
-      const worker = await createWorker("eng", 1, {
-        workerPath: "/ocr/worker.min.js",
-        corePath: "/ocr",
-        langPath: "/ocr",
-        workerBlobURL: false,
-        logger: (m) => {
-          if (alive.current && m.status === "recognizing text")
-            setStatus(
-              `Reading printed card ranks… ${Math.round(m.progress * 100)}%`,
-            );
-        },
-      });
-      workerRef.current = worker;
-      if (!alive.current) {
-        await worker.terminate();
-        return;
-      }
-      const img = new Image();
-      img.src = nextUrl;
-      await img.decode();
-      const scale = Math.min(
-        1,
-        1600 / Math.max(img.naturalWidth, img.naturalHeight),
-      );
-      const canvas = document.createElement("canvas");
-      canvas.width = img.naturalWidth * scale;
-      canvas.height = img.naturalHeight * scale;
-      canvas
-        .getContext("2d")!
-        .drawImage(img, 0, 0, canvas.width, canvas.height);
-      await worker.setParameters({
-        tessedit_pageseg_mode: "11" as import("tesseract.js").PSM,
-      });
-      const { data } = await worker.recognize(canvas);
-      await worker.terminate();
-      workerRef.current = null;
-      if (alive.current) {
-        setRanks([
-          ...new Set(
-            (data.text.toUpperCase().match(/\b(?:10|[AKQJT2-9])\b/g) || []).map(
-              (r) => (r === "10" ? "T" : r),
-            ),
-          ),
-        ]);
-        setStatus(
-          "Photo ready. Confirm every card and the player count below.",
-        );
-      }
+      const { recognizeTablePhoto } = await import("./recognition/scan");
+      const result = await recognizeTablePhoto(file, scan.signal);
+      if (scan.signal.aborted) return;
+      setRecognition(result);
+      const card = (read: ScanResult["board"][number]) => read?.issue ? null : read?.card ?? null;
+      const hero = Array.from({ length: 2 }, (_, i) => card(result.holeCards[i]));
+      const board = Array.from({ length: 5 }, (_, i) => card(result.board[i]));
+      setDraft((current) => ({
+        ...current,
+        hero,
+        board,
+        street: result.board.length >= 3 ? result.board.length - 2 : 0,
+      }));
+      setStatus([...hero, ...board].some(Boolean)
+        ? "Review the detected cards and confirm your table."
+        : "No cards could be filled in confidently. Enter them below.");
     } catch {
-      if (alive.current)
+      if (!scan.signal.aborted)
         setStatus(
-          "Text recognition couldn’t read this photo. You can still use the photo to enter cards below.",
+          "Recognition couldn’t read this photo. You can still enter cards below.",
         );
     } finally {
-      if (alive.current) setBusy(false);
+      if (!scan.signal.aborted) setBusy(false);
     }
   }
   return (
@@ -1289,19 +1257,23 @@ function PhotoEntry({
           <span>{status}</span>
         </div>
       )}
-      {ranks.length > 0 && (
-        <p className="rank-hints">
-          Possible printed ranks:{" "}
-          {ranks.map((r) => (
-            <span key={r}>{r === "T" ? "10" : r}</span>
-          ))}
-        </p>
-      )}
+      {recognition && (() => {
+        const suggestions = [...new Set([
+          ...recognition.holeCards, ...recognition.board, ...recognition.unassignedCards,
+        ].flatMap((read) => read?.issue && read.card ? [read.card] : []))].slice(0, 8);
+        return suggestions.length > 0 && (
+          <p className="rank-hints">
+            Uncertain card reads:{" "}
+            {suggestions.map((card) => (
+              <span key={card}>{card[0] === "T" ? "10" : card[0]}{SYMBOLS[card[1]]}</span>
+            ))}
+          </p>
+        );
+      })()}
       <div className="notice">
         <Info size={17} />
         <p>
-          Text recognition offers rank hints, not reliable suit or seat
-          detection. Choose the exact cards and player count before applying.
+          {recognition?.warnings.join(" ") || "Review the photo and confirm every field before applying."}
         </p>
       </div>
       <div className="editor-groups">
@@ -1336,6 +1308,12 @@ function PhotoEntry({
       </div>
       <label className="field">
         <span>Players, including you</span>
+        {recognition?.playerCount && (
+          <span className="muted" data-seat-estimate={recognition.playerCount.count}>
+            Photo estimate: {recognition.playerCount.count} {recognition.playerCount.issue === "visible-people" ? "visible people" : "players"}.
+            Check and choose the actual count.
+          </span>
+        )}
         <select
           value={draft.players.length + 1}
           onChange={(e) => {

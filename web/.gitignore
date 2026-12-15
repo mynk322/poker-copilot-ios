@@ -3,4 +3,5 @@ dist/
 *.tsbuildinfo
 .DS_Store
 public/ocr/
+public/recognition/runtime.wasm.*
 .releases/

@@ -1,0 +1,47 @@
+import assert from "node:assert/strict";
+import { test } from "node:test";
+import { assignCards } from "./recognition/layout";
+import type { Detection } from "./recognition/layout";
+import { occupiedSeats } from "./recognition/seats";
+
+const card = (value: string, x: number, y: number, confidence = 0.9): Detection =>
+  ({ card: value, x, y, width: 0.06, height: 0.10, confidence });
+
+test("assigns an ordered board and the separate lower pair", () => {
+  const result = assignCards([
+    card("Kh", 0.54, 0.73), card("Jh", 0.50, 0.44),
+    card("3s", 0.37, 0.44), card("As", 0.49, 0.73), card("Th", 0.435, 0.44),
+    card("2h", 0.90, 0.47),
+  ]);
+  assert.deepEqual(result.board.map((read) => read?.card), ["3s", "Th", "Jh"]);
+  assert.deepEqual(result.holeCards.map((read) => read?.card), ["As", "Kh"]);
+  assert.equal(result.unassignedCards[0].issue, "position");
+});
+
+test("leaves gaps in the board and flags low-confidence and duplicate identities", () => {
+  const result = assignCards([
+    card("As", 0.38, 0.44), card("2h", 0.445, 0.44, 0.55), card("6d", 0.575, 0.44),
+    card("As", 0.49, 0.74), card("2s", 0.548, 0.74),
+  ]);
+  assert.deepEqual(result.board.map((read) => read?.issue ?? null), ["duplicate", "identity", null, null]);
+  assert.equal(result.board[2], null);
+  assert.equal(result.holeCards[0]?.issue, "duplicate");
+});
+
+test("does not assign part of a fan or Omaha-style four-card group to the hero", () => {
+  const result = assignCards(["As", "2s", "3s", "4s"].map((code, i) => card(code, 0.39 + i * 0.06, 0.78)));
+  assert.equal(result.holeCards.length, 0);
+  assert.equal(result.unassignedCards.length, 4);
+});
+
+test("seat evidence excludes the pot, groups repeated seat badges and stays explicitly uncertain", () => {
+  assert.deepEqual(occupiedSeats([
+    { text: "$280", x: 0.15, y: 0.4 },
+    { text: "$510", x: 0.83, y: 0.42 },
+    { text: "Hero", x: 0.50, y: 0.74 },
+    { text: "$470", x: 0.51, y: 0.77 },
+    { text: "$900", x: 0.47, y: 0.41 },
+    { text: "Vacant", x: 0.50, y: 0.2 },
+  ]), { count: 3, confidence: 0.7, issue: "incomplete-table" });
+  assert.equal(occupiedSeats([{ text: "$900", x: 0.47, y: 0.41 }]), null);
+});
