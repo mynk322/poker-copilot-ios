@@ -47,6 +47,7 @@ import {
 import type { Card, SavedHand, TableState } from "./types";
 import { handName } from "./engine";
 import type { Analysis } from "./engine";
+import { HandRankingsGuide } from "./HandRankings";
 import { persist, readHands, readTable } from "./storage";
 
 type Page = "table" | "saved" | "learn";
@@ -1107,32 +1108,7 @@ function Playbook() {
           </article>
         ))}
       </div>
-      <section className="ranking-panel">
-        <div>
-          <p className="eyebrow">KEEP THIS CLOSE</p>
-          <h2>The hand hierarchy.</h2>
-          <p>From the strongest hand to the simplest.</p>
-        </div>
-        <ol>
-          {[
-            "Royal flush",
-            "Straight flush",
-            "Four of a kind",
-            "Full house",
-            "Flush",
-            "Straight",
-            "Three of a kind",
-            "Two pair",
-            "One pair",
-            "High card",
-          ].map((h, i) => (
-            <li key={h}>
-              <span>{String(i + 1).padStart(2, "0")}</span>
-              {h}
-            </li>
-          ))}
-        </ol>
-      </section>
+      <HandRankingsGuide />
     </>
   );
 }
