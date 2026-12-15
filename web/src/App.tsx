@@ -41,6 +41,7 @@ import {
   cardName,
   localId,
   money,
+  moveStreet,
   newPlayer,
   position,
   tableError,
@@ -179,14 +180,10 @@ function CardEditor({
   const setCard = (card: Card | null) => {
     setError("");
     setDraft((current) => {
-      const next = clone(current);
+      let next = clone(current);
+      if (!target.hero && card) next = moveStreet(next, Math.max(next.street, target.index < 3 ? 1 : target.index - 1));
       const group = target.hero ? next.hero : next.board;
       group[target.index] = card;
-      if (!target.hero && card)
-        next.street = Math.max(
-          next.street,
-          target.index < 3 ? 1 : target.index - 1,
-        );
       return next;
     });
     if (card) {
@@ -1458,16 +1455,10 @@ export default function App() {
     return () => worker.terminate();
   }, [table, error]);
   const update = (t: TableState) => setTable(t);
-  const changeStreet = (street: number) =>
-    setTable((t) => ({
-      ...t,
-      street,
-      board: t.board.map((c, i) => (i < BOARD_COUNT[street] ? c : null)),
-      committed: 0,
-      minRaise: t.bigBlind,
-      players: t.players.map((p) => ({ ...p, action: "none" })),
-      example: false,
-    }));
+  const changeStreet = (street: number) => {
+    setTable(t => moveStreet(t, street));
+    if (street !== table.street) setToast("New street: betting amounts reset. Review the pot and remaining stacks.");
+  };
   const openCards = (hero: boolean, index: number) =>
     setSheet({ type: "cards", hero, index });
   const save = () => {

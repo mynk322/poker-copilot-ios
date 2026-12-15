@@ -136,6 +136,14 @@ export const position = (table: TableState) =>
   seatPosition(table) === "SB" && table.players.length === 1
     ? "BTN / SB"
     : seatPosition(table);
+export function moveStreet(table: TableState, street: number): TableState {
+  if (street === table.street) return table;
+  return {
+    ...table, street, toCall: 0, committed: 0, minRaise: table.bigBlind,
+    players: table.players.map(p => ({ ...p, action: 'none', committed: 0 })),
+    example: false,
+  };
+}
 export function tableError(table: TableState) {
   if (table.hero.some((c) => !c))
     return "Add your two hole cards to see your next move.";

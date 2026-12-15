@@ -26,8 +26,7 @@ export function validTable(value: unknown): value is TableState {
   if (
     !Number.isInteger(t.street) ||
     t.street < 0 ||
-    t.street > 3 ||
-    t.board.slice(BOARD_COUNT[t.street]).some(Boolean)
+    t.street > 3
   )
     return false;
   const cards = [...t.hero, ...t.board].filter(Boolean);

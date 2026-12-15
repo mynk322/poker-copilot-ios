@@ -214,7 +214,7 @@ export function analyze(
     tie: ties / completed,
     trials: completed,
     hand: handName(
-      [...table.hero, ...table.board].filter((c): c is Card => !!c),
+      [...table.hero, ...table.board.slice(0, BOARD_COUNT[table.street])].filter((c): c is Card => !!c),
     ),
     required,
     callEV,
