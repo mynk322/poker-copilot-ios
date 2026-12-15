@@ -37,6 +37,17 @@ test("keeps the river board when a distant sixth card is aligned with it", () =>
   assert.equal(assignCards([...cards, card("8s", 0.665, 0.44)]).board.length, 0);
 });
 
+test("keeps the most even five-slot window when a sixth card is just past the river", () => {
+  const board = ["3s", "Th", "Jh", "2d", "5c"];
+  const step = 0.065;
+  const cards = board.map((code, i) => card(code, 0.34 + i * step, 0.44));
+  for (const distance of [1.45, 1.55, 2]) {
+    const result = assignCards([...cards, card("8s", 0.34 + (4 + distance) * step, 0.44)]);
+    assert.deepEqual(result.board.map((read) => read?.card), board);
+    assert.deepEqual(result.unassignedCards.map(({ card, issue }) => [card, issue]), [["8s", "position"]]);
+  }
+});
+
 test("keeps the missing slot despite aligned outliers beyond the board", () => {
   const result = assignCards([
     card("3s", 0.36, 0.44), card("Th", 0.425, 0.44),
