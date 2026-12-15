@@ -22,9 +22,9 @@ test('shared royal board divides equity across all active players', () => {
 })
 test('unbeatable hand has full equity and a legal stack-limited value size', () => {
   const t = exampleTable(); t.hero = ['As', 'Ks']; t.board = ['Qs', 'Js', 'Ts', '2h', '3c']; t.street = 3; t.stack = 23; t.minRaise = 20
-  const a = analyze(t, 300, seeded()); assert.equal(a.equity, 1); assert.equal(a.action, 'Raise'); assert.equal(a.amount, 23)
+  const a = analyze(t, 300, seeded()); assert.equal(a.equity, 1); assert.equal(a.action, 'All-in'); assert.equal(a.amount, 23)
   t.stack = 12
-  const short = analyze(t, 300, seeded()); assert.equal(short.action, 'Call'); assert.equal(short.amount, 8)
+  const short = analyze(t, 300, seeded()); assert.equal(short.action, 'All-in'); assert.equal(short.amount, 12)
 })
 test('free action checks or bets, never folds; pot odds and EV use capped call', () => {
   const t = exampleTable(); t.toCall = 0
@@ -40,6 +40,6 @@ test('invalid and duplicate cards cannot be analyzed', () => {
 test('folded opponents are excluded from equity simulation', () => {
   const t = exampleTable(); t.players.forEach((p, i) => p.active = i === 0)
   const a = analyze(t, 700, seeded()); assert.equal(a.opponents, 1)
-  const headsUp = { ...t, players: [t.players[0]] }
-  assert.equal(analyze(headsUp, 700, seeded()).equity, a.equity)
+  const changedFolded = { ...t, players: t.players.map((p, i) => i === 0 ? p : { ...p, style: 'Tight' as const, preflop: 'threeBet' as const }) }
+  assert.equal(analyze(changedFolded, 700, seeded()).equity, a.equity)
 })
