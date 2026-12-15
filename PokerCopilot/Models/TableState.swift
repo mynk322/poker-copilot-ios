@@ -37,6 +37,7 @@ struct TablePlayer: Codable, Identifiable, Hashable {
     var isInHand = true
     var preflopAction: String? = nil
     var streetAction: String? = nil
+    var committed: Double? = nil
 }
 
 enum Street: Int, Codable, CaseIterable, Identifiable {
@@ -112,7 +113,10 @@ final class TableStore: ObservableObject {
         table.street = street
         table.heroCommitted = nil
         table.toCall = 0
-        for index in table.players.indices { table.players[index].streetAction = nil }
+        for index in table.players.indices {
+            table.players[index].streetAction = nil
+            table.players[index].committed = nil
+        }
     }
     func setBoard(_ cards: [PlayingCard?]) {
         guard cards.count == 5 else { return }
@@ -132,9 +136,10 @@ final class TableStore: ObservableObject {
         table.heroWasPreflopAggressor = nil
         table.isExample = false
         for index in table.players.indices {
-            table.players[index].isInHand = true
+            table.players[index].isInHand = table.players[index].stack > 0
             table.players[index].preflopAction = nil
             table.players[index].streetAction = nil
+            table.players[index].committed = nil
         }
     }
     func setPlayerCount(_ total: Int) {

@@ -11,10 +11,11 @@ struct StateRegression {
         store.table.heroCommitted = 20
         store.table.toCall = 8
         store.table.players[0].streetAction = "bet"
+        store.table.players[0].committed = 28
         store.setStreet(.flop)
         precondition(store.table.heroCommitted == 20, "Selecting the same street must retain its decision")
         store.setStreet(.turn)
-        precondition(store.table.heroCommitted == nil && store.table.toCall == 0 && store.table.players[0].streetAction == nil, "A new street must not reuse previous street wagers or actions")
+        precondition(store.table.heroCommitted == nil && store.table.toCall == 0 && store.table.players[0].streetAction == nil && store.table.players[0].committed == nil, "A new street must not reuse previous street wagers or actions")
         store.table.board[3] = PlayingCard(rank: "K", suit: "d")
         store.table.board[4] = PlayingCard(rank: "J", suit: "h")
         store.setStreet(.river)
@@ -47,6 +48,9 @@ struct StateRegression {
         precondition(store.table.hero.allSatisfy { $0 == nil } && store.table.board.allSatisfy { $0 == nil })
         precondition(store.table.pot == 0 && store.table.toCall == 0 && store.table.street == .preflop)
         precondition(store.table.players.map(\.id) == players && store.table.players.allSatisfy(\.isInHand))
+        store.table.players[0].stack = 0
+        store.newHand()
+        precondition(!store.table.players[0].isInHand, "Busted seats must sit out the next hand until their stack is replenished")
         print("State regressions passed: non-destructive streets, street retention, post-fold save readiness, 101-hand retention, persistence, player count, and new hand")
     }
 }
