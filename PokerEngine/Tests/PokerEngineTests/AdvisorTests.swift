@@ -205,6 +205,22 @@ final class AdvisorTests: XCTestCase {
         XCTAssertEqual(r.action, .fold, "a draw facing a big all-in needs pot odds, not fold equity")
     }
 
+    func testNoSetMiningAgainstAnAllIn() throws {
+        let jam = Opponent(profile: tag, position: .cutoff, preflopAction: .raised, stack: 0, committed: 8)
+        let r = try advise("4c4d", position: .button, opponents: [jam], pot: 11, toCall: 8, stack: 400)
+        XCTAssertEqual(r.action, .fold, "an all-in opponent leaves no implied odds")
+        let deep = Opponent(profile: tag, position: .cutoff, preflopAction: .raised, committed: 8)
+        XCTAssertEqual(try advise("4c4d", position: .button, opponents: [deep], pot: 11, toCall: 8, stack: 400).action, .call)
+    }
+
+    func testRoundingGapIsNotRaisable() {
+        // 0.1 + (0.45 - 0.1) is 0.44999999999999996 in floating point.
+        let villain = Opponent(streetAction: .raised, stack: 0, committed: 0.45)
+        let state = GameState(hero: HoleCards("AsAh")!, board: Card.parseList("Kd8c3h")!, heroPosition: .button,
+                              opponents: [villain], pot: 1.2, toCall: 0, heroCommitted: 0.1, heroStack: 10, bigBlind: 0.1)
+        XCTAssertFalse(state.canRaise)
+    }
+
     func testChecksWhenEveryOpponentIsAllIn() throws {
         let villain = Opponent(profile: tag, position: .bigBlind, preflopAction: .raised, stack: 0)
         let r = try advise("AhKh", board: "Qh7h2h", opponents: [villain], pot: 60, toCall: 0, stack: 300)
