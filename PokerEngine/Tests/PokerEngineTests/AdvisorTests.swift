@@ -127,7 +127,8 @@ final class AdvisorTests: XCTestCase {
         let r = try advise("AhAd", board: "Kc8c3d", opponents: [villain], pot: 200, toCall: 150, stack: 50)
         XCTAssertEqual(r.action, .allIn)
         XCTAssertEqual(r.amount, 50)
-        XCTAssertEqual(r.requiredEquity ?? 0, 50.0 / 250.0, accuracy: 1e-9)
+        XCTAssertEqual(r.requiredEquity ?? 0, 50.0 / 150.0, accuracy: 1e-9, "the unmatched 100 goes back to the bettor")
+        XCTAssertEqual(r.callEV ?? 0, r.equity.equity * 150 - 50, accuracy: 1e-9)
     }
 
     // MARK: Outputs and validation
