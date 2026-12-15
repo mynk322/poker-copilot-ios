@@ -224,6 +224,14 @@ final class AdvisorTests: XCTestCase {
         XCTAssertEqual(state.minimumRaiseTo, 52, "the last full raise was 20")
     }
 
+    func testRaiseLevelSurvivesCentRounding() {
+        // 0.2 + 0.1 is 0.30000000000000004: the raise to 0.3 and the call of it are still the current bet.
+        let state = GameState(hero: HoleCards("AsKd")!, board: Card.parseList("Kc8c2h")!, heroPosition: .button,
+            opponents: [Opponent(streetAction: .raised, committed: 0.3), Opponent(streetAction: .called, committed: 0.3)],
+            pot: 1.2, toCall: 0.1, heroCommitted: 0.2, heroStack: 20, bigBlind: 0.1)
+        XCTAssertEqual(state.minimumRaiseTo, 0.4, accuracy: 1e-9, "the last raise was 0.1")
+    }
+
     func testShortAllInLimpDoesNotInflateThePot() {
         // The button limped all-in for 0.5; with no amount entered the 3.50 pot must stand.
         let state = GameState(hero: HoleCards("AsKd")!, heroPosition: .smallBlind,

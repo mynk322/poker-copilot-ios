@@ -174,13 +174,14 @@ public struct GameState: Codable, Sendable, Equatable {
         var lastRaise = zip(levels, levels.dropFirst()).map { $1 - $0 }.max() ?? 0
         // A raiser with chips behind and an entered amount made a full raise over the bet before it, which every
         // funded level below was already in; that caps the last raise even when bets between them were never entered.
+        let gap = 1e-6 * max(1, bigBlind)
         let raised = opponents.contains { o in
             let raise = board.isEmpty ? [.raised, .threeBet].contains(o.preflopAction) : o.streetAction == .raised
-            return raise && o.stack != 0 && o.committed > 0 && o.committed == bet && bet > s.heroCommitted
+            return raise && o.stack != 0 && o.committed > 0 && abs(o.committed - bet) <= gap && bet > s.heroCommitted + gap
         }
         if raised {
             let below = opponents.filter { $0.stack != 0 }.map { s.committed(of: $0) } + [s.heroCommitted]
-            lastRaise = min(lastRaise, bet - (below.filter { $0 < bet }.max() ?? 0))
+            lastRaise = min(lastRaise, bet - (below.filter { $0 < bet - gap }.max() ?? 0))
         }
         return min(bet + max(bigBlind, lastRaise), s.heroCommitted + s.heroStack)
     }
