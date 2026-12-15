@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 import type { ReactNode } from "react";
 import {
   ArrowRight,
@@ -115,26 +115,31 @@ function Modal({
   wide?: boolean;
 }) {
   const ref = useRef<HTMLDialogElement>(null);
+  const opener = useRef(document.activeElement instanceof HTMLElement ? document.activeElement : null);
+  const titleId = useId();
   useEffect(() => {
     const d = ref.current!;
     d.showModal();
-    return () => d.close();
+    return () => {
+      d.close();
+      if (opener.current?.isConnected) opener.current.focus({ preventScroll: true });
+    };
   }, []);
   return (
     <dialog
       ref={ref}
       className={`modal ${wide ? "wide" : ""}`}
-      onCancel={onClose}
+      onCancel={(e) => { e.preventDefault(); onClose(); }}
       onClick={(e) => {
         if (e.target === e.currentTarget) onClose();
       }}
-      aria-labelledby="modal-title"
+      aria-labelledby={titleId}
     >
       <div className="modal-inner">
         <header className="modal-head">
           <div>
             {eyebrow && <p className="eyebrow">{eyebrow}</p>}
-            <h2 id="modal-title">{title}</h2>
+            <h2 id={titleId}>{title}</h2>
           </div>
           <button
             className="icon-button"
@@ -1241,17 +1246,8 @@ function PhotoEntry({
       if (alive.current) setBusy(false);
     }
   }
-  if (editing)
-    return (
-      <CardEditor
-        table={draft}
-        initialHero={editing.hero}
-        initialIndex={editing.index}
-        onApply={setDraft}
-        onClose={() => setEditing(null)}
-      />
-    );
   return (
+    <>
     <Modal
       title="Bring the table in."
       eyebrow="Photo-assisted setup"
@@ -1387,6 +1383,14 @@ function PhotoEntry({
         </button>
       </div>
     </Modal>
+    {editing && <CardEditor
+      table={draft}
+      initialHero={editing.hero}
+      initialIndex={editing.index}
+      onApply={setDraft}
+      onClose={() => setEditing(null)}
+    />}
+    </>
   );
 }
 

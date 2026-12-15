@@ -139,6 +139,27 @@ export interface Combo {
   b: number;
   weight: number;
 }
+function narrow(combos: Combo[], board: number[], keep: number): Combo[] {
+  const sorted = combos
+    .map((c, i) => ({ c, i, score: evaluate([...board, c.a, c.b]) }))
+    .sort((a, b) => a.score - b.score);
+  const total = combos.reduce((n, c) => n + c.weight, 0);
+  const cutoff = 1 - Math.max(0.05, Math.min(1, keep));
+  let running = 0;
+  const retained = new Set<number>();
+  for (const { c, i } of sorted) {
+    running += c.weight;
+    // PokerEngine's range drawStrength preserves four-flushes and open-ended
+    // draws, independently of the hero-only made-hand/outs analysis.
+    const cards = [...board, c.a, c.b];
+    const rs = cards.map(rank);
+    const flushDraw = [0, 1, 2, 3].some(s => cards.filter(x => x % 4 === s).length === 4 && [c.a, c.b].some(x => x % 4 === s));
+    const openDraw = !straight(rs) && Array.from({length: 13}, (_, r) => r + 2).filter(r => !rs.includes(r) && straight([...rs, r])).length >= 2;
+    if (running / total > cutoff || (board.length < 5 && (flushDraw || openDraw))) retained.add(i);
+  }
+  const narrowed = combos.filter((_, i) => retained.has(i));
+  return narrowed.length ? narrowed : combos;
+}
 export function opponentRange(
   player: Player,
   seat: number,
@@ -187,21 +208,11 @@ export function opponentRange(
         : player.action === "called"
           ? p.continues
           : 1;
-  if (board.length < 3 || keep === 1) return combos;
-  const sorted = combos
-    .map((c, i) => ({ c, i, score: evaluate([...board, c.a, c.b]) }))
-    .sort((a, b) => a.score - b.score);
-  const total = combos.reduce((n, c) => n + c.weight, 0),
-    cutoff = 1 - Math.max(0.05, Math.min(1, keep));
-  let running = 0;
-  const retained = new Set<number>();
-  for (const { c, i } of sorted) {
-    running += c.weight;
-    const draw = board.length < 5 ? drawInfo([c.a, c.b], board) : null;
-    if (running / total > cutoff || draw?.flush || draw?.open) retained.add(i);
-  }
-  const narrowed = combos.filter((_, i) => retained.has(i));
-  return narrowed.length ? narrowed : combos;
+  if (board.length < 3) return combos;
+  const continued = board.length >= 4 && player.style !== "Recreational"
+    ? narrow(combos, board, board.length === 4 ? 0.85 : 0.75)
+    : combos;
+  return keep === 1 ? continued : narrow(continued, board, keep);
 }
 export function decision(
   table: TableState,
