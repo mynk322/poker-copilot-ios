@@ -170,7 +170,10 @@ public struct GameState: Codable, Sendable, Equatable {
         let s = normalized
         let bet = s.heroCommitted + s.toCall
         // The largest step between bet levels is the last full raise; a short all-in does not shrink it.
-        let levels = Set(opponents.map { s.committed(of: $0) } + [s.heroCommitted, 0, bet]).filter { $0 <= bet }.sorted()
+        // Preflop the big blind is the first bet level, even when the big blind has since folded.
+        let blind = board.isEmpty ? [bigBlind] : []
+        let levels = Set(opponents.map { s.committed(of: $0) } + [s.heroCommitted, 0, bet] + blind)
+            .filter { $0 <= bet }.sorted()
         var lastRaise = zip(levels, levels.dropFirst()).map { $1 - $0 }.max() ?? 0
         // A raiser with chips behind made a full raise over the bet before it, which every funded level below was
         // already in; that caps the last raise even when bets between them were never entered. Without an entered
@@ -181,7 +184,7 @@ public struct GameState: Codable, Sendable, Equatable {
             return raise && o.stack != 0 && (o.committed > 0 || opponents.count == 1) && abs(s.committed(of: o) - bet) <= gap && bet > s.heroCommitted + gap
         }
         if raised {
-            let below = opponents.filter { $0.stack != 0 }.map { s.committed(of: $0) } + [s.heroCommitted]
+            let below = opponents.filter { $0.stack != 0 }.map { s.committed(of: $0) } + [s.heroCommitted] + blind
             lastRaise = min(lastRaise, bet - (below.filter { $0 < bet - gap }.max() ?? 0))
         }
         return min(bet + max(bigBlind, lastRaise), s.heroCommitted + s.heroStack)

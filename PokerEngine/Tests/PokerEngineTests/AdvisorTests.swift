@@ -237,6 +237,15 @@ final class AdvisorTests: XCTestCase {
         XCTAssertEqual(state.minimumRaiseTo, 0.4, accuracy: 1e-9, "the last raise was 0.1")
     }
 
+    func testPreflopReraiseCountsTheBigBlindStep() {
+        // Hero opened to 6 over the 2 blind, an all-in re-raised to 10 and a caller matched: the last raise was 4.
+        let state = GameState(hero: HoleCards("AsKd")!, heroPosition: .utg,
+            opponents: [Opponent(position: .button, preflopAction: .threeBet, stack: 0, committed: 10),
+                        Opponent(position: .cutoff, preflopAction: .called, committed: 10)],
+            pot: 29, toCall: 4, heroCommitted: 6, heroStack: 200, bigBlind: 2)
+        XCTAssertEqual(state.minimumRaiseTo, 14)
+    }
+
     func testShortAllInLimpDoesNotInflateThePot() {
         // The button limped all-in for 0.5; with no amount entered the 3.50 pot must stand.
         let state = GameState(hero: HoleCards("AsKd")!, heroPosition: .smallBlind,
