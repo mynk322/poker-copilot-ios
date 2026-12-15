@@ -65,10 +65,17 @@ struct TableState: Codable, Equatable {
         let count = players.count + 1
         let distance = (count - dealerSeat) % count
         if count == 2 { return distance == 0 ? "BTN / SB" : "BB" }
-        if distance == 0 { return "BTN" }
-        if distance == 1 { return "SB" }
-        if distance == 2 { return "BB" }
-        return "\(distance - 2) after BB"
+        let positions: [String]
+        switch count {
+        case 3: positions = ["BTN", "SB", "BB"]
+        case 4: positions = ["BTN", "SB", "BB", "CO"]
+        case 5: positions = ["BTN", "SB", "BB", "HJ", "CO"]
+        case 6: positions = ["BTN", "SB", "BB", "LJ", "HJ", "CO"]
+        case 7: positions = ["BTN", "SB", "BB", "UTG", "LJ", "HJ", "CO"]
+        case 8: positions = ["BTN", "SB", "BB", "UTG", "UTG+1", "LJ", "HJ", "CO"]
+        default: positions = ["BTN", "SB", "BB", "UTG", "UTG+1", "UTG+2", "LJ", "HJ", "CO"]
+        }
+        return positions[distance]
     }
     var activeOpponents: Int { players.filter(\.isInHand).count }
     var allCards: [PlayingCard] { hero.compactMap { $0 } + board.compactMap { $0 } }

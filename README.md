@@ -17,7 +17,7 @@ To run on an iPhone, select your Apple development team in Signing & Capabilitie
 State regression checks (macOS, no dependencies):
 
 ```sh
-swiftc -parse-as-library PokerCopilot/Models/TableState.swift Tests/StateRegression.swift -o /tmp/river-state-tests && /tmp/river-state-tests
+bash Scripts/test-app-state.sh
 ```
 
 ## App structure
@@ -29,4 +29,8 @@ swiftc -parse-as-library PokerCopilot/Models/TableState.swift Tests/StateRegress
 
 The first launch shows a clearly marked practice hand. **New hand** clears cards and wagers while preserving table configuration. Pot means all chips already in the middle, including the bet faced. The amount to call is incremental. Money is displayed in the selected currency; the app never places bets.
 
-The shell does not fabricate recommendations or recognition results. Package integration replaces the explicit not-yet-connected states. Recognition results must be confirmed before changing the hand. Use as a study tool and only where permitted; no strategy can guarantee a result.
+Advice updates off the main thread when valid cards and decision inputs change. It uses estimated opponent ranges and a heuristic strategy, not a solver or guaranteed best play. Hidden future board cards are excluded when reviewing earlier streets; changing streets resets call, investment, and street-action inputs, but preserves cards, pot, and stack.
+
+Photo and camera recognition run on-device. Every result opens a review screen with duplicate-safe manual corrections before changing the hand. Uncertain cards are not auto-filled, and visible-person estimates are separate from the actual player count. Glare, occlusion, and nonstandard decks can reduce accuracy; real-photo validation is tracked in `CardVision/README.md`. Camera capture needs a physical iPhone and permission.
+
+Use as a study tool and only where permitted. No strategy guarantees a result, and side pots or multiway all-ins require separate analysis.

@@ -59,11 +59,7 @@ struct TableView: View {
                     }
                     heroPanel
                     amountsPanel
-                    #if canImport(PokerEngine)
                     EngineAdvicePanel()
-                    #else
-                    AdvicePanel()
-                    #endif
                     HStack {
                         Button { store.saveHand(); savedNotice = true } label: { Label("Save hand", systemImage: "bookmark").font(.system(size: 13, weight: .semibold)) }
                             .disabled(!store.table.hasCompleteCards)
@@ -82,12 +78,7 @@ struct TableView: View {
                 case .setup: TableSetupView()
                 case let .cards(hero, index): CardPickerView(isHero: hero, initialIndex: index)
                 case let .player(index): PlayerEditorView(index: index)
-                case .scan:
-                    #if canImport(CardVision)
-                    ScanView()
-                    #else
-                    ScanPlaceholderView()
-                    #endif
+                case .scan: ScanView()
                 }
             }
             .confirmationDialog("Start a new hand?", isPresented: $resetConfirmation, titleVisibility: .visible) {
@@ -208,28 +199,5 @@ struct PokerTableView: View {
         // Leave the bottom of the ring open for the hero.
         let angle = count == 1 ? -Double.pi / 2 : Double.pi * 0.88 + Double(index) / Double(count - 1) * Double.pi * 1.24
         return CGPoint(x: size.width / 2 + cos(angle) * (size.width * 0.43), y: size.height / 2 + sin(angle) * 128)
-    }
-}
-
-struct AdvicePanel: View {
-    @EnvironmentObject private var store: TableStore
-    var body: some View {
-        PaperPanel {
-            VStack(alignment: .leading, spacing: 12) {
-                HStack { Eyebrow(text: "The next move"); Spacer(); Image(systemName: "sparkle").foregroundStyle(Palette.gold) }
-                Text(store.table.isReady ? "Your edge starts here." : "Complete the picture.").font(.system(size: 25, design: .serif)).foregroundStyle(Palette.ink)
-                Text(store.table.isReady ? "The advice engine is being connected. Your table is ready for analysis." : "Add your two cards, the board for this street, and at least one active opponent.").font(.system(size: 13)).foregroundStyle(Palette.muted).lineSpacing(4)
-            }
-        }
-    }
-}
-
-struct ScanPlaceholderView: View {
-    @Environment(\.dismiss) private var dismiss
-    var body: some View {
-        NavigationStack {
-            ContentUnavailableView("Card scanning is on its way", systemImage: "viewfinder", description: Text("You can enter every card manually now. Photo recognition will always ask you to confirm before changing your table."))
-                .toolbar { ToolbarItem(placement: .confirmationAction) { Button("Done") { dismiss() } } }
-        }.presentationDetents([.medium])
     }
 }

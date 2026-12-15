@@ -1,4 +1,3 @@
-#if canImport(CardVision)
 import AVFoundation
 import CardVision
 import PhotosUI
@@ -207,4 +206,3 @@ private struct ScanCardEditor: View {
         }.presentationDetents([.medium, .large])
     }
 }
-#endif

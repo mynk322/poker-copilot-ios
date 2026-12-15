@@ -14,8 +14,8 @@ jobs:
       - name: Build iPhone simulator app
         run: xcodebuild -project PokerCopilot.xcodeproj -scheme PokerCopilot -sdk iphonesimulator -configuration Debug -derivedDataPath build CODE_SIGNING_ALLOWED=NO build
       - name: Check table state regressions
-        run: swiftc -parse-as-library PokerCopilot/Models/TableState.swift Tests/StateRegression.swift -o /tmp/river-state-tests && /tmp/river-state-tests
+        run: bash Scripts/test-app-state.sh
       - name: Check local packages when present
         run: |
-          if [ -f PokerEngine/Package.swift ]; then swift test --package-path PokerEngine; fi
+          if [ -f PokerEngine/Package.swift ]; then swift test -c release --package-path PokerEngine; fi
           if [ -f CardVision/Package.swift ]; then swift test --package-path CardVision; fi
