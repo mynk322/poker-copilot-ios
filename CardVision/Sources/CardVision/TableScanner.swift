@@ -4,13 +4,24 @@ import ImageIO
 import Vision
 
 public struct TableScanner: Sendable {
-    private let model: ModelCards?
+    private enum Detector: Sendable {
+        case bundled
+        case custom(ModelCards)
+        case rectangles
+    }
 
-    public init() { model = nil }
+    private let detector: Detector
+
+    public init() { detector = .bundled }
+
+    @_spi(Benchmarking)
+    public static var visionOnly: Self { Self(detector: .rectangles) }
+
+    private init(detector: Detector) { self.detector = detector }
 
     @_spi(Benchmarking)
     public init(modelURL: URL, minimumConfidence: Float) throws {
-        model = try ModelCards(url: modelURL, minimumConfidence: minimumConfidence)
+        detector = .custom(try ModelCards(url: modelURL, minimumConfidence: minimumConfidence))
     }
 
     public func scan(
@@ -78,6 +89,12 @@ public struct TableScanner: Sendable {
     }
 
     private func analyze(_ image: CGImage, context: CIContext) throws -> ScanResult {
+        let model: ModelCards?
+        switch detector {
+        case .bundled: model = ModelCards.bundled
+        case .custom(let custom): model = custom
+        case .rectangles: model = nil
+        }
         if let model {
             let cards = try model.detect(in: image)
             try Task.checkCancellation()

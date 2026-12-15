@@ -171,6 +171,8 @@ private enum CardVisionEval {
         switch arguments.count {
         case 2:
             scanner = TableScanner()
+        case 3 where arguments[2] == "--vision":
+            scanner = .visionOnly
         case 4:
             guard let threshold = Float(arguments[3]), (0.20...1).contains(threshold) else {
                 print("Model threshold must be between 0.20 and 1.0.")
@@ -178,7 +180,7 @@ private enum CardVisionEval {
             }
             scanner = try TableScanner(modelURL: URL(fileURLWithPath: arguments[2]), minimumConfidence: threshold)
         default:
-            print("Usage: CardVisionEval path/to/benchmark.json [detector.mlmodel threshold]")
+            print("Usage: CardVisionEval path/to/benchmark.json [--vision | detector.mlmodel threshold]")
             Foundation.exit(2)
         }
         let manifest = URL(fileURLWithPath: arguments[1])

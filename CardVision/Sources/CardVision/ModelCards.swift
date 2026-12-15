@@ -2,6 +2,13 @@ import CoreML
 import Vision
 
 final class ModelCards: @unchecked Sendable {
+    static let bundled: ModelCards? = {
+        let url = Bundle.module.url(forResource: "CardDetector", withExtension: "mlmodelc")
+            ?? Bundle.module.url(forResource: "CardDetector", withExtension: "mlpackage")
+        guard let url else { return nil }
+        return try? ModelCards(url: url, minimumConfidence: 0.80)
+    }()
+
     private let model: VNCoreMLModel
     private let minimumConfidence: Float
     private let lock = NSLock()
@@ -28,13 +35,19 @@ final class ModelCards: @unchecked Sendable {
         request.imageCropAndScaleOption = .scaleFill
         try VNImageRequestHandler(cgImage: image).perform([request])
         return (request.results as? [VNRecognizedObjectObservation] ?? []).compactMap { result in
-            guard let label = result.labels.first, label.confidence >= 0.20,
-                  let card = Self.card(for: label.identifier) else { return nil }
-            let box = result.boundingBox.intersection(CGRect(x: 0, y: 0, width: 1, height: 1))
-            guard !box.isEmpty else { return nil }
-            return CardDetection(card: card, confidence: label.confidence,
-                                 boundingBox: box,
-                                 issue: label.confidence < minimumConfidence ? .lowConfidence : nil)
+            guard let label = result.labels.first else { return nil }
+            return Self.detection(label: label.identifier, confidence: label.confidence,
+                                  boundingBox: result.boundingBox, minimumConfidence: minimumConfidence)
         }
+    }
+
+    static func detection(
+        label: String, confidence: Float, boundingBox: CGRect, minimumConfidence: Float
+    ) -> CardDetection? {
+        guard let card = card(for: label) else { return nil }
+        let box = boundingBox.intersection(CGRect(x: 0, y: 0, width: 1, height: 1))
+        guard !box.isEmpty else { return nil }
+        return CardDetection(card: card, confidence: confidence, boundingBox: box,
+                             issue: confidence < minimumConfidence ? .lowConfidence : nil)
     }
 }
