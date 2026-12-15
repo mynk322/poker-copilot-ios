@@ -36,7 +36,7 @@ struct TableSetupView: View {
                     AmountField(title: "Your remaining stack", value: $draft.heroStack, currency: draft.currency)
                     AmountField(title: "Already in this street", value: Binding(get: { draft.heroCommitted ?? 0 }, set: { draft.heroCommitted = $0 }), currency: draft.currency)
                     Toggle("I was the last preflop raiser", isOn: Binding(get: { draft.heroWasPreflopAggressor ?? false }, set: { draft.heroWasPreflopAggressor = $0 }))
-                } header: { Text("This decision") } footer: { Text("Pot includes all chips already on the table, including the bet you face. Amount to call is the extra you need to put in; use 0 when you can check. Changing streets clears the call amount, your street investment, and opponent street actions; update the pot and stacks for your new decision.") }
+                } header: { Text("This decision") } footer: { Text("Pot includes all chips already on the table, including the bet you face. Amount to call is the extra you need to put in. Preflop, blind postings and the minimum pot are inferred when left at zero. Changing streets clears the call amount, all street investments, and street actions; update the pot and stacks for the new decision.") }
                 if !isValid {
                     Section { Text("Use positive blinds and stack, a small blind no larger than the big blind, and nonnegative amounts up to 1 billion. The amount to call cannot exceed the pot.").font(.footnote).foregroundStyle(Palette.red) }
                 }
@@ -88,6 +88,7 @@ struct PlayerEditorView: View {
                 Section("Player profile") {
                     TextField("Name", text: $draft.name).onChange(of: draft.name) { _, value in draft.name = String(value.prefix(24)) }
                     AmountField(title: "Remaining stack", value: $draft.stack, currency: store.table.currency)
+                    AmountField(title: "Already in this street", value: Binding(get: { draft.committed ?? 0 }, set: { draft.committed = $0 }), currency: store.table.currency)
                     Toggle("Still in this hand", isOn: $draft.isInHand)
                 }
                 Section {
@@ -105,7 +106,7 @@ struct PlayerEditorView: View {
                         Text("Bet").tag("bet")
                         Text("Raised").tag("raised")
                     }
-                } header: { Text("Actions before your decision") } footer: { Text("Known actions refine the estimated range. Leave unknown rather than guessing.") }
+                } header: { Text("Actions before your decision") } footer: { Text("Known actions refine the estimated range. Street investment includes posted blinds; leave 0 when unknown. A remaining stack of 0 means all-in while still in the hand.") }
                 Section {
                     ForEach(PlayerStyle.allCases) { style in
                         Button { draft.style = style } label: {
@@ -131,7 +132,7 @@ struct PlayerEditorView: View {
                             store.table.players[index] = draft
                             store.table.isExample = false
                             dismiss()
-                        }.disabled(draft.name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || !draft.stack.isFinite || draft.stack < 0 || draft.stack > 1_000_000_000)
+                        }.disabled(draft.name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || ![draft.stack, draft.committed ?? 0].allSatisfy { $0.isFinite && $0 >= 0 && $0 <= 1_000_000_000 })
                     }
                 }
         }.onAppear { if store.table.players.indices.contains(index) { draft = store.table.players[index] } }

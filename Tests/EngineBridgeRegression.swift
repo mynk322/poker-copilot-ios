@@ -27,13 +27,26 @@ struct EngineBridgeRegression {
         table.players[0].stack = 0
         precondition(table.engineState != nil, "Folded zero-stack seats must not block advice")
         table.players[1].stack = 0
-        precondition(table.engineState == nil && table.adviceIssue != nil, "Never suggest a raise when the active opponent is all-in")
-        table.players[1].stack = 200
+        table.players = [table.players[1]]
+        table.heroCommitted = 0
+        table.players[0].committed = 8
+        let allIn = table.engineState!
+        precondition(allIn.opponents[0].isAllIn && allIn.opponents[0].committed == 8 && !allIn.canRaise)
+        let allInAdvice = try await Advisor.recommendAsync(allIn, options: EquityOptions(maxExactTrials: 0, iterations: 500))
+        precondition([ActionKind.call, .fold].contains(allInAdvice.action), "Nobody can call a raise against an all-in opponent")
+        table.players[0].stack = 200
+        table.players[0].committed = nil
         table.street = .preflop
         table.dealerSeat = 0
         table.toCall = 0
         table.heroCommitted = 0
-        precondition(table.engineState == nil, "A new hand must not offer a free preflop check outside the big blind")
+        let opening = table.engineState!
+        precondition(opening.toCall == table.bigBlind - table.smallBlind && opening.heroCommitted == table.smallBlind, "Infer blind posting and call, never an illegal free check")
+        table.smallBlind = 0.3
+        table.bigBlind = 0.9
+        table.toCall = 0.6
+        table.heroCommitted = 0.3
+        precondition(table.engineState != nil, "Valid decimal blinds must not be blocked by floating point comparisons")
         table.toCall = table.bigBlind
         precondition(table.engineState != nil)
         table.street = .flop
@@ -42,7 +55,7 @@ struct EngineBridgeRegression {
             for dealer in 0..<count {
                 table.dealerSeat = dealer
                 let position = table.engineState!.heroPosition
-                precondition(table.heroPosition == position.shortName || (count == 2 && table.heroPosition == "BTN / SB" && position == .smallBlind), "UI and engine positions must agree")
+                precondition(table.heroPosition == position.shortName || (count == 2 && table.heroPosition == "BTN / SB" && position == .button), "UI and engine positions must agree")
             }
         }
         print("Engine bridge passed: card codes, future-card isolation, styles/actions, folds, position, amounts, and advice")
