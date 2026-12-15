@@ -101,12 +101,10 @@ public struct GameState: Codable, Sendable, Equatable {
         var s = self
         if board.isEmpty {
             s.pot = max(pot, smallBlind + bigBlind)
-            if heroPosition == .bigBlind && heroCommitted == 0 && toCall == 0 {
-                s.heroCommitted = min(bigBlind, heroStack)
-            } else if heroPosition != .bigBlind {
-                let posted = heroCommitted > 0 ? heroCommitted : (heroPosition == .smallBlind ? smallBlind : 0)
-                s.toCall = max(s.toCall, bigBlind - posted)
+            if heroCommitted == 0 {
+                s.heroCommitted = heroPosition == .bigBlind ? bigBlind : (heroPosition == .smallBlind ? smallBlind : 0)
             }
+            if heroPosition != .bigBlind { s.toCall = max(s.toCall, bigBlind - s.heroCommitted) }
         }
         let topBet = opponents.map(\.committed).max() ?? 0
         s.toCall = max(s.toCall, topBet - s.heroCommitted)

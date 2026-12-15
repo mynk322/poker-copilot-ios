@@ -143,6 +143,13 @@ final class AdvisorTests: XCTestCase {
         XCTAssertEqual(bb.action, .check, "the big blind may check its option")
     }
 
+    func testPostedSmallBlindIsCredited() {
+        let state = GameState(hero: HoleCards("AsAh")!, heroPosition: .smallBlind, opponents: [Opponent(position: .bigBlind, committed: 2)],
+                              pot: 3, toCall: 0, heroStack: 99, bigBlind: 2)
+        XCTAssertEqual(state.normalized.toCall, 1)
+        XCTAssertEqual(state.currentBet, 2)
+    }
+
     func testBigBlindRaiseCountsThePostedBlind() throws {
         let limpers = [Opponent(position: .button, preflopAction: .limped), Opponent(position: .cutoff, preflopAction: .limped)]
         let r = try advise("AsAh", position: .bigBlind, opponents: limpers, pot: 7, toCall: 0)
