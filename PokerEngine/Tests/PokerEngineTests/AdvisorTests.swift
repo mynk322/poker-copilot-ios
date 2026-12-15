@@ -150,6 +150,13 @@ final class AdvisorTests: XCTestCase {
         XCTAssertEqual(state.currentBet, 2)
     }
 
+    func testLiveBigBlindStillOwedAfterAShortPost() {
+        let shortUTG = Opponent(position: .utg, preflopAction: .limped, stack: 0, committed: 1.5)
+        let state = GameState(hero: HoleCards("7d2c")!, heroPosition: .smallBlind, opponents: [shortUTG, Opponent(position: .bigBlind)],
+                              pot: 4.5, toCall: 0, heroStack: 100, bigBlind: 2)
+        XCTAssertEqual(state.normalized.toCall, 1, "the small blind still owes the live big blind's 2")
+    }
+
     func testShortBlindDoesNotInflateThePot() throws {
         let shortBB = Opponent(position: .bigBlind, stack: 0, committed: 0.4)
         let state = GameState(hero: HoleCards("7d2c")!, heroPosition: .button, opponents: [shortBB],

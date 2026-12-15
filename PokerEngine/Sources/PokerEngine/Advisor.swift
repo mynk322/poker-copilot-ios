@@ -104,8 +104,10 @@ public struct GameState: Codable, Sendable, Equatable {
             if heroCommitted == 0 {
                 s.heroCommitted = heroPosition == .bigBlind ? bigBlind : (heroPosition == .smallBlind ? smallBlind : 0)
             }
-            // Without entered bets, every seat but the big blind owes at least the big blind.
-            if heroPosition != .bigBlind && topBet == 0 { s.toCall = max(s.toCall, bigBlind - s.heroCommitted) }
+            // Every seat but the big blind owes at least the big blind unless bets are entered, and a live big
+            // blind with nothing entered has still posted it.
+            let liveBigBlind = opponents.contains { $0.position == .bigBlind && $0.committed == 0 && $0.stack != 0 }
+            if heroPosition != .bigBlind && (topBet == 0 || liveBigBlind) { s.toCall = max(s.toCall, bigBlind - s.heroCommitted) }
         }
         s.toCall = max(s.toCall, topBet - s.heroCommitted)
         s.pot = max(s.pot, s.heroCommitted + opponents.reduce(0) { $0 + $1.committed })
