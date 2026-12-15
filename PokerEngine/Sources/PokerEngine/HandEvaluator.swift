@@ -99,7 +99,7 @@ public enum HandEvaluator {
     }
 
     @inline(__always)
-    static func highestRank(_ ranks: UInt32) -> UInt32 { UInt32(31 - ranks.leadingZeroBitCount) }
+    static func highestRank(_ ranks: UInt32) -> UInt32 { ranks == 0 ? 0 : UInt32(31 - ranks.leadingZeroBitCount) }
 
     /// Packs the `count` highest ranks into nibbles starting at bit 16.
     @inline(__always)

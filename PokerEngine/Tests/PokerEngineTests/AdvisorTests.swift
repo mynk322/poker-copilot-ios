@@ -180,6 +180,14 @@ final class AdvisorTests: XCTestCase {
         XCTAssertEqual(HandAnalysis(hero: HoleCards("AhKh")!, board: []).summary, "Ace-King suited")
     }
 
+    func testPairedFlopsAndFourCardBoards() throws {
+        XCTAssertEqual(HandEvaluator.evaluate(Card.parseList("8s8d3c3h")!).category, .twoPair)
+        XCTAssertEqual(HandEvaluator.evaluate(Card.parseList("8s8d8c8h")!).category, .fourOfAKind)
+        let villain = Opponent(profile: tag, position: .bigBlind, preflopAction: .called, streetAction: .checked)
+        _ = try advise("AhKd", board: "8s8d3c", opponents: [villain], pot: 12, toCall: 0)
+        _ = try advise("AhKd", board: "8s8d8c", opponents: [villain], pot: 12, toCall: 0)
+    }
+
     func testPositionsForTableSizes() {
         XCTAssertEqual(Position.positions(forPlayers: 6), [.lojack, .hijack, .cutoff, .button, .smallBlind, .bigBlind])
         XCTAssertEqual(Position.positions(forPlayers: 9).count, 9)
