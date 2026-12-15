@@ -147,9 +147,10 @@ public struct GameState: Codable, Sendable, Equatable {
     public var minimumRaiseTo: Double {
         let s = normalized
         let bet = s.heroCommitted + s.toCall
-        let levels = opponents.map { s.committed(of: $0) } + [s.heroCommitted]
-        let below = levels.filter { $0 < bet }.max() ?? 0
-        return min(bet + max(bigBlind, bet - below), s.heroCommitted + s.heroStack)
+        // The largest step between bet levels is the last full raise; a short all-in does not shrink it.
+        let levels = Set(opponents.map { s.committed(of: $0) } + [s.heroCommitted, 0, bet]).filter { $0 <= bet }.sorted()
+        let lastRaise = zip(levels, levels.dropFirst()).map { $1 - $0 }.max() ?? 0
+        return min(bet + max(bigBlind, lastRaise), s.heroCommitted + s.heroStack)
     }
 
     /// Largest raise target worth making: what the deepest remaining opponent can match, capped by the hero's stack.

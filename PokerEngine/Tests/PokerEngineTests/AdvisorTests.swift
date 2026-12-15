@@ -185,6 +185,9 @@ final class AdvisorTests: XCTestCase {
                               opponents: [a, b], pot: 60, toCall: 30, heroStack: 300, bigBlind: 2)
         XCTAssertEqual(state.currentBet, 30)
         XCTAssertEqual(state.minimumRaiseTo, 50)
+        var shortJam = state
+        shortJam.opponents.append(Opponent(streetAction: .raised, stack: 0, committed: 35))
+        XCTAssertEqual(shortJam.minimumRaiseTo, 55, "a short all-in to 35 does not reopen a smaller raise")
         let preflop = GameState(hero: HoleCards("AsAh")!, heroPosition: .utg, opponents: blinds, pot: 3, toCall: 2, heroStack: 300, bigBlind: 2)
         XCTAssertEqual(preflop.minimumRaiseTo, 4)
     }
