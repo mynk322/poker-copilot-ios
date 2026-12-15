@@ -117,7 +117,8 @@ public struct GameState: Codable, Sendable, Equatable {
         // Only posted blinds and limps are inferred here: a bettor without an entered amount may have been raised.
         let bet = s.heroCommitted + s.toCall
         let posted = opponents.reduce(0) { total, o in
-            let inferred = board.isEmpty && (o.preflopAction == .unknown || o.preflopAction == .limped)
+            // An all-in player with no entered amount may have put in less than a blind or limp.
+            let inferred = board.isEmpty && o.stack != 0 && (o.preflopAction == .unknown || o.preflopAction == .limped)
             return total + (o.committed > 0 || inferred ? s.committed(of: o, currentBet: bet) : 0)
         }
         s.pot = max(s.pot, s.heroCommitted + posted)
@@ -169,8 +170,32 @@ public struct GameState: Codable, Sendable, Equatable {
         let s = normalized
         let bet = s.heroCommitted + s.toCall
         // The largest step between bet levels is the last full raise; a short all-in does not shrink it.
-        let levels = Set(opponents.map { s.committed(of: $0) } + [s.heroCommitted, 0, bet]).filter { $0 <= bet }.sorted()
-        let lastRaise = zip(levels, levels.dropFirst()).map { $1 - $0 }.max() ?? 0
+        // Preflop the big blind is the first bet level, even when the big blind has since folded.
+        let blind = board.isEmpty ? [bigBlind] : []
+        let gap = 1e-6 * max(1, bigBlind)
+        let isRaise = { (o: Opponent) in
+            board.isEmpty ? [.raised, .threeBet].contains(o.preflopAction) : [.bet, .raised].contains(o.streetAction)
+        }
+        // An all-in call below an entered bet or raise by a player with chips behind was a call for less, which may have
+        // come after the raise it splits, so it is not a bet level.
+        let enteredRaise = opponents.filter { isRaise($0) && $0.stack != 0 }.map(\.committed).max() ?? 0
+        let shortCall = { (o: Opponent) in
+            o.stack == 0 && (board.isEmpty ? [.called, .limped].contains(o.preflopAction) : o.streetAction == .called) &&
+                s.committed(of: o) < enteredRaise - gap
+        }
+        let levels = Set(opponents.filter { !shortCall($0) }.map { s.committed(of: $0) } + [s.heroCommitted, 0, bet] + blind)
+            .filter { $0 <= bet }.sorted()
+        var lastRaise = zip(levels, levels.dropFirst()).map { $1 - $0 }.max() ?? 0
+        // A raiser with chips behind made a full raise over the bet before it, which every funded level below was
+        // already in; that caps the last raise even when bets between them were never entered. Without an entered
+        // amount, only a lone opponent's raise is known to be the current bet.
+        let raised = opponents.contains { o in
+            isRaise(o) && o.stack != 0 && (o.committed > 0 || opponents.count == 1) && abs(s.committed(of: o) - bet) <= gap && bet > s.heroCommitted + gap
+        }
+        if raised {
+            let below = opponents.filter { $0.stack != 0 }.map { s.committed(of: $0) } + [s.heroCommitted] + blind
+            lastRaise = min(lastRaise, bet - (below.filter { $0 < bet - gap }.max() ?? 0))
+        }
         return min(bet + max(bigBlind, lastRaise), s.heroCommitted + s.heroStack)
     }
 
@@ -407,6 +432,10 @@ public enum Advisor {
                                        reasons: ["Nobody left can call a raise, and you need \(percent(required)) equity to call but have \(percent(equity.equity))."])
                 }
                 let why = "Nobody left can call a raise, so just \(state.toCall > 0 ? "call" : "check")."
+                let reasons = reasons.filter { !$0.contains("all-in if they push") }.map {
+                    $0.replacingOccurrences(of: ": re-raise for value.", with: ".")
+                        .replacingOccurrences(of: ": raise for value.", with: ".")
+                }
                 return state.toCall > 0 ? call(margin: margin, reasons: reasons + [why]) : Decision(action: .check, margin: margin, reasons: reasons + [why])
             }
             let heroAll = state.heroCommitted + state.heroStack
