@@ -187,6 +187,12 @@ final class AdvisorTests: XCTestCase {
         XCTAssertTrue(r.reasons.contains { $0.contains("all-in") })
     }
 
+    func testAmountsKeepTheirCents() {
+        XCTAssertEqual(Advisor.format(0.85), "0.85")
+        XCTAssertEqual(Advisor.format(2.5), "2.5")
+        XCTAssertEqual(Advisor.format(12), "12")
+    }
+
     func testShortBlindDoesNotInflateThePot() throws {
         let shortBB = Opponent(position: .bigBlind, stack: 0, committed: 0.4)
         let state = GameState(hero: HoleCards("7d2c")!, heroPosition: .button, opponents: [shortBB],
