@@ -174,7 +174,14 @@ function HandIllustration({ ranking }: { ranking: HandRanking }) {
     kickerExtra;
   const totalH = 84;
 
-  const spoken = ranking.cards.map((c) => cardName(c)).join(", ");
+  const activeSpoken = ranking.cards
+    .slice(0, ranking.activeCount)
+    .map((c) => cardName(c))
+    .join(", ");
+  const kickerCards = ranking.cards.slice(ranking.activeCount);
+  const spoken = kickerCards.length
+    ? `${activeSpoken}; ${kickerCards.length === 1 ? "kicker" : "kickers"}: ${kickerCards.map((c) => cardName(c)).join(", ")}`
+    : activeSpoken;
 
   let cursorX = padX;
   const positions = ranking.cards.map((_, i) => {
