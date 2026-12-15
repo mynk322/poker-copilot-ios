@@ -1,13 +1,13 @@
 import {useEffect,useId,useRef,useState} from "react";
 import type {ReactNode} from "react";
 import {Check,Info,Minus,Plus,ScanLine,LoaderCircle} from "lucide-react";
-import {BOARD_COUNT,PREFLOP_ACTIONS,RANKS,STREET_ACTIONS,STYLES,SUITS,SUIT_NAMES,SYMBOLS,cardName,moveStreet,newPlayer,tableError} from "./types";
+import {BOARD_COUNT,PREFLOP_ACTIONS,RANKS,STREET_ACTIONS,STREETS,STYLES,SUITS,SUIT_NAMES,SYMBOLS,cardName,moveStreet,newPlayer,tableError} from "./types";
 import type {Card,TableState} from "./types";
 import {Modal,PlayingCard} from "./components";
 import {normalizedTable} from "./betting";
 import {parseRange} from "./ranges";
 import type {ScanResult} from "./recognition/layout";
-import {streetForBoard} from "./table-street";
+import {changePhotoStreet,streetForBoardSlots} from "./table-street";
 const clone=<T,>(v:T):T=>structuredClone(v);
 function EditorFrame({embedded,children,onClose}:{embedded:boolean;children:ReactNode;onClose:()=>void}) {
   return embedded ? <section className="inline-picker" aria-label="Choose cards from the photo">{children}</section> : <Modal title="Make it your hand." eyebrow="The full deck" onClose={onClose} wide>{children}</Modal>;
@@ -166,9 +166,9 @@ export function CardEditor({
         <button
           className="primary-button"
           onClick={() => {
-            const street = embedded ? streetForBoard(draft.board) : draft.street;
             if (
-              draft.board.slice(0, BOARD_COUNT[street]).some((c) => !c) &&
+              !embedded &&
+              draft.board.slice(0, BOARD_COUNT[draft.street]).some((c) => !c) &&
               draft.board.some(Boolean)
             ) {
               setError(
@@ -176,7 +176,7 @@ export function CardEditor({
               );
               return;
             }
-            onApply({ ...moveStreet(draft, street), example: false });
+            onApply({ ...draft, example: false });
             onClose();
           }}
         >
@@ -658,7 +658,7 @@ export function PhotoEntry({
       const card = (read: ScanResult["board"][number]) => read?.issue ? null : read?.card ?? null;
       const hero = Array.from({ length: 2 }, (_, i) => card(result.holeCards[i]));
       const board = Array.from({ length: 5 }, (_, i) => card(result.board[i]));
-      setDraft((current) => ({ ...moveStreet(current, streetForBoard(board)), hero, board }));
+      setDraft((current) => ({ ...moveStreet(current, streetForBoardSlots(result.board.length)), hero, board }));
       setStatus([...hero, ...board].some(Boolean)
         ? "Review the detected cards and confirm your table."
         : "No cards could be filled in confidently. Enter them below.");
@@ -769,6 +769,22 @@ export function PhotoEntry({
         </div>
       </div>
       <label className="field">
+        <span>Street in this photo</span>
+        <select
+          value={draft.street}
+          disabled={!imageReady || busy}
+          onChange={(e) => {
+            const street = Number(e.target.value);
+            setDraft((current) => changePhotoStreet(current, street));
+            setError("");
+            setReviewed(false);
+          }}
+        >
+          {STREETS.map((street, i) => <option key={street} value={i}>{street}</option>)}
+        </select>
+        <small>Choose an earlier street to discard any later board slots.</small>
+      </label>
+      <label className="field">
         <span>Players, including you</span>
         {recognition?.playerCount && (
           <span className="muted" data-seat-estimate={recognition.playerCount.count}>
@@ -833,7 +849,7 @@ export function PhotoEntry({
       table={draft}
       initialHero={editing.hero}
       initialIndex={editing.index}
-      onApply={t=>{setDraft(t);setReviewed(false)}}
+      onApply={t=>{setDraft(t);setError("");setReviewed(false)}}
       onClose={() => setEditing(null)}
     />}
     </Modal>

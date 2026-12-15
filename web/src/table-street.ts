@@ -1,8 +1,13 @@
+import { BOARD_COUNT, moveStreet } from "./types";
 import type { TableState } from "./types";
 
-export function streetForBoard(board: TableState["board"]): number {
-  for (let i = board.length - 1; i >= 0; i--) {
-    if (board[i]) return Math.max(1, i - 1);
-  }
-  return 0;
+export function streetForBoardSlots(count: number): number {
+  return count >= BOARD_COUNT[1] ? count - 2 : 0;
+}
+
+export function changePhotoStreet(table: TableState, street: number): TableState {
+  return {
+    ...moveStreet(table, street),
+    board: table.board.map((card, i) => i < BOARD_COUNT[street] ? card : null),
+  };
 }

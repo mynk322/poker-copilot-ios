@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { streetForBoard } from "./table-street";
-import { exampleTable, moveStreet } from "./types";
+import { changePhotoStreet, streetForBoardSlots } from "./table-street";
+import { exampleTable, moveStreet, tableError } from "./types";
 import type { TableState } from "./types";
 
 test("changing streets resets per-street betting context but keeps preflop history", () => {
@@ -18,11 +18,14 @@ test("changing streets resets per-street betting context but keeps preflop histo
   assert.deepEqual(next.players, current.players.map((player) => ({ ...player, action: "none", committed: 0 })));
 });
 
-test("photo review backs down to the flop when an extra turn card is cleared", () => {
-  const board: TableState["board"] = ["Qh", "8c", "2s", "4d", null];
-  assert.equal(streetForBoard(board), 2);
-  board[3] = null;
-  assert.equal(streetForBoard(board), 1);
-  assert.equal(streetForBoard([null, null, null, null, null]), 0);
-  assert.equal(streetForBoard(["Qh", "8c", "2s", null, "4d"]), 3);
+test("detected turn slots stay required until the reviewer explicitly changes street", () => {
+  const table = exampleTable();
+  const turn = { ...moveStreet(table, streetForBoardSlots(4)), board: [...table.board] };
+  assert.match(tableError(turn), /turn board card 4/);
+  const missingInterior = { ...turn, board: ["Qh", null, "2s", "4d", null] };
+  assert.match(tableError(missingInterior), /turn board card 2/);
+  const filled = { ...turn, board: ["Qh", "8c", "2s", "4d", null] };
+  assert.equal(tableError(filled), "");
+  assert.equal(tableError(changePhotoStreet(turn, 1)), "");
+  assert.deepEqual(changePhotoStreet(filled, 1).board, table.board);
 });
