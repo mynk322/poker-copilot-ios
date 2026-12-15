@@ -20,6 +20,13 @@ test('four-bet and squeeze histories still require explicit ranges after the flo
     t.players[0].range='QQ+,AK'; assert.doesNotThrow(()=>analyze(t,25));
   }
 })
+test('river callers do not need a bettor range when the actual unlabeled bettor has one',()=>{
+  const t=exampleTable(); t.players=t.players.slice(0,2); t.street=3;
+  t.board=['Qh','8c','2s','7d','Jd']; t.toCall=8;
+  t.players[0].action='none'; t.players[0].range='AA,KK'; t.players[1].action='called';
+  assert.doesNotThrow(()=>analyze(t,25));
+  t.players[0].action='called'; assert.throws(()=>analyze(t,25),/Mark the bettor or raiser/);
+})
 test('exact ranking orders all hand classes and wheel straights correctly', () => {
   const ranked = ['As Ks Qs Js Ts 3d 2h', '9s 8s 7s 6s 5s 3d 2h', 'As Ah Ac Ad Ks 3d 2h', 'As Ah Ac Ks Kh 3d 2h', 'As Js 9s 6s 2s 3d 4h', 'As 2h 3c 4d 5s 9d Th', 'As Ah Ac Ks Qh 3d 2h', 'As Ah Ks Kh Qh 3d 2h', 'As Ah Ks Qh Jc 3d 2h', 'As Ks Qh Jc 9s 3d 2h']
   for (let i = 0; i < ranked.length - 1; i++) assert.ok(score(ranked[i]) > score(ranked[i + 1]))
