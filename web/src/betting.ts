@@ -33,15 +33,28 @@ export function repositionTable(table: TableState, dealer: number, players = tab
   const next = {...table, dealer, players, bettingConfirmed: false}
   if (table.street !== 0) return next
   const blind = (t: TableState, seat = 0) => seatPosition(t,seat) === 'BB' ? t.bigBlind : seatPosition(t,seat) === 'SB' || (seatPosition(t,seat) === 'BTN' && t.players.length === 1) ? t.smallBlind : 0
-  // Posted blinds follow every position; voluntary contributions remain entered.
+  const repost = (posted: number, behind: number, target: number) => {
+    const total = posted + behind
+    const committed = Math.min(target,total)
+    return {committed,stack:total-committed}
+  }
+  // Repost entered blinds from the same chips; voluntary contributions stay entered.
   next.players = players.map((p,i) => {
     const oldSeat = table.players.findIndex(previous => previous.id === p.id) + 1
     return oldSeat > 0 && (p.preflop || 'unknown') === 'unknown' && p.committed && p.committed === blind(table,oldSeat)
-      ? {...p, committed: blind(next,i+1)} : p
+      ? {...p, ...repost(p.committed,p.stack,blind(next,i+1))} : p
   })
-  if ((table.committed || 0) !== blind(table)) return next
-  const committed = blind(next)
-  return {...next, committed, toCall: Math.max(0, (table.committed || 0) + table.toCall - committed)}
+  if ((table.committed || 0) === blind(table)) {
+    const moved = repost(table.committed || 0,table.stack,blind(next))
+    const current = (table.committed || 0) + table.toCall
+    next.committed = moved.committed
+    next.stack = moved.stack
+    next.toCall = current > table.bigBlind ? Math.max(0,current-moved.committed) : 0
+  }
+  const before = normalizedTable({...table,pot:0}).pot
+  const after = normalizedTable({...next,pot:0}).pot
+  next.pot = Math.max(0,table.pot+after-before)
+  return normalizedTable(next)
 }
 export function chipStep(bb: number) {
   return [1, 0.5, 0.25, 0.1, 0.05, 0.01].find(step => step <= bb / 2 + 1e-9 && Math.abs(bb / step - Math.round(bb / step)) < 1e-6) ?? bb / 2

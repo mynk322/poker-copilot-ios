@@ -81,6 +81,17 @@ test('dealer swaps move both explicitly posted blinds without inventing a second
   posted.players[0].preflop='called';
   assert.equal(normalizedTable(repositionTable(posted,1)).pot,4);
 })
+test('reposting all-in blinds conserves posted plus remaining chips and removes refunded pot chips',()=>{
+  const x=t(); x.street=0; x.pot=0; x.toCall=0; x.committed=0; x.dealer=1;
+  x.players[0].committed=1; x.players[0].stack=0; x.players[0].preflop='unknown';
+  const posted=normalizedTable(x); const moved=repositionTable(posted,0);
+  assert.equal(moved.players[0].committed,1); assert.equal(moved.players[0].stack,0);
+  assert.equal(moved.pot,2); assert.equal(moved.toCall,0);
+  assert.equal(moved.stack+(moved.committed || 0),posted.stack+(posted.committed || 0));
+  const hero=repositionTable({...posted,dealer:0,committed:1,stack:0,players:[{...posted.players[0],committed:2,stack:200}]},1);
+  assert.equal(hero.committed,1); assert.equal(hero.stack,0); assert.equal(hero.pot,2);
+  assert.equal(hero.players[0].stack+(hero.players[0].committed || 0),202);
+})
 test('X01 street changes reset betting but never discard later review cards', () => {
   const x=t(); x.street=3; x.board=['Qh','8c','2s','7d','Jd']; x.toCall=8; x.committed=4; x.players[0].action='bet'; x.players[0].committed=12
   const flop=moveStreet(x,1); assert.equal(flop.toCall,0); assert.equal(flop.committed,0); assert.equal(flop.players[0].committed,0); assert.equal(flop.players[0].action,'none')
