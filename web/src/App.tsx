@@ -46,6 +46,7 @@ import {
 } from "./types";
 import type { Card, SavedHand, TableState } from "./types";
 import type { ScanResult } from "./recognition/layout";
+import { changeTableStreet } from "./table-street";
 import { handName } from "./engine";
 import type { Analysis } from "./engine";
 import { persist, readHands, readTable } from "./storage";
@@ -1196,11 +1197,11 @@ function PhotoEntry({
       const card = (read: ScanResult["board"][number]) => read?.issue ? null : read?.card ?? null;
       const hero = Array.from({ length: 2 }, (_, i) => card(result.holeCards[i]));
       const board = Array.from({ length: 5 }, (_, i) => card(result.board[i]));
+      const street = result.board.length >= 3 ? result.board.length - 2 : 0;
       setDraft((current) => ({
-        ...current,
+        ...(street === current.street ? current : changeTableStreet(current, street)),
         hero,
         board,
-        street: result.board.length >= 3 ? result.board.length - 2 : 0,
       }));
       setStatus([...hero, ...board].some(Boolean)
         ? "Review the detected cards and confirm your table."
@@ -1427,15 +1428,7 @@ export default function App() {
   }, [table, error]);
   const update = (t: TableState) => setTable(t);
   const changeStreet = (street: number) =>
-    setTable((t) => ({
-      ...t,
-      street,
-      board: t.board.map((c, i) => (i < BOARD_COUNT[street] ? c : null)),
-      committed: 0,
-      minRaise: t.bigBlind,
-      players: t.players.map((p) => ({ ...p, action: "none" })),
-      example: false,
-    }));
+    setTable((t) => changeTableStreet(t, street));
   const openCards = (hero: boolean, index: number) =>
     setSheet({ type: "cards", hero, index });
   const save = () => {
