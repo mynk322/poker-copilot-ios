@@ -100,6 +100,14 @@ final class TableStore: ObservableObject {
     func setStreet(_ street: Street) {
         table.street = street
     }
+    func setBoard(_ cards: [PlayingCard?]) {
+        guard cards.count == 5 else { return }
+        table.board = cards
+        if let last = cards.lastIndex(where: { $0 != nil }) {
+            let required: Street = last == 4 ? .river : last == 3 ? .turn : .flop
+            if required.rawValue > table.street.rawValue { table.street = required }
+        }
+    }
     func newHand() {
         table.hero = [nil, nil]
         table.board = Array(repeating: nil, count: 5)

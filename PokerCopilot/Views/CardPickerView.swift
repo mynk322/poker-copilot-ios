@@ -72,12 +72,7 @@ struct CardPickerView: View {
     }
     private func commit() {
         if isHero { store.table.hero = cards }
-        else {
-            store.table.board = cards
-            if let last = cards.lastIndex(where: { $0 != nil }) {
-                store.table.street = last == 4 ? .river : last == 3 ? .turn : .flop
-            } else { store.table.street = .preflop }
-        }
+        else { store.setBoard(cards) }
         store.table.isExample = false
         dismiss()
     }
