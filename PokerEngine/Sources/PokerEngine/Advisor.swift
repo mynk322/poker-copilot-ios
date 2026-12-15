@@ -60,6 +60,8 @@ public struct GameState: Codable, Sendable, Equatable {
     public var bigBlind: Double
     /// Defaults to half the big blind.
     public var smallBlind: Double
+    /// Players dealt in, folded ones included; nil when unknown (not treated as heads-up).
+    public var tableSize: Int?
     /// True when the hero made the last preflop raise (enables continuation bets).
     public var heroIsPreflopAggressor: Bool
     /// Cards known to be out of play (e.g. shown or mucked face up).
@@ -76,6 +78,7 @@ public struct GameState: Codable, Sendable, Equatable {
         heroStack: Double,
         bigBlind: Double,
         smallBlind: Double? = nil,
+        tableSize: Int? = nil,
         heroIsPreflopAggressor: Bool = false,
         deadCards: [Card] = []
     ) {
@@ -89,6 +92,7 @@ public struct GameState: Codable, Sendable, Equatable {
         self.heroStack = heroStack
         self.bigBlind = bigBlind
         self.smallBlind = smallBlind ?? bigBlind / 2
+        self.tableSize = tableSize
         self.heroIsPreflopAggressor = heroIsPreflopAggressor
         self.deadCards = deadCards
     }
@@ -275,7 +279,7 @@ public enum Advisor {
         case .raised:
             // Opens get wider toward the button, and widest heads-up.
             var seat = opponent.position?.openRaiseFraction ?? 0.2
-            if state.opponents.count == 1 && opponent.position == .button && state.heroPosition == .bigBlind { seat = 0.8 }
+            if state.tableSize == 2 && opponent.position == .button { seat = 0.8 }
             range = .top(min(1, p.pfr * min(seat, 0.8) / 0.2))
         case .called, .limped:
             range = .top(p.vpip)

@@ -313,6 +313,17 @@ final class AdvisorTests: XCTestCase {
         XCTAssertEqual(r.action, .raise)
     }
 
+    func testButtonOpenIsHeadsUpOnlyAtATwoPlayerTable() {
+        let open = Opponent(profile: tag, position: .button, preflopAction: .raised)
+        func state(_ size: Int?) -> GameState {
+            GameState(hero: HoleCards("7s6s")!, heroPosition: .bigBlind, opponents: [open], pot: 8, toCall: 3,
+                      heroStack: 200, bigBlind: 2, tableSize: size)
+        }
+        let sixMax = Advisor.estimatedRange(for: open, state: state(6)).fraction
+        XCTAssertEqual(Advisor.estimatedRange(for: open, state: state(nil)).fraction, sixMax, accuracy: 1e-9)
+        XCTAssertGreaterThan(Advisor.estimatedRange(for: open, state: state(2)).fraction, sixMax + 0.1)
+    }
+
     func testBigBlindDefendsSuitedConnectorsOnPrice() throws {
         let huOpen = Opponent(profile: tag, position: .button, preflopAction: .raised, committed: 5)
         XCTAssertEqual(try advise("7s6s", position: .bigBlind, opponents: [huOpen], pot: 7, toCall: 3, committed: 2).action, .call)
