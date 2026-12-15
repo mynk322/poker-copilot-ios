@@ -13,6 +13,8 @@ from torchvision.models.detection import ssdlite320_mobilenet_v3_large
 from torchvision.models.detection.image_list import ImageList
 from torchvision.transforms import ColorJitter, functional as F
 
+from download_rf100 import RF100_LABEL_CORRECTIONS
+
 SIZE = 320
 CLASSES = tuple(rank + suit for rank in "23456789TJQKA" for suit in "cdhs")
 # The 52-column Core ML NMS pipeline changed predictions even in float32.
@@ -50,16 +52,37 @@ def detector(pretrained):
     return ssdlite320_mobilenet_v3_large(weights=None, weights_backbone=backbone, num_classes=len(CLASSES) + 1)
 
 
+def load_legacy_weights(model, checkpoint):
+    sources = {RF100_LABEL_CORRECTIONS.get(code, code): code for code in CLASSES if code != "5c"}
+    # The old downloader dropped Td; reuse the legacy 5c slot trained on one Jh.
+    sources["Td"] = "5c"
+    order = [0] + [CLASSES.index(sources[code]) + 1 for code in CLASSES]
+    weights = checkpoint["weights"]
+    for i, block in enumerate(model.head.classification_head.module_list):
+        for name in ("weight", "bias"):
+            key = f"head.classification_head.module_list.{i}.{len(block) - 1}.{name}"
+            tensor = weights[key]
+            by_anchor = tensor.reshape(-1, len(order), *tensor.shape[1:])
+            weights[key] = by_anchor[:, order].reshape_as(tensor)
+    model.load_state_dict(weights)
+
+
 def train(args):
     photos = TrainPhotos(args.rf100)
     if len(photos) < args.batch:
         raise SystemExit("Training needs at least one full batch: --batch exceeds the number of training photos.")
     torch.manual_seed(52)
     device = torch.device(args.device)
-    model = detector(args.pretrained).to(device).train()
+    legacy = (torch.load(args.init_legacy_checkpoint, map_location="cpu", weights_only=True)
+              if args.init_legacy_checkpoint else None)
+    pretrained = legacy["pretrained"] if legacy else args.pretrained
+    model = detector(pretrained)
+    if legacy:
+        load_legacy_weights(model, legacy)
+    model = model.to(device).train()
     loader = DataLoader(photos, batch_size=args.batch, shuffle=True, drop_last=True,
                         collate_fn=lambda rows: tuple(zip(*rows)))
-    optimizer = torch.optim.AdamW(model.parameters(), lr=0.001 if not args.pretrained else 0.0005)
+    optimizer = torch.optim.AdamW(model.parameters(), lr=0.0005 if pretrained else 0.001)
     schedule = torch.optim.lr_scheduler.CosineAnnealingLR(optimizer, args.epochs, eta_min=0.00002)
     for epoch in range(args.epochs):
         total = 0.
@@ -76,7 +99,7 @@ def train(args):
                       flush=True)
         schedule.step()
         temporary = args.weights.with_suffix(".partial")
-        torch.save({"weights": model.state_dict(), "pretrained": args.pretrained, "epoch": epoch + 1}, temporary)
+        torch.save({"weights": model.state_dict(), "pretrained": pretrained, "epoch": epoch + 1}, temporary)
         temporary.replace(args.weights)
         print(f"epoch {epoch + 1}/{args.epochs} mean loss {total / len(loader):.3f}", flush=True)
 
@@ -169,7 +192,10 @@ def main():
     training.add_argument("--epochs", type=int, default=35)
     training.add_argument("--batch", type=int, default=12)
     training.add_argument("--device", choices=("mps", "cpu"), default="mps")
-    training.add_argument("--pretrained", action="store_true")
+    initialization = training.add_mutually_exclusive_group()
+    initialization.add_argument("--pretrained", action="store_true")
+    initialization.add_argument("--init-legacy-checkpoint", type=Path,
+                                help="warm-start from a trusted pre-relabeling RF100 checkpoint")
     exporting = commands.add_parser("export")
     exporting.add_argument("weights", type=Path)
     exporting.add_argument("output", type=Path)

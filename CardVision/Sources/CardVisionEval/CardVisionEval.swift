@@ -43,6 +43,7 @@ struct Metrics {
     var identityPrecision = Ratio()
     var identityRecall = Ratio()
     var falseIdentity = Ratio()
+    var suitConfusion: [String: Int] = [:]
     var geometry = Ratio()
     var exactCards = Ratio()
     var hole = Ratio()
@@ -57,9 +58,18 @@ struct Metrics {
         let recognized = detections.filter { $0.issue == nil && $0.card != nil }
         let codes = recognized.compactMap { $0.card?.code }
         if let annotations = photo.cards {
-            let localized = Self.matchCount(detections.map(\.boundingBox), labels: annotations) { _, _ in true }
-            let matched = Self.matchCount(recognized.map(\.boundingBox), labels: annotations) {
+            let localized = Self.matches(detections.map(\.boundingBox), labels: annotations) { _, _ in true }.count
+            let boxes = recognized.map(\.boundingBox)
+            let matched = Self.matches(boxes, labels: annotations) {
                 recognized[$0].card?.code == $1.code
+            }.count
+            let sameRank = Self.matches(boxes, labels: annotations) {
+                recognized[$0].card?.code.dropLast() == $1.code.dropLast()
+            }
+            for (label, prediction) in sameRank {
+                guard let actual = annotations[label].code.last,
+                      let predicted = recognized[prediction].card?.suit.rawValue else { continue }
+                suitConfusion["\(actual)→\(predicted)", default: 0] += 1
             }
             let expected = Set(annotations.map(\.code))
             precision.numerator += matched
@@ -102,9 +112,9 @@ struct Metrics {
         detections.map { $0.issue == nil ? $0.card?.code ?? "?" : "?" }
     }
 
-    private static func matchCount(
+    private static func matches(
         _ boxes: [CGRect], labels: [Photo.Annotation], eligible: (Int, Photo.Annotation) -> Bool
-    ) -> Int {
+    ) -> [Int: Int] {
         let edges = boxes.enumerated().map { index, box in
             labels.indices.filter { label in
                 eligible(index, labels[label]) && overlap(box, labels[label].box) >= 0.5
@@ -123,7 +133,7 @@ struct Metrics {
             var visited = Set<Int>()
             _ = assign(index, visited: &visited)
         }
-        return owners.count
+        return owners
     }
 
     private static func overlap(_ a: CGRect, _ b: CGRect) -> Double {
@@ -143,6 +153,10 @@ struct Metrics {
         }
         print("Localization recall (any rectangle, IoU ≥ 0.5): \(geometry.summary)")
         print("False-card rate (accepted identities absent from labels): \(falseIdentity.summary)")
+        if !suitConfusion.isEmpty {
+            let counts = suitConfusion.sorted { $0.key < $1.key }.map { "\($0.key): \($0.value)" }
+            print("Suit confusion (label → prediction, matching rank and IoU ≥ 0.5): \(counts.joined(separator: ", "))")
+        }
         print("Exact photo (all labels and no extra predictions): \(exactCards.summary)")
         print("Exact hole pair (unordered): \(hole.summary)")
         print("Exact board (left to right): \(board.summary)")
