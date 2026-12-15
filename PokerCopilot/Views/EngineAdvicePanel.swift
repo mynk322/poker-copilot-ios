@@ -88,6 +88,7 @@ struct EngineAdvicePanel: View {
                     ForEach(Array(advice.reasons.enumerated()), id: \.offset) { _, reason in Text(reason).font(.system(size: 13)).lineSpacing(3) }
                     if let ev = advice.callEV { Text("Call EV: \(store.table.money(ev)). Excludes future betting and rake.").font(.system(size: 11)) }
                     Text("Equity is your share of the pot at showdown against estimated ranges, not a prediction of this hand’s result.").font(.system(size: 11))
+                    if store.table.street == .preflop { Text("Required blinds are included when postings are left at zero. Confirm the table amounts and each player’s street investment.").font(.system(size: 11)) }
                     if !advice.equity.isExact { Text("\(advice.equity.trials.formatted()) samples · sampling error about ±\((advice.equity.standardError * 2).formatted(.percent.precision(.fractionLength(1)))) at 95% confidence. Range uncertainty is additional.").font(.system(size: 11)) }
                     Text("Heuristic strategy, not a solver. Opponent reads can be wrong; multiway all-ins and side pots need separate analysis.").font(.system(size: 11))
                 }.frame(maxWidth: .infinity, alignment: .leading).padding(.top, 10).foregroundStyle(.white.opacity(0.75))

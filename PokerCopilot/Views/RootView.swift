@@ -9,6 +9,12 @@ struct RootView: View {
         }
         .toolbarBackground(Palette.canvas, for: .tabBar)
         .toolbarBackground(.visible, for: .tabBar)
+        .overlay(alignment: .top) {
+            GeometryReader { geometry in
+                Palette.canvas.frame(height: geometry.safeAreaInsets.top)
+                    .offset(y: -geometry.safeAreaInsets.top)
+            }.allowsHitTesting(false)
+        }
     }
 }
 
@@ -32,6 +38,7 @@ struct TableView: View {
 
     var body: some View {
         NavigationStack {
+            ScrollViewReader { proxy in
             ScrollView(showsIndicators: false) {
                 VStack(spacing: 22) {
                     header
@@ -41,6 +48,13 @@ struct TableView: View {
                             Text("At the table").font(.system(size: 33, weight: .regular, design: .serif)).foregroundStyle(Palette.ink)
                         }
                         Spacer()
+                        Button {
+                            withAnimation(.easeInOut(duration: 0.3)) { proxy.scrollTo("advice", anchor: .top) }
+                        } label: {
+                            Label("Next move", systemImage: "arrow.down.right").font(.system(size: 11, weight: .semibold))
+                                .padding(.horizontal, 10).padding(.vertical, 12)
+                                .foregroundStyle(.white).background(Palette.green, in: Capsule())
+                        }.buttonStyle(.plain)
                         Button { sheet = .setup } label: {
                             Image(systemName: "slider.horizontal.3").font(.system(size: 18)).frame(width: 46, height: 46).background(.white, in: Circle()).overlay(Circle().stroke(Palette.line, lineWidth: 1))
                         }.accessibilityLabel("Table setup")
@@ -59,7 +73,7 @@ struct TableView: View {
                     }
                     heroPanel
                     amountsPanel
-                    EngineAdvicePanel()
+                    EngineAdvicePanel().id("advice")
                     HStack {
                         Button { store.saveHand(); savedNotice = true } label: { Label("Save hand", systemImage: "bookmark").font(.system(size: 13, weight: .semibold)) }
                             .disabled(!store.table.hasCompleteCards)
@@ -85,6 +99,7 @@ struct TableView: View {
                 Button("Clear cards and bets", role: .destructive) { store.newHand() }
             } message: { Text("Your table and player profiles will stay. Save this hand first if you want to keep it.") }
             .alert("Hand saved", isPresented: $savedNotice) { Button("Done", role: .cancel) {} } message: { Text("Find it in Saved hands to review or restore later.") }
+            }
         }
     }
 
@@ -123,9 +138,9 @@ struct TableView: View {
     private var amountsPanel: some View {
         Button { sheet = .setup } label: {
             HStack(spacing: 0) {
-                amount("Pot", store.table.pot)
+                amount("Pot", store.table.engineState?.pot ?? store.table.pot)
                 Rectangle().fill(Palette.line).frame(width: 1, height: 30)
-                amount("To call", store.table.toCall)
+                amount("To call", store.table.engineState?.toCall ?? store.table.toCall)
                 Rectangle().fill(Palette.line).frame(width: 1, height: 30)
                 amount("Your stack", store.table.heroStack)
             }.padding(.vertical, 17).background(.white, in: RoundedRectangle(cornerRadius: 18))
