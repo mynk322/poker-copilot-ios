@@ -1,0 +1,121 @@
+import SwiftUI
+
+struct TableSetupView: View {
+    @EnvironmentObject private var store: TableStore
+    @Environment(\.dismiss) private var dismiss
+    @State private var draft = TableState()
+    @State private var playerCount = 6
+    private var isValid: Bool {
+        [draft.pot, draft.toCall, draft.heroStack, draft.smallBlind, draft.bigBlind].allSatisfy { $0.isFinite && $0 >= 0 && $0 <= 1_000_000_000 } && draft.bigBlind > 0 && draft.smallBlind > 0 && draft.smallBlind <= draft.bigBlind && draft.heroStack > 0 && draft.toCall <= draft.pot
+    }
+    var body: some View {
+        NavigationStack {
+            Form {
+                Section {
+                    Stepper(value: $playerCount, in: 2...9) {
+                        HStack { Text("Players at the table"); Spacer(); Text("\(playerCount)").fontWeight(.semibold).foregroundStyle(Palette.green) }
+                    }
+                    Picker("Dealer button", selection: $draft.dealerSeat) {
+                        Text("You").tag(0)
+                        ForEach(1..<playerCount, id: \.self) { index in Text(draft.players.indices.contains(index - 1) ? draft.players[index - 1].name : "Player \(index)").tag(index) }
+                    }
+                    Picker("Currency", selection: $draft.currency) {
+                        Text("US Dollar · USD").tag("USD")
+                        Text("Indian Rupee · INR").tag("INR")
+                        Text("Euro · EUR").tag("EUR")
+                        Text("British Pound · GBP").tag("GBP")
+                    }
+                } header: { Text("The table") } footer: { Text("Player count includes you. Tap a seat on the table to set experience, stack, or folded status.") }
+                Section("Stakes") {
+                    AmountField(title: "Small blind", value: $draft.smallBlind, currency: draft.currency)
+                    AmountField(title: "Big blind", value: $draft.bigBlind, currency: draft.currency)
+                }
+                Section {
+                    AmountField(title: "Pot", value: $draft.pot, currency: draft.currency)
+                    AmountField(title: "Amount to call", value: $draft.toCall, currency: draft.currency)
+                    AmountField(title: "Your remaining stack", value: $draft.heroStack, currency: draft.currency)
+                } header: { Text("This decision") } footer: { Text("Pot includes all chips already on the table, including the bet you face. Amount to call is the extra you need to put in; use 0 when you can check.") }
+                if !isValid {
+                    Section { Text("Use positive blinds and stack, a small blind no larger than the big blind, and nonnegative amounts up to 1 billion. The amount to call cannot exceed the pot.").font(.footnote).foregroundStyle(Palette.red) }
+                }
+                Section {
+                    Text("Everything stays on your device. Your table is remembered between sessions.").font(.footnote).foregroundStyle(Palette.muted)
+                }
+            }.scrollContentBackground(.hidden).background(Palette.canvas)
+                .navigationTitle("Table setup").navigationBarTitleDisplayMode(.inline)
+                .toolbar {
+                    ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } }
+                    ToolbarItem(placement: .confirmationAction) { Button("Save") { save() }.fontWeight(.semibold).disabled(!isValid) }
+                    ToolbarItemGroup(placement: .keyboard) { Spacer(); Button("Done") { UIApplication.shared.sendAction(#selector(UIResponder.resignFirstResponder), to: nil, from: nil, for: nil) } }
+                }
+        }.onAppear { draft = store.table; playerCount = draft.players.count + 1 }
+            .onChange(of: playerCount) { _, value in draft.dealerSeat = min(draft.dealerSeat, value - 1) }
+    }
+    private func save() {
+        guard isValid else { return }
+        draft.isExample = false
+        store.table = draft
+        store.setPlayerCount(playerCount)
+        dismiss()
+    }
+}
+
+struct AmountField: View {
+    let title: String
+    @Binding var value: Double
+    let currency: String
+    var body: some View {
+        HStack {
+            Text(title)
+            Spacer()
+            Text(currency).font(.caption).foregroundStyle(Palette.muted)
+            TextField(title, value: $value, format: .number.precision(.fractionLength(0...2)))
+                .keyboardType(.decimalPad).multilineTextAlignment(.trailing).frame(maxWidth: 120).accessibilityLabel(title)
+        }
+    }
+}
+
+struct PlayerEditorView: View {
+    @EnvironmentObject private var store: TableStore
+    @Environment(\.dismiss) private var dismiss
+    let index: Int
+    @State private var draft = TablePlayer(name: "Player")
+    var body: some View {
+        NavigationStack {
+            Form {
+                Section("Player profile") {
+                    TextField("Name", text: $draft.name).onChange(of: draft.name) { _, value in draft.name = String(value.prefix(24)) }
+                    AmountField(title: "Remaining stack", value: $draft.stack, currency: store.table.currency)
+                    Toggle("Still in this hand", isOn: $draft.isInHand)
+                }
+                Section {
+                    ForEach(PlayerStyle.allCases) { style in
+                        Button { draft.style = style } label: {
+                            HStack {
+                                VStack(alignment: .leading, spacing: 4) {
+                                    Text(style.rawValue).foregroundStyle(Palette.ink)
+                                    Text(style.detail).font(.caption).foregroundStyle(Palette.muted)
+                                }
+                                Spacer()
+                                Image(systemName: draft.style == style ? "checkmark.circle.fill" : "circle").foregroundStyle(draft.style == style ? Palette.green : Palette.line)
+                            }.padding(.vertical, 3)
+                        }
+                    }
+                } header: { Text("Playing experience & style") } footer: { Text("A starting assumption, not a certainty. Update it as you learn more about this player.") }
+            }.scrollContentBackground(.hidden).background(Palette.canvas)
+                .navigationTitle("Edit player").navigationBarTitleDisplayMode(.inline)
+                .toolbar {
+                    ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } }
+                    ToolbarItem(placement: .confirmationAction) {
+                        Button("Save") {
+                            guard store.table.players.indices.contains(index) else { dismiss(); return }
+                            draft.name = draft.name.trimmingCharacters(in: .whitespacesAndNewlines)
+                            store.table.players[index] = draft
+                            store.table.isExample = false
+                            dismiss()
+                        }.disabled(draft.name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || !draft.stack.isFinite || draft.stack < 0 || draft.stack > 1_000_000_000)
+                    }
+                }
+        }.onAppear { if store.table.players.indices.contains(index) { draft = store.table.players[index] } }
+    }
+}
