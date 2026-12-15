@@ -117,7 +117,8 @@ public struct GameState: Codable, Sendable, Equatable {
         // Only posted blinds and limps are inferred here: a bettor without an entered amount may have been raised.
         let bet = s.heroCommitted + s.toCall
         let posted = opponents.reduce(0) { total, o in
-            let inferred = board.isEmpty && (o.preflopAction == .unknown || o.preflopAction == .limped)
+            // An all-in player with no entered amount may have put in less than a blind or limp.
+            let inferred = board.isEmpty && o.stack != 0 && (o.preflopAction == .unknown || o.preflopAction == .limped)
             return total + (o.committed > 0 || inferred ? s.committed(of: o, currentBet: bet) : 0)
         }
         s.pot = max(s.pot, s.heroCommitted + posted)
@@ -170,7 +171,17 @@ public struct GameState: Codable, Sendable, Equatable {
         let bet = s.heroCommitted + s.toCall
         // The largest step between bet levels is the last full raise; a short all-in does not shrink it.
         let levels = Set(opponents.map { s.committed(of: $0) } + [s.heroCommitted, 0, bet]).filter { $0 <= bet }.sorted()
-        let lastRaise = zip(levels, levels.dropFirst()).map { $1 - $0 }.max() ?? 0
+        var lastRaise = zip(levels, levels.dropFirst()).map { $1 - $0 }.max() ?? 0
+        // A raiser with chips behind made a full raise over the bet before it, which every funded level below
+        // was already in; that caps the last raise even when bets between them were never entered.
+        let raised = opponents.contains { o in
+            let raise = board.isEmpty ? [.raised, .threeBet].contains(o.preflopAction) : o.streetAction == .raised
+            return raise && o.stack != 0 && s.committed(of: o) == bet && bet > s.heroCommitted
+        }
+        if raised {
+            let below = opponents.filter { $0.stack != 0 }.map { s.committed(of: $0) } + [s.heroCommitted]
+            lastRaise = min(lastRaise, bet - (below.filter { $0 < bet }.max() ?? 0))
+        }
         return min(bet + max(bigBlind, lastRaise), s.heroCommitted + s.heroStack)
     }
 

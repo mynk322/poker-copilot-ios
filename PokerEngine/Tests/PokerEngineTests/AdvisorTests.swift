@@ -193,6 +193,38 @@ final class AdvisorTests: XCTestCase {
         XCTAssertEqual(Advisor.format(12), "12")
     }
 
+    func testRaiseLevelComesFromTheRaiseFaced() {
+        // Hero bet 20 and was raised to 30 by a player with chips behind, so the last raise was 10.
+        let villain = Opponent(position: .bigBlind, streetAction: .raised, stack: 10, committed: 30)
+        let state = GameState(hero: HoleCards("AsKd")!, board: Card.parseList("Kc8c8hQsJs")!, heroPosition: .button,
+            opponents: [villain], pot: 50, toCall: 10, heroCommitted: 20, heroStack: 200, bigBlind: 2, tableSize: 2)
+        XCTAssertEqual(state.minimumRaiseTo, 40)
+        XCTAssertEqual(state.maximumRaiseTo, 40)
+
+        // A short all-in between the bet and the raise still leaves a raise of at least the last full raise.
+        let shortJam = Opponent(streetAction: .raised, stack: 0, committed: 14)
+        let raiser = Opponent(streetAction: .raised, committed: 30)
+        let multiway = GameState(hero: HoleCards("AsKd")!, board: Card.parseList("Kc8c2h")!, heroPosition: .button,
+            opponents: [shortJam, raiser], pot: 80, toCall: 20, heroCommitted: 10, heroStack: 200, bigBlind: 2)
+        XCTAssertEqual(multiway.minimumRaiseTo, 46)
+
+        // A caller at the top level made no raise, so the bet before the short all-in sets the size.
+        let caller = Opponent(streetAction: .called, committed: 14)
+        let called = GameState(hero: HoleCards("AsKd")!, board: Card.parseList("Kc8c2h")!, heroPosition: .button,
+            opponents: [shortJam, caller], pot: 60, toCall: 4, heroCommitted: 10, heroStack: 200, bigBlind: 2)
+        XCTAssertEqual(called.minimumRaiseTo, 24)
+    }
+
+    func testShortAllInLimpDoesNotInflateThePot() {
+        // The button limped all-in for 0.5; with no amount entered the 3.50 pot must stand.
+        let state = GameState(hero: HoleCards("AsKd")!, heroPosition: .smallBlind,
+            opponents: [Opponent(position: .button, preflopAction: .limped, stack: 0),
+                        Opponent(position: .bigBlind, stack: 100, committed: 2)],
+            pot: 3.5, toCall: 1, heroCommitted: 1, heroStack: 200, bigBlind: 2, tableSize: 3)
+        XCTAssertEqual(state.normalized.pot, 3.5)
+        XCTAssertEqual(state.normalized.toCall, 1)
+    }
+
     func testShortBlindDoesNotInflateThePot() throws {
         let shortBB = Opponent(position: .bigBlind, stack: 0, committed: 0.4)
         let state = GameState(hero: HoleCards("7d2c")!, heroPosition: .button, opponents: [shortBB],
