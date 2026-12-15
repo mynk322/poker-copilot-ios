@@ -352,8 +352,9 @@ public enum Advisor {
             .sorted { $0.1 < $1.1 }
         var result = value
         for (c, _) in candidates where budget > 0 {
-            result.setWeight(c.weight, for: c.hand)
-            budget -= c.weight
+            let weight = min(c.weight, budget)
+            result.setWeight(weight, for: c.hand)
+            budget -= weight
         }
         return result
     }

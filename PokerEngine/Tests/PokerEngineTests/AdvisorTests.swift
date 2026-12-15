@@ -296,6 +296,16 @@ final class AdvisorTests: XCTestCase {
         XCTAssertEqual(small.action, .call, "a quarter-pot bet needs 16.7%")
     }
 
+    func testBluffsStayWithinTheirShare() throws {
+        let board = Card.parseList("Kc9s8d4h2c")!, hero = HoleCards("As5d")!
+        let value = try HandRange(parsing: "KK")
+        let combined = Advisor.adding(bluffs: .any, share: 0.1, to: value, board: board, hero: hero, dead: [])
+        let dead = CardSet(board + hero.cards)
+        let total = combined.combos(excluding: dead).reduce(0) { $0 + $1.weight }
+        let valueWeight = value.combos(excluding: dead).reduce(0) { $0 + $1.weight }
+        XCTAssertEqual((total - valueWeight) / total, 0.1, accuracy: 1e-9)
+    }
+
     func testUncalledOverbetLeavesThePot() throws {
         let overbet = Opponent(profile: tag, position: .bigBlind, preflopAction: .called, streetAction: .bet)
         let r = try advise("AsJd", board: "Jh9d6s4c2h", opponents: [overbet], pot: 140, toCall: 100, stack: 20)
