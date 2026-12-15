@@ -108,10 +108,10 @@ public struct GameState: Codable, Sendable, Equatable {
             if heroCommitted == 0 {
                 s.heroCommitted = heroPosition == .bigBlind ? bigBlind : (heroPosition == .smallBlind ? smallBlind : 0)
             }
-            // Every seat but the big blind owes at least the big blind unless bets are entered, and a live big
-            // blind with nothing entered has still posted it.
-            let liveBigBlind = opponents.contains { $0.position == .bigBlind && $0.committed == 0 && $0.stack != 0 }
-            if heroPosition != .bigBlind && (topBet == 0 || liveBigBlind) { s.toCall = max(s.toCall, bigBlind - s.heroCommitted) }
+            // Every seat but the big blind owes at least the full big blind, even after a short all-in post, unless
+            // only all-in players are left to call.
+            let funded = opponents.contains { $0.stack != 0 }
+            if heroPosition != .bigBlind && (topBet == 0 || funded) { s.toCall = max(s.toCall, bigBlind - s.heroCommitted) }
         }
         s.toCall = max(s.toCall, topBet - s.heroCommitted)
         // Only posted blinds and limps are inferred here: a bettor without an entered amount may have been raised.
