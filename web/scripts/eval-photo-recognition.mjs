@@ -11,6 +11,7 @@ const [directory, split = "held-out", rate = "1"] = process.argv.slice(2);
 const url = process.env.RIVER_URL || "http://localhost:4173";
 const baseline = process.env.BASELINE === "1";
 const capture = process.env.SCREENSHOTS;
+const screenshotPhoto = process.env.PHOTO_SCREENSHOT || "full_tilt.jpg";
 if (!directory || !["tune", "held-out", "all"].includes(split) || !(Number(rate) >= 1)) {
   throw new Error("Usage: node scripts/eval-photo-recognition.mjs PHOTO_DIR [tune|held-out|all] [CPU_RATE]");
 }
@@ -103,7 +104,7 @@ try {
     if (external.length) throw new Error(`${name}: unexpected requests: ${external.join(", ")}`);
     console.log(name, JSON.stringify(result), `${Math.round(ms)} ms`);
     rows.push({ label, prediction: result, ms });
-    if (capture && name === "full_tilt.jpg") {
+    if (capture && name === screenshotPhoto) {
       await page.locator(".editor-groups").first().scrollIntoViewIfNeeded();
       await writeFile(resolve(capture, baseline ? "before.png" : "after.png"), await page.screenshot());
     }
@@ -115,6 +116,9 @@ try {
       `Tester OCR baseline (${baselineCommit.slice(0, 7)}, desktop; ${split})`);
   }
   summarize(rows, `${baseline ? "OCR baseline" : "Recognizer"} (${split}, ${rate}× CPU throttle)`);
+  if (split === "all") {
+    summarize(rows.filter(({ label }) => label.split === "held-out"), `Held-out (${rate}× CPU throttle)`);
+  }
   for (const kind of ["live", "online"]) {
     const group = rows.filter((r) => r.label.kind === kind);
     if (group.length) summarize(group, kind);

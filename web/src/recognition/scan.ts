@@ -1,6 +1,7 @@
 import { assignCards } from "./layout";
 import type { Detection, ScanResult } from "./layout";
 import { scanSeats } from "./seats";
+import { DETECTOR_ACCEPT } from "./card-threshold";
 
 function detectCards(photo: Blob, signal?: AbortSignal) {
   return new Promise<{ cards: Detection[]; screen: boolean; visiblePeople?: ScanResult["playerCount"] }>((resolve, reject) => {
@@ -30,7 +31,7 @@ function detectCards(photo: Blob, signal?: AbortSignal) {
 
 export async function recognizeTablePhoto(photo: Blob, signal?: AbortSignal): Promise<ScanResult> {
   const { cards, screen, visiblePeople } = await detectCards(photo, signal);
-  const layout = assignCards(cards);
+  const layout = assignCards(cards, screen ? undefined : DETECTOR_ACCEPT);
   const playerCount = screen
     ? await scanSeats(photo, layout.holeCards.length === 2, signal).catch(() => null)
     : visiblePeople ?? null;

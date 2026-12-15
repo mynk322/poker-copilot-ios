@@ -114,7 +114,7 @@ function heroPairs(cards: Detection[], board: (Detection | null)[]) {
   return pairs.sort((a, b) => b.score - a.score);
 }
 
-export function assignCards(detections: Detection[]): Omit<ScanResult, "playerCount"> {
+export function assignCards(detections: Detection[], acceptance = 0.70): Omit<ScanResult, "playerCount"> {
   const cards = detections.filter((c) => c.confidence >= 0.27);
   const [first, next] = boardRows(cards);
   const row = first && !(next && first.count === next.count && first.score - next.score < 0.18) ? first : null;
@@ -127,7 +127,7 @@ export function assignCards(detections: Detection[]): Omit<ScanResult, "playerCo
     if (!card.card) return { ...card, issue: "identity" };
     if (assigned.filter((other) => other?.card === card.card).length > 1)
       return { ...card, issue: "duplicate" };
-    return card.confidence >= 0.70 ? card : { ...card, issue: "identity" };
+    return card.confidence >= acceptance ? card : { ...card, issue: "identity" };
   };
   const warnings = [];
   if (!holeCards.length || !board.length) warnings.push("Some card positions could not be determined.");
@@ -135,7 +135,8 @@ export function assignCards(detections: Detection[]): Omit<ScanResult, "playerCo
   return {
     holeCards: holeCards.map(toRead),
     board: board.map(toRead),
-    unassignedCards: cards.filter((card) => card.card && !assigned.includes(card)).map((card) => ({ ...card, issue: "position" })),
+    unassignedCards: detections.filter((card) => card.card && !assigned.includes(card))
+      .map((card) => ({ ...card, issue: card.confidence < acceptance ? "identity" : "position" })),
     warnings,
   };
 }

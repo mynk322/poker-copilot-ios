@@ -55,7 +55,7 @@ State and saved hands are scoped to this browser/origin. Clearing site data remo
 
 ## Photo recognition benchmarks
 
-The app uses rendered glyph matching for upright client cards and an experimental original compact ONNX detector for physical photos. It compares rank and suit independently, uses card positions and spacing to assign roles, and leaves ambiguous identities, duplicates, and role guesses out of the prefilled hand. Seat estimates come from stack/state text around client tables or visible faces in live photos, and are never applied automatically. The scores are heuristic, not probabilities.
+The app uses rendered glyph matching for upright client cards and the shared CardVision SSDLite320-MobileNetV3 model for other photos. It uses card positions and spacing to assign roles, and leaves ambiguous identities, duplicates, and role guesses out of the prefilled hand. Seat estimates come from stack/state text around client tables or visible faces in live photos, and are never applied automatically. The scores are not calibrated probabilities.
 
 ### Reproduce the real-photo benchmark
 
@@ -74,19 +74,30 @@ The script reports unordered hero-card accuracy, exact board identity per slot, 
 | Tester split | Hero cards, OCR → recognition | Board cards, OCR → recognition | Occupied seats, OCR → recognition |
 | --- | ---: | ---: | ---: |
 | Held-out (9 photos) | 0/8 → 0/8 | 0/16 → 0/16 | 0/4 → 0/4 |
-| All (20 photos, includes tuning data) | 0/24 → 2/24 | 0/43 → 7/43 | 0/9 → 3/9 |
+| All (20 photos, includes tuning data) | 0/24 → 3/24 | 0/43 → 7/43 | 0/9 → 3/9 |
 
-All correct reads were on online tuning screenshots. None of the live photos had a verified occupied-seat count. These results do not establish reliable recognition on either type of held-out photo. At 4× CPU throttling, OCR → recognition p50/p95 was 1,878/2,404 → 787/1,637 ms on held-out and 1,878/3,299 → 852/2,258 ms overall, with assets served locally. Model files are 447,187 bytes (cards) and 229,738 bytes (faces), loaded only for the applicable fallback path; its compressed WASM runtime is another 3,109,268 bytes. The online seating path uses 2,952,873 bytes of compressed OCR language data plus the OCR runtime.
+All correct reads were on tuning photos, including one live-table hero card. None of the live photos had a verified occupied-seat count. These results do not establish reliable recognition on either type of held-out photo. At 4× CPU throttling, OCR → recognition p50/p95 was 1,878/2,404 → 1,593/2,118 ms on held-out and 1,878/3,299 → 1,593/2,118 ms overall, with assets served locally. These times do not account for mobile network download time. The fallback downloads the 18,317,235-byte card model and 3,109,268-byte compressed WASM runtime; visible-face estimation can also load its 229,738-byte model. The online seating path uses 2,952,873 bytes of compressed OCR language data plus the OCR runtime.
 
 ### Detector provenance and standalone benchmark
 
-`public/recognition/cards.onnx` uses the architecture in `scripts/train-card-detector.py`, random initialization and generated card/table renders, then [Roboflow 100 Poker Cards Cxcvz](https://huggingface.co/datasets/LibreYOLO/poker-cards-cxcvz/tree/34c99d732c18ce7e8dc68fb25e306d1e8c52984e), pinned at `34c99d732c18ce7e8dc68fb25e306d1e8c52984e` and licensed [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Only its 964-image train split is used for fitting; class `59` is ignored. The generated examples are only for training; neither benchmark scores synthetic images. No YOLO weights are redistributed. [OpenCV Zoo YuNet](https://github.com/opencv/opencv_zoo/tree/48b10fa505aeb51fbd127fc60a5c660040e823b7/models/face_detection_yunet) is separately licensed under MIT (notice alongside the model).
+`public/recognition/cards.onnx` is the unmodified `ssdlite-candidate-b.onnx` from [CardVision @ 73867d0](https://github.com/mynk322/poker-copilot-ios/tree/73867d0/CardVision/Benchmarks) (SHA-256 `afcfbdbb50750359fc658b3e81001686164d35a29998b159a6a1b7aea85c62e4`). The source and exact training/export commands are in CardVision's benchmark directory. The epoch-12 checkpoint was fitted on only the 964-image train split of [RF100 Poker Cards Cxcvz](https://huggingface.co/datasets/LibreYOLO/poker-cards-cxcvz/tree/34c99d732c18ce7e8dc68fb25e306d1e8c52984e), credited to its contributors via LibreYOLO and licensed [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/); class `59` is ignored. [Torchvision code](https://github.com/pytorch/vision/blob/v0.24.1/LICENSE) is BSD-3-Clause. The owner approved the ImageNet initialization for this app; that code license does not establish pretrained-weight redistribution rights, and other users should verify upstream terms before reuse. No Ultralytics code or weights are used. [OpenCV Zoo YuNet](https://github.com/opencv/opencv_zoo/tree/48b10fa505aeb51fbd127fc60a5c660040e823b7/models/face_detection_yunet) is separately licensed under MIT (notice alongside the model).
 
-Use the pinned downloader in [CardVision/Benchmarks](https://github.com/mynk322/poker-copilot-ios/tree/devin/1797373681-card-vision/CardVision/Benchmarks): `python3 Benchmarks/download_rf100.py train valid test`. Point `--real` only at `train/`. Use valid for threshold selection and test once for final numbers.
+Use the pinned downloader in CardVision: `python3 Benchmarks/download_rf100.py train valid test`. The shared model uses a validation-selected 0.80 acceptance threshold and class-agnostic NMS at IoU 0.45. Lower scores may be shown for review, but never prefill fields. This detector benchmark bypasses layout, counting an accepted read as correct only if both its code and a bounding-box IoU of at least 0.5 match a unique reference.
 
-At the fixed 0.40 candidate threshold, RF100 valid measured 71/822 correct identities (71/877 precision, 545/822 localized at IoU ≥ 0.5). The one RF100 test run measured 50/545 correct identities (9.2% recall), 50/604 precision (8.3%), 373/545 localized, and 0/128 exact photos. The candidate threshold includes suggestions; a separate confidence check gates prefilling. The standalone detector is experimental and is not validated for production auto-fill.
+| RF100 test (128 photos) | Recall | Precision | Exact photos |
+| --- | ---: | ---: | ---: |
+| ONNX Runtime Web (Chromium WASM) | 493/545 (90.5%) | 493/505 (97.6%) | 88/128 |
+| ONNX Runtime CPU | 502/545 (92.1%) | 502/512 (98.0%) | 96/128 |
+| PyTorch checkpoint | 502/545 (92.1%) | 502/512 (98.0%) | 96/128 |
+
+ONNX CPU and PyTorch used the same Pillow-resized input and agreed on all 128 photos. The browser used the app's canvas preprocessing and matched ONNX CPU's accepted codes and boxes (IoU ≥ 0.5) on 113/128 photos; this is an end-to-end comparison, not a claim of identical tensors or identical results to the native Core ML pipeline.
 
 ```sh
-# Python with OpenCV, NumPy and ONNX Runtime:
-python scripts/eval-rf100-detector.py /path/to/rf100/test/benchmark.json public/recognition/cards.onnx .40
+# Browser runner needs Vite dev serving this checkout; no photo is served by Vite.
+npm run dev
+# In a second terminal:
+node scripts/eval-rf100-browser.mjs /path/to/rf100/test/benchmark.json > browser-rf100.json
+# Python with NumPy, Pillow, ONNX Runtime, and CardVision's PyTorch dependencies:
+python scripts/eval-rf100-detector.py /path/to/rf100/test/benchmark.json public/recognition/cards.onnx browser-rf100.json \
+  --torch-source /path/to/CardVision/Benchmarks/ssdlite_rf100.py --checkpoint /path/to/ssdlite-candidate-b.pt
 ```

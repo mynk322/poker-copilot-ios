@@ -3,9 +3,25 @@ import { test } from "node:test";
 import { assignCards } from "./recognition/layout";
 import type { Detection } from "./recognition/layout";
 import { occupiedSeats } from "./recognition/seats";
+import { decodeCards } from "./recognition/card-detector";
+import { DETECTOR_ACCEPT } from "./recognition/card-threshold";
 
 const card = (value: string, x: number, y: number, confidence = 0.9): Detection =>
   ({ card: value, x, y, width: 0.06, height: 0.10, confidence });
+
+test("decodes shared labels, suppresses overlaps across classes, and keeps uncertain reads", () => {
+  const scores = new Float32Array(4 * 52);
+  scores[51] = 0.92;
+  scores[52] = 0.83;
+  scores[104 + 1] = 0.76;
+  scores[156 + 2] = 0.05;
+  const boxes = Float32Array.from([0.3,0.5,0.1,0.2, 0.31,0.5,0.1,0.2, 0.5,0.5,0.1,0.2, 0.7,0.5,0.1,0.2]);
+  assert.deepEqual(decodeCards(scores, boxes).map((read) => read.card), ["As", "2d"]);
+  const result = assignCards([
+    card("As", 0.36, 0.44), card("2d", 0.425, 0.44, 0.76), card("5c", 0.49, 0.44),
+  ], DETECTOR_ACCEPT);
+  assert.equal(result.board[1]?.issue, "identity");
+});
 
 test("assigns an ordered board and the separate lower pair", () => {
   const result = assignCards([

@@ -1,99 +1,111 @@
-"""Measure the detector alone on a pinned RF100 manifest (no table-role heuristics)."""
+"""Compare the shared CardVision checkpoint, ONNX CPU and browser detections."""
 
 import argparse
 import json
+import runpy
+from collections import Counter
 from pathlib import Path
 
-import cv2
 import numpy as np
 import onnxruntime as ort
+from PIL import Image, ImageOps
 
-GRID, SIZE = 48, 384
-RANKS, SUITS = "AKQJT98765432", "shcd"
-
-
-def sigmoid(x):
-    return 1 / (1 + np.exp(-x))
+CLASSES = [rank + suit for rank in "23456789TJQKA" for suit in "cdhs"]
+ACCEPT = 0.80
 
 
-def predict(session, pixels):
-    rgb = cv2.cvtColor(pixels, cv2.COLOR_BGR2RGB)
-    scale = SIZE / max(rgb.shape[:2])
-    w, h = (round(v * scale) for v in rgb.shape[1::-1])
-    canvas = np.full((SIZE, SIZE, 3), 36, np.uint8)
-    canvas[:h, :w] = cv2.resize(rgb, (w, h))
-    [raw] = session.run(["cards"], {"pixels": canvas.transpose(2, 0, 1)[None].astype(np.float32) / 255})
-    logits = raw[0]
-    result = []
-    for row, col in np.argwhere(sigmoid(logits[0]) >= .32):
-        obj, dx, dy, bw, bh = logits[:5, row, col]
-        rank, suit = logits[5:18, row, col], logits[18:22, row, col]
-        code = RANKS[rank.argmax()] + SUITS[suit.argmax()]
-        score = float(np.cbrt(sigmoid(obj) / np.exp(rank-rank.max()).sum() / np.exp(suit-suit.max()).sum()))
-        if score < .27:
-            continue
-        cx, cy = (col + sigmoid(dx))*8/w, (row + sigmoid(dy))*8/h
-        width, height = np.exp(min(bw, 4))*8/w, np.exp(min(bh, 4))*8/h
-        if cx <= 1 and cy <= 1 and .017 <= width <= .48 and .025 <= height <= .55:
-            result.append((score, code, cx, cy, width, height))
+def iou(a, b):
+    x, y, w, h = a
+    u, v, s, t = b
+    area = (max(0, min(x + w / 2, u + s / 2) - max(x - w / 2, u - s / 2))
+            * max(0, min(y + h / 2, v + t / 2) - max(y - h / 2, v - t / 2)))
+    return area / (w * h + s * t - area)
+
+
+def accepted(scores, boxes):
     keep = []
-    for read in sorted(result, reverse=True):
-        _, _, x, y, w, h = read
-        if not any(abs(x-x2) < .48*min(w,w2) and abs(y-y2) < .45*min(h,h2) for _,_,x2,y2,w2,h2 in keep):
-            keep.append(read)
-        if len(keep) == 28:
+    labels = scores.argmax(axis=1)
+    best = scores[np.arange(len(scores)), labels]
+    for idx in np.argsort(-best, kind="stable"):
+        if best[idx] < ACCEPT:
             break
+        box = boxes[idx].tolist()
+        if min(box[2:]) > 0 and all(iou(box, other) <= 0.45 for _, other in keep):
+            keep.append((CLASSES[labels[idx]], box))
     return keep
 
 
-def overlap(a, b):
-    _, _, cx, cy, w, h = a
-    x, y = cx-w/2, cy-h/2
-    bx, by, bw, bh = b["x"], 1-b["y"]-b["height"], b["width"], b["height"]
-    intersection = max(0, min(x+w,bx+bw)-max(x,bx)) * max(0, min(y+h,by+bh)-max(y,by))
-    return intersection / (w*h + bw*bh - intersection)
+def match(predictions, truth):
+    owners = {}
 
+    def augment(i, visited):
+        code, box = predictions[i]
+        for j, (label, region) in enumerate(truth):
+            if j in visited or code != label or iou(box, region) < 0.5:
+                continue
+            visited.add(j)
+            if j not in owners or augment(owners[j], visited):
+                owners[j] = i
+                return True
+        return False
 
-def evaluate(records, threshold):
-    truth = sum(len(labels) for _, labels in records)
-    predicted = correct = localized = exact = 0
-    for candidates, labels in records:
-        cards = [c for c in candidates if c[0] >= threshold]
-        predicted += len(cards)
-        used, boxes = set(), set()
-        for card in cards:
-            hits = sorted(((overlap(card, label), j) for j, label in enumerate(labels)), reverse=True)
-            for iou, j in hits:
-                if iou >= .5 and j not in boxes:
-                    boxes.add(j)
-                    break
-            for iou, j in hits:
-                if iou >= .5 and labels[j]["code"] == card[1] and j not in used:
-                    used.add(j)
-                    break
-        correct += len(used)
-        localized += len(boxes)
-        exact += int(len(cards) == len(used) == len(labels))
-    print(f"threshold={threshold:.2f}: precision={correct}/{predicted}, recall={correct}/{truth}, "
-          f"localization={localized}/{truth}, exact={exact}/{len(records)}")
+    return sum(augment(i, set()) for i in range(len(predictions)))
 
 
 def main():
-    parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("manifest", type=Path)
-    parser.add_argument("model", type=Path)
-    parser.add_argument("threshold", nargs="+", type=float, help="use one fixed threshold for held-out test")
-    args = parser.parse_args()
-    cv2.setNumThreads(1)
-    config = ort.SessionOptions()
-    config.intra_op_num_threads = 2
-    session = ort.InferenceSession(str(args.model), config, providers=["CPUExecutionProvider"])
-    records = [
-        (predict(session, cv2.imread(str(args.manifest.parent / item["image"]))), item["cards"])
-        for item in json.loads(args.manifest.read_text())
-    ]
-    for threshold in args.threshold:
-        evaluate(records, threshold)
+    p = argparse.ArgumentParser(description=__doc__)
+    p.add_argument("manifest", type=Path)
+    p.add_argument("model", type=Path)
+    p.add_argument("browser", type=Path)
+    p.add_argument("--torch-source", type=Path, required=True)
+    p.add_argument("--checkpoint", type=Path, required=True)
+    args = p.parse_args()
+    import torch
+
+    torch.set_num_threads(2)
+    source = runpy.run_path(str(args.torch_source))
+    state = torch.load(args.checkpoint, map_location="cpu", weights_only=True)
+    model = source["detector"](state["pretrained"])
+    model.load_state_dict(state["weights"])
+    checkpoint = source["ExportDetector"](model.eval(), coreml=False).eval()
+    options = ort.SessionOptions()
+    options.intra_op_num_threads = 2
+    session = ort.InferenceSession(str(args.model), options, providers=["CPUExecutionProvider"])
+    browser = json.loads(args.browser.read_text())
+    rows = json.loads(args.manifest.read_text())
+    stats = {name: Counter() for name in ("browser", "ONNX CPU", "PyTorch")}
+    differences = Counter()
+    for row in rows:
+        name = row["image"]
+        with Image.open(args.manifest.parent / name) as photo:
+            rgb = ImageOps.exif_transpose(photo).convert("RGB").resize((320, 320), Image.Resampling.BILINEAR)
+            pixels = np.asarray(rgb).transpose(2, 0, 1)[None].astype(np.float32) / 255
+        with torch.inference_mode():
+            native = [x.numpy() for x in checkpoint(torch.from_numpy(pixels))]
+        reference = session.run(["confidence", "coordinates"], {"image": pixels})
+        for key, a, b in zip(("scores", "boxes"), native, reference):
+            differences[key] = max(differences[key], float(np.max(np.abs(a - b))))
+        predictions = {
+            "browser": [(d["card"], [d["x"], d["y"], d["width"], d["height"]])
+                        for d in browser[name] if d["confidence"] >= ACCEPT],
+            "ONNX CPU": accepted(*reference),
+            "PyTorch": accepted(*native),
+        }
+        truth = [(b["code"], [b["x"] + b["width"] / 2, 1 - b["y"] - b["height"] / 2,
+                              b["width"], b["height"]]) for b in row["cards"]]
+        reference_predictions = predictions["ONNX CPU"]
+        for key, reads in predictions.items():
+            matched = match(reads, truth)
+            stats[key].update(matched=matched, expected=len(truth), emitted=len(reads),
+                              exact=int(matched == len(truth) == len(reads)),
+                              agreement=int(match(reads, reference_predictions) == len(reads) == len(reference_predictions)))
+    for key, s in stats.items():
+        recall = 100 * s["matched"] / s["expected"]
+        precision = 100 * s["matched"] / max(1, s["emitted"])
+        print(f"{key}: recall {s['matched']}/{s['expected']} ({recall:.1f}%), "
+              f"precision {s['matched']}/{s['emitted']} ({precision:.1f}%), "
+              f"exact {s['exact']}/{len(rows)}, agreement with ONNX CPU {s['agreement']}/{len(rows)}")
+    print(f"PyTorch vs ONNX CPU max absolute differences: scores {differences['scores']:.3g}, boxes {differences['boxes']:.3g}")
 
 
 if __name__ == "__main__":
