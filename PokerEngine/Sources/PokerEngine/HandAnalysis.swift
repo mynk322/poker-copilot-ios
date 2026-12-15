@@ -25,8 +25,10 @@ public struct BoardTexture: Sendable, Equatable {
     public let isPaired: Bool
     public let maxSuitCount: Int
     public let isConnected: Bool
+    public let cardCount: Int
 
     public init(board: [Card]) {
+        cardCount = board.count
         let ranks = board.map(\.rank)
         isPaired = Set(ranks).count < ranks.count
         maxSuitCount = Dictionary(grouping: board, by: \.suit).values.map(\.count).max() ?? 0
@@ -44,7 +46,8 @@ public struct BoardTexture: Sendable, Equatable {
 
     public var description: String {
         var parts: [String] = []
-        if maxSuitCount >= 3 { parts.append(maxSuitCount >= 4 ? "four-flush" : "monotone/flush possible") }
+        if cardCount == 5 && maxSuitCount <= 2 { parts.append("no flush possible") }
+        else if maxSuitCount >= 3 { parts.append(maxSuitCount >= 4 ? "four-flush" : "monotone/flush possible") }
         else if maxSuitCount == 2 { parts.append("two-tone") } else { parts.append("rainbow") }
         if isPaired { parts.append("paired") }
         if isConnected { parts.append("connected") }
@@ -119,6 +122,8 @@ public struct HandAnalysis: Sendable {
                 let newValue = HandEvaluator.evaluate(heroSet.union(CardSet([card])))
                 let boardValue = HandEvaluator.evaluate(CardSet(board + [card]))
                 guard newValue.category > v.category, newValue.category > boardValue.category else { continue }
+                // With a flush or straight draw, only completions count; overcard pairs are not clean outs.
+                if (fd || completing > 0) && newValue.category < .straight { continue }
                 if newValue.category == .onePair {
                     guard newValue.rank(0) >= max(boardTopRank, card.rank), hero.cards.contains(where: { $0.rank == newValue.rank(0) }) else { continue }
                 }
