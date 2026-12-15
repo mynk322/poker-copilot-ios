@@ -200,6 +200,11 @@ final class AdvisorTests: XCTestCase {
             opponents: [villain], pot: 50, toCall: 10, heroCommitted: 20, heroStack: 200, bigBlind: 2, tableSize: 2)
         XCTAssertEqual(state.minimumRaiseTo, 40)
         XCTAssertEqual(state.maximumRaiseTo, 40)
+        let unentered = GameState(hero: HoleCards("AsKd")!, board: Card.parseList("Kc8c8hQsJs")!, heroPosition: .button,
+            opponents: [Opponent(position: .bigBlind, streetAction: .raised, stack: 10)],
+            pot: 50, toCall: 10, heroCommitted: 20, heroStack: 200, bigBlind: 2, tableSize: 2)
+        XCTAssertEqual(unentered.minimumRaiseTo, 40, "a lone raiser's raise was over the hero's bet")
+        XCTAssertEqual(unentered.maximumRaiseTo, 40)
 
         // A short all-in between the bet and the raise still leaves a raise of at least the last full raise.
         let shortJam = Opponent(streetAction: .raised, stack: 0, committed: 14)
