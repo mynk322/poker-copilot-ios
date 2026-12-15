@@ -108,14 +108,19 @@ public struct GameState: Codable, Sendable, Equatable {
             if heroCommitted == 0 {
                 s.heroCommitted = heroPosition == .bigBlind ? bigBlind : (heroPosition == .smallBlind ? smallBlind : 0)
             }
-            // Every seat but the big blind owes at least the big blind unless bets are entered, and a live big
-            // blind with nothing entered has still posted it.
-            let liveBigBlind = opponents.contains { $0.position == .bigBlind && $0.committed == 0 && $0.stack != 0 }
-            if heroPosition != .bigBlind && (topBet == 0 || liveBigBlind) { s.toCall = max(s.toCall, bigBlind - s.heroCommitted) }
+            // Every seat but the big blind owes at least the full big blind, even after a short all-in post, unless
+            // only all-in players are left to call.
+            let funded = opponents.contains { $0.stack != 0 }
+            if heroPosition != .bigBlind && (topBet == 0 || funded) { s.toCall = max(s.toCall, bigBlind - s.heroCommitted) }
         }
         s.toCall = max(s.toCall, topBet - s.heroCommitted)
+        // Only posted blinds and limps are inferred here: a bettor without an entered amount may have been raised.
         let bet = s.heroCommitted + s.toCall
-        s.pot = max(s.pot, s.heroCommitted + opponents.reduce(0) { $0 + s.committed(of: $1, currentBet: bet) })
+        let posted = opponents.reduce(0) { total, o in
+            let inferred = board.isEmpty && (o.preflopAction == .unknown || o.preflopAction == .limped)
+            return total + (o.committed > 0 || inferred ? s.committed(of: o, currentBet: bet) : 0)
+        }
+        s.pot = max(s.pot, s.heroCommitted + posted)
         return s
     }
 
@@ -166,7 +171,9 @@ public struct GameState: Codable, Sendable, Equatable {
         // The largest step between bet levels is the last full raise; a short all-in does not shrink it.
         let levels = Set(opponents.map { s.committed(of: $0) } + [s.heroCommitted, 0, bet]).filter { $0 <= bet }.sorted()
         let lastRaise = zip(levels, levels.dropFirst()).map { $1 - $0 }.max() ?? 0
-        return min(bet + max(bigBlind, lastRaise), s.heroCommitted + s.heroStack)
+        // Chips beyond what the deepest opponent can match would come straight back, so stop there.
+        let deepest = opponents.map { s.reach(of: $0) }.max() ?? .infinity
+        return min(bet + max(bigBlind, lastRaise), s.heroCommitted + s.heroStack, max(deepest, bet))
     }
 
     /// Largest raise target worth making: what the deepest remaining opponent can match, capped by the hero's stack.

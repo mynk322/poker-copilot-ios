@@ -162,6 +162,31 @@ final class AdvisorTests: XCTestCase {
         XCTAssertEqual(r.requiredEquity ?? 1, 2.0 / 5.0, accuracy: 1e-9, "a 2 call into the 3 chips of blinds")
     }
 
+    func testUnenteredBettorDoesNotInflateThePot() {
+        let bettor = Opponent(streetAction: .bet), raiser = Opponent(streetAction: .raised, committed: 30)
+        let state = GameState(hero: HoleCards("AsAh")!, board: Card.parseList("Kd8c3h")!, heroPosition: .button,
+                              opponents: [bettor, raiser], pot: 50, toCall: 30, heroStack: 200, bigBlind: 2)
+        XCTAssertEqual(state.normalized.pot, 50, "the bettor's 10 was entered in the pot, not a matched 30")
+    }
+
+    func testShortAllInBigBlindStillCostsAFullBlindToPlay() {
+        let shortBB = Opponent(position: .bigBlind, stack: 0, committed: 0.5)
+        let state = GameState(hero: HoleCards("7d2c")!, heroPosition: .button,
+                              opponents: [shortBB, Opponent(position: .smallBlind), Opponent(position: .cutoff, preflopAction: .limped)],
+                              pot: 3.5, toCall: 0, heroStack: 100, bigBlind: 2)
+        XCTAssertEqual(state.normalized.toCall, 2, "funded players still face the full big blind")
+    }
+
+    func testRaiseFloorStopsAtTheShortOpponentsStack() throws {
+        let villain = Opponent(profile: tag, streetAction: .bet, stack: 10)
+        let state = GameState(hero: HoleCards("8s8h")!, board: Card.parseList("8d5c2h")!, heroPosition: .button,
+                              opponents: [villain], pot: 100, toCall: 40, heroStack: 400, bigBlind: 2)
+        XCTAssertEqual(state.minimumRaiseTo, 50)
+        XCTAssertEqual(state.maximumRaiseTo, 50)
+        let r = try Advisor.recommend(state)
+        XCTAssertEqual(r.raiseTo ?? r.amount, 50, "they can only match 50")
+    }
+
     func testShortBlindDoesNotInflateThePot() throws {
         let shortBB = Opponent(position: .bigBlind, stack: 0, committed: 0.4)
         let state = GameState(hero: HoleCards("7d2c")!, heroPosition: .button, opponents: [shortBB],
