@@ -114,8 +114,13 @@ public struct GameState: Codable, Sendable, Equatable {
             if heroPosition != .bigBlind && (topBet == 0 || liveBigBlind) { s.toCall = max(s.toCall, bigBlind - s.heroCommitted) }
         }
         s.toCall = max(s.toCall, topBet - s.heroCommitted)
+        // Only posted blinds and limps are inferred here: a bettor without an entered amount may have been raised.
         let bet = s.heroCommitted + s.toCall
-        s.pot = max(s.pot, s.heroCommitted + opponents.reduce(0) { $0 + s.committed(of: $1, currentBet: bet) })
+        let posted = opponents.reduce(0) { total, o in
+            let inferred = board.isEmpty && (o.preflopAction == .unknown || o.preflopAction == .limped)
+            return total + (o.committed > 0 || inferred ? s.committed(of: o, currentBet: bet) : 0)
+        }
+        s.pot = max(s.pot, s.heroCommitted + posted)
         return s
     }
 

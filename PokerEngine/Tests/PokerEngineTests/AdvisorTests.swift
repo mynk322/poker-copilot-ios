@@ -162,6 +162,13 @@ final class AdvisorTests: XCTestCase {
         XCTAssertEqual(r.requiredEquity ?? 1, 2.0 / 5.0, accuracy: 1e-9, "a 2 call into the 3 chips of blinds")
     }
 
+    func testUnenteredBettorDoesNotInflateThePot() {
+        let bettor = Opponent(streetAction: .bet), raiser = Opponent(streetAction: .raised, committed: 30)
+        let state = GameState(hero: HoleCards("AsAh")!, board: Card.parseList("Kd8c3h")!, heroPosition: .button,
+                              opponents: [bettor, raiser], pot: 50, toCall: 30, heroStack: 200, bigBlind: 2)
+        XCTAssertEqual(state.normalized.pot, 50, "the bettor's 10 was entered in the pot, not a matched 30")
+    }
+
     func testShortBlindDoesNotInflateThePot() throws {
         let shortBB = Opponent(position: .bigBlind, stack: 0, committed: 0.4)
         let state = GameState(hero: HoleCards("7d2c")!, heroPosition: .button, opponents: [shortBB],
