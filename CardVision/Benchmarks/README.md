@@ -58,7 +58,10 @@ Both exports resize without letterboxing to 320×320. ONNX takes RGB float32
 center-x, center-y, width and height in top-left coordinates). Label order is
 ranks `23456789TJQKA`, each with suits `cdhs`. In a browser, take the best class
 per anchor and apply class-agnostic NMS (IoU 0.45) and the calibrated confidence
-threshold. Core ML receives an RGB image and includes class-agnostic NMS.
+threshold. Core ML receives an RGB image and includes class-agnostic NMS. Its
+confidence tensor pads the 52 card classes to 80 columns with zeroes; the
+52-column NMS pipeline gave incorrect predictions in a parity check. The ONNX
+contract is unchanged.
 
 ## Pretrained Ultralytics comparisons (evaluation only)
 

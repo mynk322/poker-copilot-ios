@@ -15,6 +15,8 @@ from torchvision.transforms import ColorJitter, functional as F
 
 SIZE = 320
 CLASSES = tuple(rank + suit for rank in "23456789TJQKA" for suit in "cdhs")
+# The 52-column Core ML NMS pipeline changed predictions even in float32.
+COREML_CLASS_COUNT = 80
 
 
 class TrainPhotos(Dataset):
@@ -77,11 +79,12 @@ def train(args):
 
 
 class ExportDetector(nn.Module):
-    def __init__(self, model):
+    def __init__(self, model, coreml):
         super().__init__()
         self.backbone = model.backbone
         self.head = model.head
         self.box_coder = model.box_coder
+        self.coreml = coreml
         blank = torch.zeros(1, 3, SIZE, SIZE)
         with torch.no_grad():
             features = list(self.backbone(blank).values())
@@ -89,11 +92,16 @@ class ExportDetector(nn.Module):
         self.register_buffer("anchors", anchors)
 
     def forward(self, image):
-        features = list(self.backbone(image * 2 - 1).values())
+        if not self.coreml:
+            image = image * 2 - 1
+        features = list(self.backbone(image).values())
         raw = self.head(features)
         corners = self.box_coder.decode_single(raw["bbox_regression"][0], self.anchors).clamp(0, SIZE) / SIZE
         start, end = corners[:, :2], corners[:, 2:]
-        return raw["cls_logits"][0].softmax(dim=-1)[:, 1:], torch.cat(((start + end) / 2, end - start), dim=1)
+        scores = raw["cls_logits"][0].softmax(dim=-1)[:, 1:]
+        if self.coreml:
+            scores = nn.functional.pad(scores, (0, COREML_CLASS_COUNT - len(CLASSES)))
+        return scores, torch.cat(((start + end) / 2, end - start), dim=1)
 
 
 def export_coreml(traced, sample, output):
@@ -101,7 +109,8 @@ def export_coreml(traced, sample, output):
     import numpy as np
 
     base = ct.convert(traced, convert_to="mlprogram", minimum_deployment_target=ct.target.iOS17,
-                      inputs=[ct.ImageType(name="image", shape=sample.shape, scale=1 / 255)],
+                      compute_precision=ct.precision.FLOAT32,
+                      inputs=[ct.ImageType(name="image", shape=sample.shape, scale=2 / 255, bias=[-1, -1, -1])],
                       outputs=[ct.TensorType(name="raw_confidence", dtype=np.float32),
                                ct.TensorType(name="raw_coordinates", dtype=np.float32)])
     base_spec = base.get_spec()
@@ -125,7 +134,7 @@ def export_coreml(traced, sample, output):
     config.confidenceThreshold = 0.10
     config.iouThreshold = 0.45
     config.pickTop.perClass = False
-    config.stringClassLabels.vector.extend(CLASSES)
+    config.stringClassLabels.vector.extend((*CLASSES, *[f"unused-{i}" for i in range(len(CLASSES), COREML_CLASS_COUNT)]))
     pipeline = ct.proto.Model_pb2.Model(specificationVersion=base_spec.specificationVersion)
     pipeline.description.input.add().CopyFrom(base_spec.description.input[0])
     pipeline.description.output.extend(nms.description.output)
@@ -137,7 +146,7 @@ def export(args):
     checkpoint = torch.load(args.weights, map_location="cpu", weights_only=True)
     model = detector(checkpoint["pretrained"])
     model.load_state_dict(checkpoint["weights"])
-    wrapper = ExportDetector(model.eval()).eval()
+    wrapper = ExportDetector(model.eval(), coreml=args.format == "coreml").eval()
     sample = torch.zeros(1, 3, SIZE, SIZE)
     with torch.no_grad():
         traced = torch.jit.trace(wrapper, sample)
