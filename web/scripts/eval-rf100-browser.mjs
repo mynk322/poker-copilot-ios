@@ -15,6 +15,11 @@ try {
   const external = [];
   await page.route("**/*", (route) => {
     const request = route.request();
+    if (request.isNavigationRequest() && request.url() === new URL("/", url).href) {
+      return route.fulfill({ contentType: "text/html", body: "<!doctype html><title>RF100 benchmark</title>" });
+    }
+    if (process.env.CARD_MODEL && request.url() === new URL("/recognition/cards.onnx", url).href
+      && request.method() === "GET") return route.fulfill({ path: process.env.CARD_MODEL });
     if (new URL(request.url()).origin === new URL(url).origin && ["GET", "HEAD"].includes(request.method())) return route.continue();
     external.push(request.method());
     return route.abort();

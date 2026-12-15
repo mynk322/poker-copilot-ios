@@ -3,7 +3,7 @@ import { test } from "node:test";
 import { assignCards } from "./recognition/layout";
 import type { Detection } from "./recognition/layout";
 import { occupiedSeats } from "./recognition/seats";
-import { decodeCards } from "./recognition/card-detector";
+import { decodeCards, fromCrop, mergeCropViews } from "./recognition/card-detector";
 import { DETECTOR_ACCEPT } from "./recognition/card-threshold";
 
 const card = (value: string, x: number, y: number, confidence = 0.9): Detection =>
@@ -32,6 +32,23 @@ test("assigns an ordered board and the separate lower pair", () => {
   assert.deepEqual(result.board.map((read) => read?.card), ["3s", "Th", "Jh"]);
   assert.deepEqual(result.holeCards.map((read) => read?.card), ["As", "Kh"]);
   assert.equal(result.unassignedCards[0].issue, "position");
+});
+
+test("projects crop reads into the full image and requires a second view before using their position", () => {
+  const crop = { x: 0.25, y: 0.25, width: 0.5, height: 0.5 };
+  const projected = fromCrop({ card: "2h", confidence: 0.98, x: 0.5, y: 0.5, width: 0.12, height: 0.2 }, crop);
+  assert.deepEqual(projected, card("2h", 0.5, 0.5, 0.98));
+  const row = [card("As", 0.44, 0.5), card("Kh", 0.56, 0.5)];
+  const single = assignCards(mergeCropViews(row, [[projected]]), DETECTOR_ACCEPT);
+  assert.equal(single.board.length, 0);
+  assert.equal(single.unassignedCards.find((read) => read.card === "2h")?.issue, "identity");
+  const wrong = { ...projected, card: "9s", confidence: 0.99 };
+  const weakFull = { ...projected, confidence: 0.60 };
+  assert.deepEqual(mergeCropViews([weakFull], [[wrong]]), [weakFull]);
+  assert.equal(mergeCropViews([], [[weakFull], [projected]])[0].needsConfirmation, true);
+  assert.deepEqual(mergeCropViews([projected], [[{ ...projected, x: 0.51, confidence: 0.99 }]]), [projected]);
+  const verified = assignCards(mergeCropViews(row, [[projected], [projected], [wrong]]), DETECTOR_ACCEPT);
+  assert.deepEqual(verified.board.map((read) => read?.card), ["As", "2h", "Kh"]);
 });
 
 test("leaves gaps in the board and flags low-confidence and duplicate identities", () => {

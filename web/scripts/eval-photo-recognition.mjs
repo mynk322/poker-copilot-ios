@@ -24,6 +24,27 @@ const percentile = (values, p) => {
   return sorted[Math.ceil(p * sorted.length) - 1];
 };
 
+function diagnose(label, raw, prediction) {
+  const expected = [...new Set([...(label.hero ?? []), ...(label.board ?? [])]
+    .filter((code) => code && !code.includes("?")))];
+  const threshold = raw.screen ? 0.70 : 0.80;
+  const accepted = raw.cards.filter((d) => d.card && d.confidence >= threshold);
+  const matched = expected.filter((code) => accepted.some((d) => d.card === code));
+  return {
+    path: raw.screen ? "digital" : "model",
+    recall: percentage(matched.length, expected.length),
+    labeledPrecision: expected.length ? percentage(matched.length, accepted.length) : "n/a",
+    notAccepted: expected.filter((code) => !matched.includes(code)).map((code) => ({
+      code, best: Math.max(0, ...raw.cards.filter((d) => d.card === code).map((d) => d.confidence)),
+    })),
+    notAssigned: matched.filter((code) =>
+      !(label.hero?.includes(code) && prediction.hero.includes(code))
+      && !label.board?.some((b, i) => b === code && prediction.board[i] === code)),
+    cropOnly: accepted.filter((d) => d.needsConfirmation).map((d) => d.card),
+    accepted: accepted.map((d) => d.card),
+  };
+}
+
 function summarize(rows, prefix) {
   const totals = Object.fromEntries(["hero", "board", "players"].map((field) => [
     field, { expected: 0, correct: 0, predicted: 0 },
@@ -67,6 +88,18 @@ try {
     if (split !== "all" && label.split !== split) continue;
     const context = await browser.newContext({ viewport: { width: 390, height: 844 } });
     const page = await context.newPage();
+    if (!baseline) {
+      await page.addInitScript(() => {
+        window.Worker = class extends Worker {
+          constructor(...args) {
+            super(...args);
+            this.addEventListener("message", ({ data }) => {
+              if (Array.isArray(data?.cards)) window.riverBenchmarkRaw = data;
+            });
+          }
+        };
+      });
+    }
     const external = [];
     await context.route("**/*", (route) => {
       const request = new URL(route.request().url());
@@ -102,14 +135,18 @@ try {
       };
     });
     if (external.length) throw new Error(`${name}: unexpected requests: ${external.join(", ")}`);
-    console.log(name, JSON.stringify(result), `${Math.round(ms)} ms`);
-    rows.push({ label, prediction: result, ms });
+    const raw = baseline ? null : await page.evaluate(() => window.riverBenchmarkRaw);
+    if (!baseline && !raw) throw new Error(`${name}: no raw detections captured`);
+    const diagnosis = raw ? diagnose(label, raw, result) : null;
+    console.log(name, JSON.stringify({ ...result, ...diagnosis }), `${Math.round(ms)} ms`);
+    rows.push({ name, label, prediction: result, ms, diagnosis, raw });
     if (capture && name === screenshotPhoto) {
       await page.locator(".editor-groups").first().scrollIntoViewIfNeeded();
       await writeFile(resolve(capture, baseline ? "before.png" : "after.png"), await page.screenshot());
     }
     await context.close();
   }
+  if (process.env.DETECTIONS) await writeFile(process.env.DETECTIONS, JSON.stringify(rows));
   const unavailable = { hero: [], board: [], players: null };
   if (!baseline) {
     summarize(rows.map(({ label }) => ({ label, prediction: unavailable, ms: label.baselineSeconds * 1000 })),
@@ -118,6 +155,15 @@ try {
   summarize(rows, `${baseline ? "OCR baseline" : "Recognizer"} (${split}, ${rate}× CPU throttle)`);
   if (split === "all") {
     summarize(rows.filter(({ label }) => label.split === "held-out"), `Held-out (${rate}× CPU throttle)`);
+  }
+  if (process.env.TUNE_DETECTIONS) {
+    if (split !== "held-out" || baseline) throw new Error("Combine saved tuning rows only with the held-out recognizer run");
+    const tune = JSON.parse(await readFile(process.env.TUNE_DETECTIONS, "utf8"));
+    const expected = Object.keys(photos).filter((name) => photos[name].split === "tune");
+    if (tune.length !== expected.length || expected.some((name) => !tune.some((r) => r.name === name))) {
+      throw new Error("Saved tuning rows do not match the frozen split");
+    }
+    summarize([...tune, ...rows], `Recognizer (all frozen rows, ${rate}× CPU throttle)`);
   }
   for (const kind of ["live", "online"]) {
     const group = rows.filter((r) => r.label.kind === kind);

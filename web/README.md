@@ -55,7 +55,7 @@ State and saved hands are scoped to this browser/origin. Clearing site data remo
 
 ## Photo recognition benchmarks
 
-The app uses rendered glyph matching for upright client cards and the shared CardVision SSDLite320-MobileNetV3 model for other photos. It uses card positions and spacing to assign roles, and leaves ambiguous identities, duplicates, and role guesses out of the prefilled hand. Seat estimates come from stack/state text around client tables or visible faces in live photos, and are never applied automatically. The scores are not calibrated probabilities.
+The app uses rendered glyph matching for upright client cards and the shared CardVision SSDLite320-MobileNetV3 model for other photos. In the model path, it scans the full image, a center crop, and four overlapping tiles sampled from the original bitmap. Uncorroborated crop reads are suggestions only and cannot determine the board or hero positions. The app leaves ambiguous identities, duplicates, and role guesses out of the prefilled hand. Seat estimates come from stack/state text around client tables or visible faces in live photos, and are never applied automatically. The scores are not calibrated probabilities.
 
 ### Reproduce the real-photo benchmark
 
@@ -65,35 +65,46 @@ Extract the private tester corpus separately; its filenames, labels and fixed tu
 npm ci && npm run build
 ./node_modules/.bin/vite preview --port 4173
 # From a second terminal (Node 22, local Chromium/Chrome):
-CHROME=/path/to/chrome node scripts/eval-photo-recognition.mjs /path/to/photos held-out
-CHROME=/path/to/chrome node scripts/eval-photo-recognition.mjs /path/to/photos all 4
+DETECTIONS=/path/to/tune.json CHROME=/path/to/chrome node scripts/eval-photo-recognition.mjs /path/to/photos tune 4
+# Freeze changes before this run. The combined table reuses the saved tuning run.
+DETECTIONS=/path/to/held-out.json TUNE_DETECTIONS=/path/to/tune.json \
+  CHROME=/path/to/chrome node scripts/eval-photo-recognition.mjs /path/to/photos held-out 4
+python scripts/render-photo-detections.py /path/to/photos /path/to/held-out.json /path/to/contact.png
 ```
 
-The script reports unordered hero-card accuracy, exact board identity per slot, and exact proposed occupied-seat count. Inherited dropdown defaults don't count as recognition. Precision excludes fields with unknown truth; the JSON lines show every prediction. It creates a fresh 390×844 browser context per photo, measures file selection through recognition review, and rejects external or non-read-only requests. Desktop 4× Chrome throttling is a CPU proxy, not a physical phone test. Set `BASELINE=1` and point `RIVER_URL` at a preview of PR #4 commit `6b8b9cf` to rerun baseline timing; the baseline only had OCR rank hints, not automatic cards or seats.
+The script reports unordered hero-card accuracy, correct board identity per slot, and exact proposed occupied-seat count. Inherited dropdown defaults don't count as recognition. Per-photo diagnostics also compare above-threshold worker detections with the union of readable labels, ignoring roles; `notAccepted` shows misses (and best below-threshold score), `notAssigned` separates correctly detected codes that did not fill their labeled role, and `cropOnly` lists uncorroborated crop reads. Tester labels are partial and have no boxes, so label precision counts unmatched identities as unmatched even if an unlabeled exposed card really has that identity; it is not full-image detector precision. The script creates a fresh 390×844 browser context per photo, measures file selection through recognition review, and rejects external or non-read-only requests. Desktop 4× Chrome throttling is a CPU proxy, not a physical phone test. Set `BASELINE=1` and point `RIVER_URL` at a preview of PR #4 commit `6b8b9cf` to rerun baseline timing; the baseline only had OCR rank hints, not automatic cards or seats.
 
-| Tester split | Hero cards, OCR → recognition | Board cards, OCR → recognition | Occupied seats, OCR → recognition |
-| --- | ---: | ---: | ---: |
-| Held-out (9 photos) | 0/8 → 0/8 | 0/16 → 0/16 | 0/4 → 0/4 |
-| All (20 photos, includes tuning data) | 0/24 → 3/24 | 0/43 → 7/43 | 0/9 → 3/9 |
+On the 11 tuning photos, the original single-pass pipeline matched 10/43 readable card identities before role assignment; all ten already filled their correct roles. Tiling added no correct tuning identities and did introduce high-score disagreements, so single-crop reads cannot displace the full-frame geometry or fill a field. For example, a naive merge dropped the one correctly assigned queen in `wood-close.jpg`; the guarded merge preserves it. Resampling the digital glyph path promoted two wrong suits on `full_tilt.jpg`, so the original digital path was retained. Larger crops alone did not resolve the domain gap: the tuning set includes glared or rotated physical cards and client glyphs that are missing or identified as the wrong suit before layout.
 
-All correct reads were on tuning photos, including one live-table hero card. None of the live photos had a verified occupied-seat count. These results do not establish reliable recognition on either type of held-out photo. At 4× CPU throttling, OCR → recognition p50/p95 was 1,878/2,404 → 1,593/2,118 ms on held-out and 1,878/3,299 → 1,593/2,118 ms overall, with assets served locally. These times do not account for mobile network download time. The fallback downloads the 18,317,235-byte card model and 3,109,268-byte compressed WASM runtime; visible-face estimation can also load its 229,738-byte model. The online seating path uses 2,952,873 bytes of compressed OCR language data plus the OCR runtime.
+| Tester split | Hero, OCR → single pass → tiled | Board, OCR → single pass → tiled | Seats, OCR → single pass → tiled | 4× Chrome p50 / p95, single pass → tiled |
+| --- | ---: | ---: | ---: | ---: |
+| Tuning (11 photos) | 0/16 → 3/16 → 3/16 | 0/27 → 7/27 → 7/27 | 0/5 → 3/5 → 3/5 | 2,106 / 2,919 → 2,370 / 3,299 ms |
+| Held-out (9 photos) | 0/8 → 0/8 → 0/8 | 0/16 → 0/16 → 1/16 | 0/4 → 0/4 → 0/4 | 1,593 / 2,118 → 2,239 / 3,527 ms |
+| All (20 photos) | 0/24 → 3/24 → 3/24 | 0/43 → 7/43 → 8/43 | 0/9 → 3/9 → 3/9 | 1,593 / 2,118 → 2,244 / 3,299 ms |
+
+The frozen held-out run recovered one correctly positioned card (`Qd` in `home-elder.jpg`) but also prefilled a wrong row in `casino-wpt.jpg`: multiple overlapping crops agreed on wrong identities. One other identity match, `As` in `unsplash-aces.jpg`, was localized over the foreground kings, not the labeled board ace. None of the four held-out online screenshots qualified for the digital path; the model fallback found no correct cards on them and the OCR seat path did not run. None of the live photos had a verified occupied-seat count. These results do not support shipping the tiled recognizer as reliable auto-fill.
+
+The timings include tiling and asset loads from a local server, not mobile network download time; the single-pass figures are separate runs, not an isolated measure of the cost of the added crops. Historical OCR 4× p50/p95 was 1,878 / 2,404 ms held-out and 1,878 / 3,299 ms overall. The fallback now downloads the 9,294,601-byte card model and 3,109,268-byte compressed WASM runtime; visible-face estimation can also load its 229,738-byte model. The online seating path uses 2,952,873 bytes of compressed OCR language data plus the OCR runtime.
 
 ### Detector provenance and standalone benchmark
 
-`public/recognition/cards.onnx` is the unmodified `ssdlite-candidate-b.onnx` from [CardVision @ 73867d0](https://github.com/mynk322/poker-copilot-ios/tree/73867d0/CardVision/Benchmarks) (SHA-256 `afcfbdbb50750359fc658b3e81001686164d35a29998b159a6a1b7aea85c62e4`). The source and exact training/export commands are in CardVision's benchmark directory. The epoch-12 checkpoint was fitted on only the 964-image train split of [RF100 Poker Cards Cxcvz](https://huggingface.co/datasets/LibreYOLO/poker-cards-cxcvz/tree/34c99d732c18ce7e8dc68fb25e306d1e8c52984e), credited to its contributors via LibreYOLO and licensed [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/); class `59` is ignored. [Torchvision code](https://github.com/pytorch/vision/blob/v0.24.1/LICENSE) is BSD-3-Clause. The owner approved the ImageNet initialization for this app; that code license does not establish pretrained-weight redistribution rights, and other users should verify upstream terms before reuse. No Ultralytics code or weights are used. [OpenCV Zoo YuNet](https://github.com/opencv/opencv_zoo/tree/48b10fa505aeb51fbd127fc60a5c660040e823b7/models/face_detection_yunet) is separately licensed under MIT (notice alongside the model).
+`public/recognition/cards.onnx` packs the convolution weights of `ssdlite-candidate-b.onnx` from [CardVision @ 73867d0](https://github.com/mynk322/poker-copilot-ios/tree/73867d0/CardVision/Benchmarks) as FP16 (original SHA-256 `afcfbdbb50750359fc658b3e81001686164d35a29998b159a6a1b7aea85c62e4`; packed SHA-256 `4fcd1e97edfc2b6ecd8645a8c417653ea2dc491b332121a6327297ffaeff74e6`). ONNX casts the weights to FP32 for inference; this saves transfer size, not FP16 compute. The source and exact training/export commands are in CardVision's benchmark directory. The epoch-12 checkpoint was fitted on only the 964-image train split of [RF100 Poker Cards Cxcvz](https://huggingface.co/datasets/LibreYOLO/poker-cards-cxcvz/tree/34c99d732c18ce7e8dc68fb25e306d1e8c52984e), credited to its contributors via LibreYOLO and licensed [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/); class `59` is ignored. [Torchvision code](https://github.com/pytorch/vision/blob/v0.24.1/LICENSE) is BSD-3-Clause. The owner approved the ImageNet initialization for this app; that code license does not establish pretrained-weight redistribution rights, and other users should verify upstream terms before reuse. No Ultralytics code or weights are used. [OpenCV Zoo YuNet](https://github.com/opencv/opencv_zoo/tree/48b10fa505aeb51fbd127fc60a5c660040e823b7/models/face_detection_yunet) is separately licensed under MIT (notice alongside the model).
 
 Use the pinned downloader in CardVision: `python3 Benchmarks/download_rf100.py train valid test`. The shared model uses a validation-selected 0.80 acceptance threshold and class-agnostic NMS at IoU 0.45. Lower scores may be shown for review, but never prefill fields. This detector benchmark bypasses layout, counting an accepted read as correct only if both its code and a bounding-box IoU of at least 0.5 match a unique reference.
 
 | RF100 test (128 photos) | Recall | Precision | Exact photos |
 | --- | ---: | ---: | ---: |
-| ONNX Runtime Web (Chromium WASM) | 493/545 (90.5%) | 493/505 (97.6%) | 88/128 |
-| ONNX Runtime CPU | 502/545 (92.1%) | 502/512 (98.0%) | 96/128 |
+| Chromium WASM, original FP32 (18,317,235 bytes) | 493/545 (90.5%) | 493/505 (97.6%) | 88/128 |
+| Chromium WASM, packed FP16 (9,294,601 bytes) | 493/545 (90.5%) | 493/505 (97.6%) | 88/128 |
+| ONNX Runtime CPU, original FP32 | 502/545 (92.1%) | 502/512 (98.0%) | 96/128 |
 | PyTorch checkpoint | 502/545 (92.1%) | 502/512 (98.0%) | 96/128 |
 
-ONNX CPU and PyTorch used the same Pillow-resized input and agreed on all 128 photos. The browser used the app's canvas preprocessing and matched ONNX CPU's accepted codes and boxes (IoU ≥ 0.5) on 113/128 photos; this is an end-to-end comparison, not a claim of identical tensors or identical results to the native Core ML pipeline.
+The RF100 comparison uses one full-frame pass per model to isolate the effect of FP16 packing. In the original comparison, ONNX CPU and PyTorch used the same Pillow-resized input and agreed on all 128 photos. The browser used the app's canvas preprocessing and matched ONNX CPU's accepted codes and boxes (IoU ≥ 0.5) on 113/128 photos; this is not a claim of identical tensors or identical results to the native Core ML pipeline.
 
 ```sh
 # Browser runner needs Vite dev serving this checkout; no photo is served by Vite.
+# Optional: replicate packing from the original CardVision ONNX.
+python scripts/pack-card-detector-fp16.py /path/to/ssdlite-candidate-b.onnx /path/to/cards-fp16.onnx
 npm run dev
 # In a second terminal:
 node scripts/eval-rf100-browser.mjs /path/to/rf100/test/benchmark.json > browser-rf100.json
