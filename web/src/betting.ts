@@ -50,7 +50,7 @@ export function bettingLimits(table: TableState) {
   const committed = table.committed || 0
   const current = committed + table.toCall
   const opponents = table.players.flatMap((p, i) => p.active ? [{p, in: inferredCommitment(table,p,i+1,current)}] : [])
-  const levels = [...new Set([0,committed,current,...opponents.map(o=>o.in)])].sort((a,b)=>a-b)
+  const levels = [...new Set([0,...(table.street === 0 ? [table.bigBlind] : []),committed,current,...opponents.map(o=>o.in)])].sort((a,b)=>a-b)
   const lastRaise = Math.max(table.bigBlind,...levels.slice(1).map((x,i)=>x-levels[i]))
   const all = committed + table.stack
   const minimum = Math.min(Math.max(current + lastRaise, table.minRaise), all)

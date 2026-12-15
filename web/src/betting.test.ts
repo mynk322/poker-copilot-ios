@@ -50,6 +50,12 @@ test('minimum raise uses the previous distinct commitment level', () => {
   const x=t(); x.players=[{...x.players[0],committed:10},{...x.players[0],id:'b',committed:30}]; x.toCall=30
   assert.equal(bettingLimits(normalizedTable(x)).minimum,50)
 })
+test('preflop re-raises measure the opening increase from the big blind, not zero',()=>{
+  const x=t(); x.street=0; x.board=Array(5).fill(null); x.committed=6; x.toCall=4;
+  x.minRaise=14; x.players[0].committed=10;
+  assert.equal(bettingLimits(normalizedTable(x)).minimum,14);
+  x.street=1; assert.equal(bettingLimits(normalizedTable(x)).minimum,16);
+})
 test('only BB checks preflop; HU button posts SB and is last postflop', () => {
   const x=t(); x.street=0; x.board=Array(5).fill(null); x.toCall=0; x.committed=0
   assert.equal(seatPosition(x),'BTN'); assert.equal(position(x),'BTN / SB'); assert.equal(normalizedTable(x).toCall,1); assert.equal(normalizedTable(x).committed,1)
