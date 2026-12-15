@@ -131,6 +131,88 @@ final class AdvisorTests: XCTestCase {
         XCTAssertEqual(r.callEV ?? 0, r.equity.equity * 150 - 50, accuracy: 1e-9)
     }
 
+    // MARK: Legal actions and stacks
+
+    func testNoPreflopCheckOutsideTheBigBlind() throws {
+        let utg = try advise("7d2c", position: .utg, opponents: blinds, pot: 0, toCall: 0)
+        XCTAssertEqual(utg.action, .fold, "UTG owes the big blind")
+        let sb = try advise("Ah5h", position: .smallBlind, opponents: [Opponent(position: .bigBlind)], pot: 3, toCall: 0)
+        XCTAssertNotEqual(sb.action, .check)
+        XCTAssertEqual(sb.requiredEquity ?? 0, 1.0 / 4.0, accuracy: 1e-9, "the small blind owes 1 more")
+        let bb = try advise("8c3d", position: .bigBlind, opponents: [Opponent(position: .button, preflopAction: .limped)], pot: 5, toCall: 0)
+        XCTAssertEqual(bb.action, .check, "the big blind may check its option")
+    }
+
+    func testBigBlindRaiseCountsThePostedBlind() throws {
+        let limpers = [Opponent(position: .button, preflopAction: .limped), Opponent(position: .cutoff, preflopAction: .limped)]
+        let r = try advise("AsAh", position: .bigBlind, opponents: limpers, pot: 7, toCall: 0)
+        XCTAssertEqual(r.action, .raise)
+        XCTAssertEqual(r.amount, (r.raiseTo ?? 0) - 2)
+    }
+
+    func testBetsNeverGoBelowTheMinimum() throws {
+        let villain = Opponent(profile: tag, position: .bigBlind, preflopAction: .limped, streetAction: .checked)
+        let state = GameState(hero: HoleCards("7s7d")!, board: Card.parseList("7hKc2d")!, heroPosition: .button,
+                              opponents: [villain], pot: 14, toCall: 0, heroStack: 700, bigBlind: 7)
+        let r = try Advisor.recommend(state)
+        XCTAssertEqual(r.action, .bet)
+        XCTAssertGreaterThanOrEqual(r.amount, 7)
+        XCTAssertEqual(r.amount, r.amount.rounded(), "whole chips at a 7 big blind")
+        let cents = GameState(hero: HoleCards("7s7d")!, board: Card.parseList("7hKc2d")!, heroPosition: .button,
+                              opponents: [villain], pot: 0.2, toCall: 0, heroStack: 10, bigBlind: 0.25)
+        let small = try Advisor.recommend(cents)
+        XCTAssertGreaterThanOrEqual(small.amount, 0.25 - 1e-9)
+    }
+
+    func testMinimumRaiseFollowsTheLastRaise() {
+        let a = Opponent(streetAction: .bet, committed: 10), b = Opponent(streetAction: .raised, committed: 30)
+        let state = GameState(hero: HoleCards("AsAh")!, board: Card.parseList("Kd8c3h")!, heroPosition: .button,
+                              opponents: [a, b], pot: 60, toCall: 30, heroStack: 300, bigBlind: 2)
+        XCTAssertEqual(state.currentBet, 30)
+        XCTAssertEqual(state.minimumRaiseTo, 50)
+        let preflop = GameState(hero: HoleCards("AsAh")!, heroPosition: .utg, opponents: blinds, pot: 3, toCall: 2, heroStack: 300, bigBlind: 2)
+        XCTAssertEqual(preflop.minimumRaiseTo, 4)
+    }
+
+    func testOnlyCallsAnAllInOpponent() throws {
+        let villain = Opponent(profile: tag, position: .bigBlind, preflopAction: .called, streetAction: .bet, stack: 0, committed: 20)
+        let r = try advise("AhKh", board: "Qh7h2h9c3s", opponents: [villain], pot: 60, toCall: 20, stack: 300)
+        XCTAssertEqual(r.action, .call)
+        XCTAssertEqual(r.amount, 20)
+    }
+
+    func testChecksWhenEveryOpponentIsAllIn() throws {
+        let villain = Opponent(profile: tag, position: .bigBlind, preflopAction: .raised, stack: 0)
+        let r = try advise("AhKh", board: "Qh7h2h", opponents: [villain], pot: 60, toCall: 0, stack: 300)
+        XCTAssertEqual(r.action, .check)
+    }
+
+    func testRaiseCappedAtTheCoveringStack() throws {
+        let villain = Opponent(profile: tag, position: .bigBlind, preflopAction: .called, streetAction: .bet, stack: 30, committed: 20)
+        let r = try advise("AhKh", board: "Qh7h2h9c3s", opponents: [villain], pot: 60, toCall: 20, stack: 500)
+        XCTAssertEqual(r.action, .raise)
+        XCTAssertEqual(r.raiseTo, 50, "their 20 plus 30 behind")
+    }
+
+    func testBetCappedAtTheShortStack() throws {
+        let villain = Opponent(profile: station, position: .bigBlind, preflopAction: .called, streetAction: .checked, stack: 10)
+        let r = try advise("AhKh", board: "Qh7h2h", opponents: [villain], pot: 100, toCall: 0, stack: 500)
+        XCTAssertEqual(r.action, .bet)
+        XCTAssertEqual(r.amount, 10)
+    }
+
+    func testCommittedChipsImplyTheCall() throws {
+        let villain = Opponent(profile: tag, position: .bigBlind, preflopAction: .called, streetAction: .bet, committed: 40)
+        let r = try advise("6c5c", board: "AsKd9h2sJd", opponents: [villain], pot: 80, toCall: 0)
+        XCTAssertEqual(r.action, .fold, "a 40 bet is owed even if the call amount was left at 0")
+    }
+
+    func testRejectsNegativeOpponentStacks() {
+        let state = GameState(hero: HoleCards("AsAh")!, heroPosition: .button, opponents: [Opponent(stack: -1)],
+                              pot: 3, toCall: 2, heroStack: 100, bigBlind: 2)
+        XCTAssertThrowsError(try Advisor.recommend(state)) { XCTAssertEqual($0 as? AdvisorError, .invalidAmounts) }
+    }
+
     // MARK: Outputs and validation
 
     func testRecommendationFieldsAreConsistent() throws {
