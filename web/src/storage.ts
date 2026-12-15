@@ -46,6 +46,7 @@ export function validTable(value: unknown): value is TableState {
         p.name.length <= 30 &&
         STYLES.includes(p.style) &&
         isAmount(p.stack) &&
+        (p.committed === undefined || isAmount(p.committed)) &&
         typeof p.active === "boolean" &&
         (p.preflop === undefined || PREFLOP_ACTIONS.includes(p.preflop)) &&
         (p.action === undefined || STREET_ACTIONS.includes(p.action)),

@@ -1,0 +1,60 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import { bettingLimits, callPrice, chipStep, normalizedTable } from './betting'
+import { decision } from './native-model'
+import { analyze, encode } from './engine'
+import { exampleTable, moveStreet, position, seatPosition, tableError } from './types'
+import { validTable } from './storage'
+
+const t = () => { const x = exampleTable(); x.players = x.players.slice(0,1); x.dealer = 0; x.minRaise=0; return x }
+const decide = (x: ReturnType<typeof t>, equity = 1) => decision(x, equity, x.hero.map(c => encode(c!)), x.board.filter(Boolean).map(c => encode(c!)))
+test('P21 short jam uses showdown price, not the 25%-stack continuation cap', () => {
+  const x=t(); x.street=0; x.hero=['Ah','Kh']; x.board=Array(5).fill(null); x.pot=30; x.toCall=19; x.stack=19; x.committed=5; x.players[0].preflop='threeBet'; x.players[0].stack=0; x.players[0].committed=24
+  assert.equal(decide(x,.5279).action,'All-in'); assert.equal(decide(x,.5279).amount,19)
+})
+test('P25 never raises an all-in opponent; checks when no bet is owed', () => {
+  const x=t(); x.toCall=20; x.pot=60; x.players[0].stack=0; x.players[0].committed=20
+  assert.equal(decide(x).action,'Call'); assert.equal(decide(x).amount,20)
+  x.toCall=0; x.players[0].committed=0; assert.equal(decide(x).action,'Check')
+})
+test('opponent stacks cap bets and raises; explicit commitments imply the call', () => {
+  const x=t(); x.toCall=20; x.pot=60; x.stack=500; x.players[0].committed=20; x.players[0].stack=30
+  assert.equal(decide(x).amount,50)
+  x.toCall=0; x.players[0].committed=0; x.players[0].stack=10; x.pot=100
+  assert.equal(decide(x).action,'Bet'); assert.equal(decide(x).amount,10)
+  x.players[0].committed=40; assert.equal(normalizedTable(x).toCall,40)
+})
+test('R06/R13 remove the uncalled overbet from both pot odds and call EV', () => {
+  const x=t(); x.pot=140; x.toCall=100; x.stack=20
+  assert.deepEqual(callPrice(x),{call:20,pot:60,required:.25})
+  assert.equal(callPrice({...x,pot:60,toCall:20}).required,.25)
+  assert.equal(decide(x,.1389).action,'Fold')
+  assert.ok(callPrice(normalizedTable({...x,street:0,pot:1.5,toCall:2,stack:.4})).required<=.5)
+})
+test('P27 minimum floors round up and odd/small blinds use legal denominations', () => {
+  const x=t(); x.street=0; x.board=Array(5).fill(null); x.hero=['As','Ad']; x.pot=8.1; x.toCall=5.1; x.minRaise=10.2
+  assert.ok(decide(x).amount>=10.2)
+  for(const bb of [7,2.25,1.5,.5,.25,.1,.02]) {
+    x.street=1; x.board=['Ah','Ac','7s',null,null]; x.toCall=0; x.bigBlind=bb; x.minRaise=bb; x.pot=.2; x.stack=700; x.players[0].stack=700
+    const a=decide(x); assert.ok(a.amount+1e-8>=bb); assert.ok(Math.abs(a.amount/chipStep(bb)-Math.round(a.amount/chipStep(bb)))<1e-6)
+  }
+})
+test('minimum raise uses the previous distinct commitment level', () => {
+  const x=t(); x.players=[{...x.players[0],committed:10},{...x.players[0],id:'b',committed:30}]; x.toCall=30
+  assert.equal(bettingLimits(normalizedTable(x)).minimum,50)
+})
+test('only BB checks preflop; HU button posts SB and is last postflop', () => {
+  const x=t(); x.street=0; x.board=Array(5).fill(null); x.toCall=0; x.committed=0
+  assert.equal(seatPosition(x),'BTN'); assert.equal(position(x),'BTN / SB'); assert.equal(normalizedTable(x).toCall,1); assert.equal(normalizedTable(x).committed,1)
+  x.dealer=1; assert.equal(seatPosition(x),'BB'); assert.equal(normalizedTable(x).toCall,0)
+})
+test('X01 street changes reset betting but never discard later review cards', () => {
+  const x=t(); x.street=3; x.board=['Qh','8c','2s','7d','Jd']; x.toCall=8; x.committed=4; x.players[0].action='bet'; x.players[0].committed=12
+  const flop=moveStreet(x,1); assert.equal(flop.toCall,0); assert.equal(flop.committed,0); assert.equal(flop.players[0].committed,0); assert.equal(flop.players[0].action,'none')
+  assert.deepEqual(moveStreet(flop,3).board,x.board); assert.equal(validTable(flop),true)
+})
+test('paired/trip flops cannot crash and completed all-in hands stay saveable', () => {
+  const x=t(); x.toCall=0
+  for(const board of [['8s','8d','3c',null,null],['8s','8d','8c',null,null]]) { x.board=board; x.hero=['Ah','Kd']; assert.doesNotThrow(()=>analyze(x,50)) }
+  x.stack=0; assert.equal(tableError(x),''); assert.equal(validTable(x),true); assert.throws(()=>analyze(x),/already all-in/)
+})

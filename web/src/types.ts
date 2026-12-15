@@ -56,6 +56,7 @@ export interface Player {
   name: string;
   style: Style;
   stack: number;
+  committed?: number;
   active: boolean;
   preflop?: (typeof PREFLOP_ACTIONS)[number];
   action?: (typeof STREET_ACTIONS)[number];
@@ -120,7 +121,7 @@ export const money = (table: TableState, n: number) =>
 export function seatPosition(table: TableState, seat = 0) {
   const count = table.players.length + 1;
   const order: Record<number, string[]> = {
-    2: ["SB", "BB"],
+    2: ["BTN", "BB"],
     3: ["BTN", "SB", "BB"],
     4: ["CO", "BTN", "SB", "BB"],
     5: ["HJ", "CO", "BTN", "SB", "BB"],
@@ -133,7 +134,7 @@ export function seatPosition(table: TableState, seat = 0) {
   return order[count][((count === 2 ? 0 : count - 3) + n) % count];
 }
 export const position = (table: TableState) =>
-  seatPosition(table) === "SB" && table.players.length === 1
+  seatPosition(table) === "BTN" && table.players.length === 1
     ? "BTN / SB"
     : seatPosition(table);
 export function moveStreet(table: TableState, street: number): TableState {

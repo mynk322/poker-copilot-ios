@@ -49,6 +49,7 @@ import {
 import type { Card, SavedHand, TableState } from "./types";
 import { handName } from "./engine";
 import type { Analysis } from "./engine";
+import { normalizedTable } from "./betting";
 import { persist, readHands, readTable } from "./storage";
 
 type Page = "table" | "saved" | "learn";
@@ -407,7 +408,7 @@ function Setup({
             setTab("table");
             return;
           }
-          onApply({ ...draft, example: false });
+          onApply(normalizedTable({ ...draft, example: false }));
           onClose();
         }}
       >
@@ -608,6 +609,16 @@ function Setup({
             {draft.players.map((p, i) => (
               <div className="action-editor" key={p.id}>
                 <strong>{p.name}</strong>
+                <label className="field">
+                  <span>Remaining stack · 0 means all-in</span>
+                  <input type="number" min="0" max="1000000000" step="0.01" required value={p.stack}
+                    onChange={e => setDraft({...draft, players: draft.players.map((x,j) => i === j ? {...x, stack: e.target.value === '' ? '' as unknown as number : Number(e.target.value)} : x)})} />
+                </label>
+                <label className="field">
+                  <span>Committed this street</span>
+                  <input type="number" min="0" max="1000000000" step="0.01" required value={p.committed ?? 0}
+                    onChange={e => setDraft({...draft, players: draft.players.map((x,j) => i === j ? {...x, committed: e.target.value === '' ? '' as unknown as number : Number(e.target.value)} : x)})} />
+                </label>
                 <label className="field">
                   <span>Preflop action</span>
                   <select
@@ -1454,7 +1465,7 @@ export default function App() {
     worker.postMessage({ id, table });
     return () => worker.terminate();
   }, [table, error]);
-  const update = (t: TableState) => setTable(t);
+  const update = (t: TableState) => setTable(normalizedTable(t));
   const changeStreet = (street: number) => {
     setTable(t => moveStreet(t, street));
     if (street !== table.street) setToast("New street: betting amounts reset. Review the pot and remaining stacks.");
@@ -1500,6 +1511,7 @@ export default function App() {
         active: true,
         preflop: "unknown",
         action: "none",
+        committed: 0,
       })),
     }));
     setSheet(null);

@@ -1,6 +1,7 @@
 import type { Card, TableState } from "./types";
 import { BOARD_COUNT, tableError } from "./types";
 import { decision, opponentRange } from "./native-model";
+import { callPrice, normalizedTable } from "./betting";
 
 const rankOf = (card: number) => Math.floor(card / 4) + 2;
 export const encode = (c: Card) =>
@@ -108,6 +109,7 @@ export function analyze(
   const error = tableError(table);
   if (error) throw new Error(error);
   if (table.stack === 0) throw new Error("You are already all-in. There is no betting decision; you can still save this hand.");
+  table = normalizedTable(table);
   const hero = table.hero.filter((c): c is Card => !!c).map(encode);
   const board = table.board
     .slice(0, BOARD_COUNT[table.street])
@@ -190,9 +192,8 @@ export function analyze(
       "These opponent ranges cannot share a valid deal. Widen a profile or change the actions.",
     );
   equity /= completed;
-  const call = Math.min(table.toCall, table.stack);
-  const required = call > 0 ? call / (table.pot + call) : 0;
-  const callEV = equity * (table.pot + call) - call;
+  const { call, pot, required } = callPrice(table);
+  const callEV = equity * (pot + call) - call;
   const { action, amount, reason } = decision(table, equity, hero, board);
   const suits = board.map((c) => c % 4);
   const paired = new Set(board.map(rankOf)).size < board.length;

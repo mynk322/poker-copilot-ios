@@ -3,6 +3,7 @@
  * Supported inputs map 1:1; Monte Carlo values differ only by sampling error.
  */
 import { evaluate } from "./engine";
+import { bettingLimits, callPrice, chipStep, normalizedTable } from "./betting";
 import { seatPosition } from "./types";
 import type { Player, Style, TableState } from "./types";
 
@@ -154,7 +155,7 @@ function narrow(combos: Combo[], board: number[], keep: number): Combo[] {
     const cards = [...board, c.a, c.b];
     const rs = cards.map(rank);
     const flushDraw = [0, 1, 2, 3].some(s => cards.filter(x => x % 4 === s).length === 4 && [c.a, c.b].some(x => x % 4 === s));
-    const openDraw = !straight(rs) && Array.from({length: 13}, (_, r) => r + 2).filter(r => !rs.includes(r) && straight([...rs, r])).length >= 2;
+    const openDraw = !straight(rs) && Array.from({length: 13}, (_, r) => r + 2).filter(r => !rs.includes(r) && straight([...rs, r]) > straight([...board.map(rank), r])).length >= 2;
     if (running / total > cutoff || (board.length < 5 && (flushDraw || openDraw))) retained.add(i);
   }
   const narrowed = combos.filter((_, i) => retained.has(i));
@@ -220,14 +221,16 @@ export function decision(
   hero: number[],
   board: number[],
 ) {
+  table = normalizedTable(table);
   type Action = "Fold" | "Check" | "Call" | "Bet" | "Raise" | "All-in";
   const opponents = table.players.filter((p) => p.active),
     n = opponents.length,
     bb = table.bigBlind;
   const committed = table.committed || 0,
-    currentBet = committed + table.toCall,
-    call = Math.min(table.toCall, table.stack);
-  const required = call ? call / (table.pot + call) : 0,
+    currentBet = committed + table.toCall;
+  const { call, required } = callPrice(table);
+  const limits = bettingLimits(table);
+  const
     pos = seatPosition(table);
   const postOrder = [
     "SB",
@@ -246,8 +249,9 @@ export function decision(
       (table.players.length === 1 && table.dealer === 0) ||
       postOrder.indexOf(seatPosition(table, i + 1)) < postOrder.indexOf(pos),
   );
-  const chip = bb >= 2 ? Math.floor(bb / 2) : bb / 2;
-  const round = (x: number) => Math.max(chip, Math.round(x / chip) * chip);
+  const chip = chipStep(bb);
+  const round = (x: number) => Number((Math.round(x / chip) * chip).toFixed(8));
+  const roundUp = (x: number) => Number((Math.ceil(x / chip - 1e-9) * chip).toFixed(8));
   const result = (action: Action, amount: number, reason: string) => ({
     action,
     amount,
@@ -258,24 +262,21 @@ export function decision(
   const callNow = (reason: string) =>
     result(table.toCall >= table.stack ? "All-in" : "Call", call, reason);
   const raise = (target: number, reason: string) => {
-    const total = round(
-      Math.max(
-        target,
-        currentBet + Math.max(table.toCall, bb),
-        committed + table.minRaise,
-      ),
-    );
+    if (!limits.canRaise) return table.toCall > 0 ? callNow("No legal raise can be called at these effective stacks; call only if the price is right.") : result("Check", 0, "Nobody can call a legal bet at these effective stacks.");
+    const floor = limits.minimum < limits.all ? roundUp(limits.minimum) : limits.minimum;
+    const total = Math.min(limits.maximum, Math.max(round(target), floor));
+    if (total < floor) return table.toCall > 0 ? callNow("No full legal raise fits the effective stack.") : result("Check", 0, "No full legal bet fits the effective stack.");
     const amount = total - committed;
-    return amount >= table.stack * 0.7
+    const why = total < limits.all && total >= limits.maximum ? reason + " Capped at what the deepest opponent can match." : reason;
+    return limits.maximum >= limits.all && amount >= table.stack * 0.7
       ? result("All-in", table.stack, reason)
-      : result("Raise", amount, reason);
+      : result(currentBet === 0 ? "Bet" : "Raise", amount, why);
   };
-  const bet = (size: number, reason: string) => {
-    const amount = round(Math.max(size, bb));
-    return amount >= table.stack * 0.7
-      ? result("All-in", table.stack, reason)
-      : result("Bet", amount, reason);
-  };
+  const bet = (size: number, reason: string) => raise(committed + size, reason);
+  if (!limits.canRaise || table.toCall >= table.stack) {
+    if (table.toCall === 0) return result("Check", 0, "Nobody can call more at these effective stacks.");
+    return equity >= required ? callNow("With betting closed, estimated showdown equity covers the contestable price.") : checkFold("With betting closed, estimated showdown equity is below the contestable price.");
+  }
   if (board.length === 0) {
     const pct = percentiles[handClass(hero[0], hero[1])],
       pair = rank(hero[0]) === rank(hero[1]),

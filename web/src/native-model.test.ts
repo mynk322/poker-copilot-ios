@@ -55,7 +55,7 @@ test('native short-stack references: value shove and capped all-in call', () => 
   const shove = run(spot('QsQd', 'Qh8c3d', 'BTN', 40, 15, [regular], {stack: 30}))
   assert.equal(shove.action, 'All-in'); assert.equal(shove.amount, 30)
   const call = run(spot('AhAd', 'Kc8c3d', 'BTN', 200, 150, [regular], {stack: 50}))
-  assert.equal(call.action, 'All-in'); assert.equal(call.amount, 50); assert.equal(call.required, 0.2)
+  assert.equal(call.action, 'All-in'); assert.equal(call.amount, 50); assert.equal(call.required, 1/3)
 })
 test('native draw analysis: nine flush outs and fifteen combined flush/straight outs', () => {
   assert.equal(drawInfo(['Jh','9h'].map(encode), ['Ah','7h','2c'].map(encode)).outs, 9)
