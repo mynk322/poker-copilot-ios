@@ -24,6 +24,19 @@ struct EngineBridgeRegression {
         precondition(advice.equity.equity.isFinite && (0...1).contains(advice.equity.equity))
         precondition(advice.amount <= game.heroStack)
         precondition(abs((advice.requiredEquity ?? 0) - 0.25) < 1e-9)
+        table.players[0].stack = 0
+        precondition(table.engineState != nil, "Folded zero-stack seats must not block advice")
+        table.players[1].stack = 0
+        precondition(table.engineState == nil && table.adviceIssue != nil, "Never suggest a raise when the active opponent is all-in")
+        table.players[1].stack = 200
+        table.street = .preflop
+        table.dealerSeat = 0
+        table.toCall = 0
+        table.heroCommitted = 0
+        precondition(table.engineState == nil, "A new hand must not offer a free preflop check outside the big blind")
+        table.toCall = table.bigBlind
+        precondition(table.engineState != nil)
+        table.street = .flop
         for count in 2...9 {
             table.players = (1..<count).map { TablePlayer(name: "Player \($0)") }
             for dealer in 0..<count {

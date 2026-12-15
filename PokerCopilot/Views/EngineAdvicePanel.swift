@@ -21,6 +21,9 @@ struct EngineAdvicePanel: View {
             } else if store.table.activeOpponents == 0 {
                 Text("Everyone has folded.").font(.system(size: 28, design: .serif)).foregroundStyle(.white)
                 Text("No decision left to make. Save this hand, or start a new one.").font(.system(size: 13)).foregroundStyle(.white.opacity(0.75))
+            } else if let issue = store.table.adviceIssue {
+                Text("Check the action.").font(.system(size: 28, design: .serif)).foregroundStyle(.white)
+                Text(issue).font(.system(size: 13)).foregroundStyle(.white.opacity(0.75)).lineSpacing(4)
             } else if loading {
                 HStack(spacing: 14) { ProgressView().tint(.white); Text("Finding your next move…").font(.system(size: 20, design: .serif)).foregroundStyle(.white) }.padding(.vertical, 18)
             } else if let advice = recommendation {
@@ -37,7 +40,7 @@ struct EngineAdvicePanel: View {
             error = nil
             loading = false
             let table = store.table
-            guard table.isReady else { return }
+            guard table.isReady, table.adviceIssue == nil else { return }
             loading = true
             do {
                 try await Task.sleep(for: .milliseconds(150))
@@ -123,8 +126,23 @@ struct EngineAdvicePanel: View {
 }
 
 extension TableState {
+    var adviceIssue: String? {
+        if players.contains(where: { $0.isInHand && $0.stack == 0 }) {
+            return "An opponent is all-in. This advisor does not model all-in eligibility or side pots, so no betting recommendation is shown. You can still save this hand."
+        }
+        if street == .preflop {
+            if toCall == 0 && (heroPosition != "BB" || (heroCommitted ?? 0) < bigBlind) {
+                return "A free preflop check is only available to the big blind after it is fully posted. Open Table setup and enter your amount to call and chips already in this street."
+            }
+            if toCall + (heroCommitted ?? 0) < bigBlind {
+                return "The preflop wager is below the big blind. Open Table setup and enter the full amount to call, even if it exceeds your remaining stack."
+            }
+        }
+        return nil
+    }
+
     var engineState: GameState? {
-        guard isReady, let hand = HoleCards(hero.compactMap { $0?.id }.joined()),
+        guard isReady, adviceIssue == nil, let hand = HoleCards(hero.compactMap { $0?.id }.joined()),
               let community = PokerEngine.Card.parseList(board.prefix(street.cardCount).compactMap { $0?.id }.joined()) else { return nil }
         let count = players.count + 1
         let opponents = players.enumerated().filter { $0.element.isInHand }.map { index, player in
