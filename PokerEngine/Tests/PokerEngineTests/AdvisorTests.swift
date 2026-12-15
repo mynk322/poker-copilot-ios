@@ -189,6 +189,11 @@ final class AdvisorTests: XCTestCase {
         _ = try advise("AhKd", board: "8s8d8c", opponents: [villain], pot: 12, toCall: 0)
     }
 
+    func testBoardStraightDrawsAreNotHandDraws() {
+        XCTAssertFalse(HandAnalysis.drawStrength(hand: HoleCards("KcQd")!, board: Card.parseList("5s6h7d8c")!))
+        XCTAssertTrue(HandAnalysis.drawStrength(hand: HoleCards("9c8d")!, board: Card.parseList("6s7hKd")!))
+    }
+
     func testPositionsForTableSizes() {
         XCTAssertEqual(Position.positions(forPlayers: 6), [.lojack, .hijack, .cutoff, .button, .smallBlind, .bigBlind])
         XCTAssertEqual(Position.positions(forPlayers: 9).count, 9)

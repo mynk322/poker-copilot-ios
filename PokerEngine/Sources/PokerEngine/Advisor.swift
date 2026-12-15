@@ -486,9 +486,14 @@ extension HandAnalysis {
             return true
         }
         let ranks = UInt32(cards.reduce(0) { $0 | (1 << $1.rank.rawValue) })
+        let boardRanks = UInt32(board.reduce(0) { $0 | (1 << $1.rank.rawValue) })
         guard HandEvaluator.straightHigh(ranks) == nil else { return false }
         var completing = 0
-        for r in 0..<13 where ranks & (1 << r) == 0 && HandEvaluator.straightHigh(ranks | (1 << r)) != nil { completing += 1 }
+        for r in 0..<13 where ranks & (1 << r) == 0 {
+            guard let high = HandEvaluator.straightHigh(ranks | (1 << r)) else { continue }
+            if let boardOnly = HandEvaluator.straightHigh(boardRanks | (1 << r)), boardOnly >= high { continue }
+            completing += 1
+        }
         return completing >= 2
     }
 }
