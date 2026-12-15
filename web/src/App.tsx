@@ -30,6 +30,7 @@ import {
   STREETS,
   SYMBOLS,
   cardName,
+  freshHand,
   localId,
   money,
   moveStreet,
@@ -608,26 +609,7 @@ export default function App() {
     setToast("Hand saved. Find it in your library.");
   };
   const clear = () => {
-    setTable((t) => normalizedTable({
-      ...t,
-      hero: [null, null],
-      board: [null, null, null, null, null],
-      street: 0,
-      pot: t.smallBlind+t.bigBlind,
-      toCall: 0,
-      minRaise: t.bigBlind,
-      committed: 0,
-      aggressor: false,
-      example: false,
-      bettingConfirmed: false,
-      players: t.players.map((p) => ({
-        ...p,
-        active: true,
-        preflop: "unknown",
-        action: "none",
-        committed: 0,
-      })),
-    }));
+    setTable((t) => normalizedTable(freshHand(t)));
     setSheet(null);
     setContextDirty(false);
     window.scrollTo({top:0});

@@ -3,11 +3,18 @@ import assert from 'node:assert/strict'
 import { bettingLimits, callPrice, chipStep, normalizedTable } from './betting'
 import { decision } from './native-model'
 import { analyze, encode } from './engine'
-import { exampleTable, moveStreet, position, seatPosition, tableError } from './types'
+import { exampleTable, freshHand, moveStreet, position, seatPosition, tableError } from './types'
 import { validTable } from './storage'
 
 const t = () => { const x = exampleTable(); x.players = x.players.slice(0,1); x.dealer = 0; x.minRaise=0; return x }
 const decide = (x: ReturnType<typeof t>, equity = 1) => decision(x, equity, x.hero.map(c => encode(c!)), x.board.filter(Boolean).map(c => encode(c!)))
+test('new hands and photo drafts discard prior hand ranges without changing player profiles',()=>{
+  const x=t(); x.players[0].range='AsKs'; x.players[0].preflop='fourBet';
+  const next=freshHand(x); next.hero=['As','Kh'];
+  assert.equal(next.players[0].range,undefined); assert.equal(next.players[0].preflop,'unknown');
+  assert.equal(next.players[0].style,x.players[0].style); assert.equal(next.bettingConfirmed,false);
+  assert.doesNotThrow(()=>analyze(next,25)); assert.equal(x.players[0].range,'AsKs');
+})
 test('P21 short jam uses showdown price, not the 25%-stack continuation cap', () => {
   const x=t(); x.street=0; x.hero=['Ah','Kh']; x.board=Array(5).fill(null); x.pot=30; x.toCall=19; x.stack=19; x.committed=5; x.players[0].preflop='threeBet'; x.players[0].stack=0; x.players[0].committed=24
   assert.equal(decide(x,.5279).action,'All-in'); assert.equal(decide(x,.5279).amount,19)

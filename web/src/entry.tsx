@@ -1,7 +1,7 @@
 import {useEffect,useId,useRef,useState} from "react";
 import type {ReactNode} from "react";
 import {Check,Info,Minus,Plus,ScanLine,LoaderCircle} from "lucide-react";
-import {BOARD_COUNT,PREFLOP_ACTIONS,RANKS,STREET_ACTIONS,STYLES,SUITS,SUIT_NAMES,SYMBOLS,cardName,moveStreet,newPlayer,tableError} from "./types";
+import {BOARD_COUNT,PREFLOP_ACTIONS,RANKS,STREET_ACTIONS,STYLES,SUITS,SUIT_NAMES,SYMBOLS,cardName,freshHand,moveStreet,newPlayer,tableError} from "./types";
 import type {Card,TableState} from "./types";
 import {Modal,PlayingCard} from "./components";
 import {normalizedTable} from "./betting";
@@ -595,7 +595,7 @@ export function PhotoEntry({
   const [busy, setBusy] = useState(false);
   const [status, setStatus] = useState("");
   const [ranks, setRanks] = useState<string[]>([]);
-  const emptyPhotoTable = ():TableState => ({...clone(table),hero:[null,null],board:[null,null,null,null,null],street:0,toCall:0,committed:0,example:false,bettingConfirmed:false,players:table.players.map(p=>({...p,committed:0,preflop:'unknown',action:'none'}))});
+  const emptyPhotoTable = () => freshHand(table);
   const [draft, setDraft] = useState(emptyPhotoTable);
   const [imageReady,setImageReady]=useState(false);
   const [countConfirmed,setCountConfirmed]=useState(false);
