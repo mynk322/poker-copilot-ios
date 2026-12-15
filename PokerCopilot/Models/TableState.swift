@@ -29,7 +29,7 @@ enum PlayerStyle: String, Codable, CaseIterable, Identifiable {
     }
 }
 
-struct TablePlayer: Codable, Identifiable, Equatable {
+struct TablePlayer: Codable, Identifiable, Hashable {
     var id = UUID()
     var name: String
     var style: PlayerStyle = .unknown
@@ -46,7 +46,7 @@ enum Street: Int, Codable, CaseIterable, Identifiable {
     var cardCount: Int { [0, 3, 4, 5][rawValue] }
 }
 
-struct TableState: Codable, Equatable {
+struct TableState: Codable, Hashable {
     var hero: [PlayingCard?] = [PlayingCard(rank: "A", suit: "s"), PlayingCard(rank: "Q", suit: "s")]
     var board: [PlayingCard?] = [PlayingCard(rank: "Q", suit: "h"), PlayingCard(rank: "8", suit: "c"), PlayingCard(rank: "2", suit: "s"), nil, nil]
     var street: Street = .flop

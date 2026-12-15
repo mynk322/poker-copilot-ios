@@ -7,7 +7,6 @@ struct EngineAdvicePanel: View {
     @State private var loading = false
     @State private var error: String?
     @State private var showDetails = false
-    private var snapshot: Data? { try? JSONEncoder().encode(store.table) }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 16) {
@@ -33,7 +32,7 @@ struct EngineAdvicePanel: View {
         }
         .padding(23).frame(maxWidth: .infinity, alignment: .leading)
         .background(LinearGradient(colors: [Palette.felt, Palette.green], startPoint: .topLeading, endPoint: .bottomTrailing), in: RoundedRectangle(cornerRadius: 23))
-        .task(id: snapshot) {
+        .task(id: store.table) {
             recommendation = nil
             error = nil
             loading = false
