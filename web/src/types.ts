@@ -43,6 +43,8 @@ export const PREFLOP_ACTIONS = [
   "called",
   "raised",
   "threeBet",
+  "fourBet",
+  "squeeze",
 ] as const;
 export const STREET_ACTIONS = [
   "none",
@@ -57,6 +59,7 @@ export interface Player {
   style: Style;
   stack: number;
   committed?: number;
+  range?: string;
   active: boolean;
   preflop?: (typeof PREFLOP_ACTIONS)[number];
   action?: (typeof STREET_ACTIONS)[number];
@@ -74,6 +77,7 @@ export interface TableState {
   stack: number;
   currency: string;
   example: boolean;
+  bettingConfirmed?: boolean;
   minRaise: number;
   committed?: number;
   aggressor?: boolean;
@@ -110,6 +114,7 @@ export const exampleTable = (): TableState => ({
   stack: 200,
   currency: "USD",
   example: true,
+  bettingConfirmed: true,
   minRaise: 16,
 });
 export const money = (table: TableState, n: number) =>
@@ -129,6 +134,7 @@ export function seatPosition(table: TableState, seat = 0) {
     7: ["UTG", "LJ", "HJ", "CO", "BTN", "SB", "BB"],
     8: ["UTG", "UTG+1", "LJ", "HJ", "CO", "BTN", "SB", "BB"],
     9: ["UTG", "UTG+1", "UTG+2", "LJ", "HJ", "CO", "BTN", "SB", "BB"],
+    10: ["UTG", "UTG+1", "UTG+2", "UTG+3", "LJ", "HJ", "CO", "BTN", "SB", "BB"],
   };
   const n = (seat - table.dealer + count) % count;
   return order[count][((count === 2 ? 0 : count - 3) + n) % count];
@@ -142,14 +148,14 @@ export function moveStreet(table: TableState, street: number): TableState {
   return {
     ...table, street, toCall: 0, committed: 0, minRaise: table.bigBlind,
     players: table.players.map(p => ({ ...p, action: 'none', committed: 0 })),
-    example: false,
+    example: false, bettingConfirmed: false,
   };
 }
 export function tableError(table: TableState) {
   if (table.hero.some((c) => !c))
     return "Add your two hole cards to see your next move.";
   if (table.board.slice(0, BOARD_COUNT[table.street]).some((c) => !c))
-    return `Complete the ${STREETS[table.street].toLowerCase()} cards to analyze this hand.`;
+    return `Add missing ${STREETS[table.street].toLowerCase()} board ${table.board.slice(0,BOARD_COUNT[table.street]).flatMap((c,i)=>c?[]:[`card ${i+1}`]).join(', ')}. Tap those empty community-card slots.`;
   const cards = [...table.hero, ...table.board].filter(Boolean);
   if (new Set(cards).size !== cards.length)
     return "A card can only appear once. Check your hand and board.";

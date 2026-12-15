@@ -33,7 +33,7 @@ export function validTable(value: unknown): value is TableState {
     new Set(cards).size !== cards.length ||
     !Array.isArray(t.players) ||
     t.players.length < 1 ||
-    t.players.length > 8
+    t.players.length > 9
   )
     return false;
   if (
@@ -47,6 +47,7 @@ export function validTable(value: unknown): value is TableState {
         STYLES.includes(p.style) &&
         isAmount(p.stack) &&
         (p.committed === undefined || isAmount(p.committed)) &&
+        (p.range === undefined || (typeof p.range === 'string' && p.range.length <= 4000)) &&
         typeof p.active === "boolean" &&
         (p.preflop === undefined || PREFLOP_ACTIONS.includes(p.preflop)) &&
         (p.action === undefined || STREET_ACTIONS.includes(p.action)),
@@ -68,7 +69,8 @@ export function validTable(value: unknown): value is TableState {
     Number.isInteger(t.dealer) &&
     t.dealer >= 0 &&
     t.dealer <= t.players.length &&
-    typeof t.example === "boolean"
+    typeof t.example === "boolean" &&
+    (t.bettingConfirmed === undefined || typeof t.bettingConfirmed === 'boolean')
   );
 }
 export function readTable(): TableState {

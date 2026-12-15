@@ -1,5 +1,4 @@
-import { useEffect, useId, useRef, useState } from "react";
-import type { ReactNode } from "react";
+import { lazy, Suspense, useEffect, useRef, useState } from "react";
 import {
   ArrowRight,
   ArrowUpRight,
@@ -16,8 +15,6 @@ import {
   Info,
   Layers3,
   LoaderCircle,
-  Minus,
-  Plus,
   RotateCcw,
   ScanLine,
   ShieldCheck,
@@ -30,687 +27,40 @@ import {
 } from "lucide-react";
 import {
   BOARD_COUNT,
-  PREFLOP_ACTIONS,
-  RANKS,
-  STREET_ACTIONS,
   STREETS,
-  STYLES,
-  SUITS,
-  SUIT_NAMES,
   SYMBOLS,
   cardName,
   localId,
   money,
   moveStreet,
-  newPlayer,
   position,
   tableError,
 } from "./types";
 import type { Card, SavedHand, TableState } from "./types";
-import { handName } from "./engine";
+import { handName } from "./evaluator";
 import type { Analysis } from "./engine";
 import { normalizedTable } from "./betting";
+import { EditorBoundary, Modal, PlayingCard } from "./components";
 import { persist, readHands, readTable } from "./storage";
 
 type Page = "table" | "saved" | "learn";
+const CardEditor=lazy(()=>import("./entry").then(module=>({default:module.CardEditor})));
+const Setup=lazy(()=>import("./entry").then(module=>({default:module.Setup})));
+const PhotoEntry=lazy(()=>import("./entry").then(module=>({default:module.PhotoEntry})));
 type Sheet =
   | { type: "cards"; hero: boolean; index: number }
-  | { type: "setup"; player?: number }
+  | { type: "setup"; player?: number; context?: boolean }
   | { type: "scan" }
   | { type: "new" }
   | { type: "method" }
+  | { type: "restore"; hand: SavedHand }
+  | { type: "delete"; id:string }
   | null;
+const pageFromURL = (): Page => ['table','saved','learn'].includes(location.hash.slice(1)) ? location.hash.slice(1) as Page : 'table';
 const percent = (n: number) => `${(n * 100).toFixed(1)}%`;
 const clone = <T,>(v: T): T => structuredClone(v);
 
-function PlayingCard({
-  card,
-  onClick,
-  small,
-  label,
-  selected,
-  disabled,
-}: {
-  card: Card | null;
-  onClick?: () => void;
-  small?: boolean;
-  label?: string;
-  selected?: boolean;
-  disabled?: boolean;
-}) {
-  return (
-    <button
-      type="button"
-      disabled={disabled}
-      onClick={onClick}
-      className={`playing-card ${card ? "" : "empty"} ${card && "hd".includes(card[1]) ? "red" : ""} ${small ? "small" : ""} ${selected ? "selected" : ""}`}
-      aria-label={label || cardName(card)}
-    >
-      {card ? (
-        <>
-          <span className="card-corner">
-            {card[0] === "T" ? "10" : card[0]}
-            <span>{SYMBOLS[card[1]]}</span>
-          </span>
-          <span className="card-suit">{SYMBOLS[card[1]]}</span>
-          <span className="card-bottom">
-            {card[0] === "T" ? "10" : card[0]}
-          </span>
-        </>
-      ) : (
-        <Plus size={small ? 17 : 21} strokeWidth={1.2} />
-      )}
-    </button>
-  );
-}
 
-function Modal({
-  title,
-  eyebrow,
-  children,
-  onClose,
-  wide,
-}: {
-  title: string;
-  eyebrow?: string;
-  children: ReactNode;
-  onClose: () => void;
-  wide?: boolean;
-}) {
-  const ref = useRef<HTMLDialogElement>(null);
-  const opener = useRef(document.activeElement instanceof HTMLElement ? document.activeElement : null);
-  const titleId = useId();
-  useEffect(() => {
-    const d = ref.current!;
-    d.showModal();
-    return () => {
-      d.close();
-      if (opener.current?.isConnected) opener.current.focus({ preventScroll: true });
-    };
-  }, []);
-  return (
-    <dialog
-      ref={ref}
-      className={`modal ${wide ? "wide" : ""}`}
-      onCancel={(e) => { e.preventDefault(); onClose(); }}
-      onClick={(e) => {
-        if (e.target === e.currentTarget) onClose();
-      }}
-      aria-labelledby={titleId}
-    >
-      <div className="modal-inner">
-        <header className="modal-head">
-          <div>
-            {eyebrow && <p className="eyebrow">{eyebrow}</p>}
-            <h2 id={titleId}>{title}</h2>
-          </div>
-          <button
-            className="icon-button"
-            onClick={onClose}
-            aria-label="Close dialog"
-          >
-            <X size={21} />
-          </button>
-        </header>
-        {children}
-      </div>
-    </dialog>
-  );
-}
-
-function CardEditor({
-  table,
-  initialHero,
-  initialIndex,
-  onApply,
-  onClose,
-}: {
-  table: TableState;
-  initialHero: boolean;
-  initialIndex: number;
-  onApply: (t: TableState) => void;
-  onClose: () => void;
-}) {
-  const [draft, setDraft] = useState(() => clone(table));
-  const [target, setTarget] = useState({
-    hero: initialHero,
-    index: initialIndex,
-  });
-  const [suit, setSuit] = useState("s");
-  const [error, setError] = useState("");
-  const setCard = (card: Card | null) => {
-    setError("");
-    setDraft((current) => {
-      let next = clone(current);
-      if (!target.hero && card) next = moveStreet(next, Math.max(next.street, target.index < 3 ? 1 : target.index - 1));
-      const group = target.hero ? next.hero : next.board;
-      group[target.index] = card;
-      return next;
-    });
-    if (card) {
-      const group = target.hero ? draft.hero : draft.board;
-      const count = target.hero
-        ? 2
-        : Math.max(
-            BOARD_COUNT[draft.street],
-            initialIndex < 3 ? 3 : initialIndex + 1,
-          );
-      const empty = Array.from({ length: count }, (_, i) => i).find(
-        (i) => i !== target.index && !group[i],
-      );
-      if (empty !== undefined) setTarget({ ...target, index: empty });
-    }
-  };
-  const currentCard = (target.hero ? draft.hero : draft.board)[target.index];
-  const used = [...draft.hero, ...draft.board].filter(
-    (c) => c && c !== currentCard,
-  );
-  return (
-    <Modal
-      title="Make it your hand."
-      eyebrow="The full deck"
-      onClose={onClose}
-      wide
-    >
-      <p className="muted">
-        Choose a slot, then a card. Every card can only be used once.
-      </p>
-      <div className="editor-groups">
-        <div>
-          <p className="eyebrow">Your cards</p>
-          <div className="card-row">
-            {draft.hero.map((card, i) => (
-              <PlayingCard
-                key={i}
-                card={card}
-                small
-                selected={target.hero && target.index === i}
-                label={`Edit hole card ${i + 1}: ${cardName(card)}`}
-                onClick={() => setTarget({ hero: true, index: i })}
-              />
-            ))}
-          </div>
-        </div>
-        <div>
-          <p className="eyebrow">Community cards</p>
-          <div className="card-row">
-            {draft.board.map((card, i) => (
-              <PlayingCard
-                key={i}
-                card={card}
-                small
-                selected={!target.hero && target.index === i}
-                label={`Edit board card ${i + 1}: ${cardName(card)}`}
-                onClick={() => setTarget({ hero: false, index: i })}
-              />
-            ))}
-          </div>
-        </div>
-      </div>
-      <div className="suit-tabs" role="tablist" aria-label="Card suit">
-        {SUITS.map((s) => (
-          <button
-            role="tab"
-            aria-selected={suit === s}
-            key={s}
-            className={`${suit === s ? "active" : ""} ${"hd".includes(s) ? "red" : ""}`}
-            onClick={() => setSuit(s)}
-          >
-            {SYMBOLS[s]} <span>{SUIT_NAMES[s]}</span>
-          </button>
-        ))}
-      </div>
-      <div className="deck-grid">
-        {RANKS.map((rank) => {
-          const c = rank + suit;
-          return (
-            <PlayingCard
-              key={c}
-              small
-              card={c}
-              disabled={used.includes(c)}
-              label={`Select ${cardName(c)}${used.includes(c) ? ", already in use" : ""}`}
-              onClick={() => setCard(c)}
-            />
-          );
-        })}
-      </div>
-      <div className="editor-helper">
-        <span>
-          <span className="selection-dot" />{" "}
-          {target.hero
-            ? `Your card ${target.index + 1}`
-            : `Board card ${target.index + 1}`}{" "}
-          selected
-        </span>
-        <button
-          className="text-button"
-          onClick={() => setCard(null)}
-          disabled={!currentCard}
-        >
-          Clear card
-        </button>
-      </div>
-      {error && (
-        <p className="error" role="alert">
-          {error}
-        </p>
-      )}
-      <div className="modal-actions">
-        <button className="secondary-button" onClick={onClose}>
-          Cancel
-        </button>
-        <button
-          className="primary-button"
-          onClick={() => {
-            if (
-              draft.board.slice(0, BOARD_COUNT[draft.street]).some((c) => !c) &&
-              draft.board.some(Boolean)
-            ) {
-              setError(
-                "Fill every board slot for this street, or clear the board and start preflop.",
-              );
-              return;
-            }
-            if (!draft.board.some(Boolean)) draft.street = 0;
-            onApply({ ...draft, example: false });
-            onClose();
-          }}
-        >
-          Apply cards <Check size={17} />
-        </button>
-      </div>
-    </Modal>
-  );
-}
-
-function Setup({
-  table,
-  player,
-  onApply,
-  onClose,
-}: {
-  table: TableState;
-  player?: number;
-  onApply: (t: TableState) => void;
-  onClose: () => void;
-}) {
-  const [draft, setDraft] = useState(() => clone(table));
-  const [tab, setTab] = useState(player !== undefined ? "players" : "table");
-  const [error, setError] = useState("");
-  const formRef = useRef<HTMLFormElement>(null);
-  function amount(
-    label: string,
-    key:
-      | "pot"
-      | "toCall"
-      | "stack"
-      | "smallBlind"
-      | "bigBlind"
-      | "minRaise"
-      | "committed",
-    helper?: string,
-  ) {
-    return (
-      <label className="field">
-        <span>{label}</span>
-        <div className="amount-input">
-          <span>
-            {{ USD: "$", EUR: "€", GBP: "£", INR: "₹" }[draft.currency]}
-          </span>
-          <input
-            required
-            type="number"
-            inputMode="decimal"
-            min={key === "bigBlind" ? "0.01" : "0"}
-            max="1000000000"
-            step="0.01"
-            value={draft[key] ?? 0}
-            onChange={(e) =>
-              setDraft({
-                ...draft,
-                [key]: e.target.value === "" ? "" : Number(e.target.value),
-              } as TableState)
-            }
-          />
-        </div>
-        {helper && <small>{helper}</small>}
-      </label>
-    );
-  }
-  return (
-    <Modal
-      title="Set your table."
-      eyebrow="A little context. A clearer decision."
-      onClose={onClose}
-      wide
-    >
-      <div className="segmented modal-tabs">
-        <button
-          className={tab === "table" ? "active" : ""}
-          onClick={() => setTab("table")}
-        >
-          Table & stakes
-        </button>
-        <button
-          className={tab === "players" ? "active" : ""}
-          onClick={() => setTab("players")}
-        >
-          Players & positions
-        </button>
-      </div>
-      <form
-        ref={formRef}
-        onSubmit={(e) => {
-          e.preventDefault();
-          if (draft.smallBlind > draft.bigBlind) {
-            setError("The small blind cannot exceed the big blind.");
-            setTab("table");
-            return;
-          }
-          onApply(normalizedTable({ ...draft, example: false }));
-          onClose();
-        }}
-      >
-        <div hidden={tab !== "table"}>
-          <div className="form-grid">
-            <label className="field">
-              <span>Currency</span>
-              <select
-                value={draft.currency}
-                onChange={(e) =>
-                  setDraft({ ...draft, currency: e.target.value })
-                }
-              >
-                {["USD", "EUR", "GBP", "INR"].map((c) => (
-                  <option key={c}>{c}</option>
-                ))}
-              </select>
-            </label>
-            <label className="field">
-              <span>Game</span>
-              <div className="static-input">No-limit Texas Hold’em</div>
-            </label>
-            {amount("Small blind", "smallBlind")}
-            {amount("Big blind", "bigBlind")}
-            {amount(
-              "Current pot",
-              "pot",
-              "Includes all bets already on the table.",
-            )}
-            {amount(
-              "Amount to call",
-              "toCall",
-              "The extra amount you owe, not the total bet.",
-            )}
-            {amount("Your remaining stack", "stack")}
-            {amount(
-              "Minimum raise to",
-              "minRaise",
-              "Your total new contribution; check the live action.",
-            )}
-          </div>
-          <div className="notice">
-            <Info size={17} />
-            <p>
-              Single-pot cash-game study. Side pots, rake, tournament ICM, and
-              full betting sequences aren’t modeled.
-            </p>
-          </div>
-        </div>
-        <div hidden={tab !== "players"}>
-          <div className="player-count">
-            <div>
-              <strong>Seats at the table</strong>
-              <p>Including you · 2–9 players</p>
-            </div>
-            <div className="stepper">
-              <button
-                type="button"
-                aria-label="Remove one player"
-                disabled={draft.players.length === 1}
-                onClick={() =>
-                  setDraft({
-                    ...draft,
-                    players: draft.players.slice(0, -1),
-                    dealer: Math.min(draft.dealer, draft.players.length - 1),
-                  })
-                }
-              >
-                <Minus size={16} />
-              </button>
-              <span>{draft.players.length + 1}</span>
-              <button
-                type="button"
-                aria-label="Add one player"
-                disabled={draft.players.length === 8}
-                onClick={() =>
-                  setDraft({
-                    ...draft,
-                    players: [
-                      ...draft.players,
-                      newPlayer(draft.players.length + 1),
-                    ],
-                  })
-                }
-              >
-                <Plus size={16} />
-              </button>
-            </div>
-          </div>
-          <label className="field dealer-field">
-            <span>Dealer button</span>
-            <select
-              value={draft.dealer}
-              onChange={(e) =>
-                setDraft({ ...draft, dealer: Number(e.target.value) })
-              }
-            >
-              <option value={0}>You · dealer</option>
-              {draft.players.map((p, i) => (
-                <option key={p.id} value={i + 1}>
-                  {p.name} · seat {i + 1}
-                </option>
-              ))}
-            </select>
-          </label>
-          <div className="player-edit-list">
-            {draft.players.map((p, i) => (
-              <div
-                className={`player-editor ${player === i ? "highlight" : ""}`}
-                key={p.id}
-              >
-                <div className="seat-number">{i + 1}</div>
-                <div className="player-fields">
-                  <label className="sr-only" htmlFor={`name-${p.id}`}>
-                    Seat {i + 1} name
-                  </label>
-                  <input
-                    id={`name-${p.id}`}
-                    aria-label={`Seat ${i + 1} name`}
-                    required
-                    maxLength={30}
-                    value={p.name}
-                    onChange={(e) =>
-                      setDraft({
-                        ...draft,
-                        players: draft.players.map((x, j) =>
-                          j === i ? { ...x, name: e.target.value } : x,
-                        ),
-                      })
-                    }
-                  />
-                  <label className="sr-only" htmlFor={`style-${p.id}`}>
-                    Seat {i + 1} playing style
-                  </label>
-                  <select
-                    id={`style-${p.id}`}
-                    value={p.style}
-                    onChange={(e) =>
-                      setDraft({
-                        ...draft,
-                        players: draft.players.map((x, j) =>
-                          j === i
-                            ? { ...x, style: e.target.value as typeof p.style }
-                            : x,
-                        ),
-                      })
-                    }
-                  >
-                    {STYLES.map((s) => (
-                      <option key={s}>{s}</option>
-                    ))}
-                  </select>
-                </div>
-                <label className="toggle-field">
-                  <input
-                    type="checkbox"
-                    checked={p.active}
-                    onChange={(e) =>
-                      setDraft({
-                        ...draft,
-                        players: draft.players.map((x, j) =>
-                          j === i ? { ...x, active: e.target.checked } : x,
-                        ),
-                      })
-                    }
-                  />
-                  <span className="toggle" />
-                  <small>{p.active ? "In hand" : "Folded"}</small>
-                </label>
-              </div>
-            ))}
-          </div>
-          <p className="help-text">
-            Styles and actions estimate starting ranges, not known cards.
-            “Unknown” uses an average player profile; unacted blinds stay wide.
-          </p>
-        </div>
-        <details className="advanced-context">
-          <summary>
-            Betting context <span>For a more informed estimate</span>
-          </summary>
-          <div className="advanced-fields">
-            {amount(
-              "Your chips already committed this street",
-              "committed",
-              "Not included in your remaining stack.",
-            )}
-            <label className="check-field">
-              <input
-                type="checkbox"
-                checked={draft.aggressor || false}
-                onChange={(e) =>
-                  setDraft({ ...draft, aggressor: e.target.checked })
-                }
-              />
-              <span>You made the last preflop raise</span>
-            </label>
-            {draft.players.map((p, i) => (
-              <div className="action-editor" key={p.id}>
-                <strong>{p.name}</strong>
-                <label className="field">
-                  <span>Remaining stack · 0 means all-in</span>
-                  <input type="number" min="0" max="1000000000" step="0.01" required value={p.stack}
-                    onChange={e => setDraft({...draft, players: draft.players.map((x,j) => i === j ? {...x, stack: e.target.value === '' ? '' as unknown as number : Number(e.target.value)} : x)})} />
-                </label>
-                <label className="field">
-                  <span>Committed this street</span>
-                  <input type="number" min="0" max="1000000000" step="0.01" required value={p.committed ?? 0}
-                    onChange={e => setDraft({...draft, players: draft.players.map((x,j) => i === j ? {...x, committed: e.target.value === '' ? '' as unknown as number : Number(e.target.value)} : x)})} />
-                </label>
-                <label className="field">
-                  <span>Preflop action</span>
-                  <select
-                    value={p.preflop || "unknown"}
-                    onChange={(e) =>
-                      setDraft({
-                        ...draft,
-                        players: draft.players.map((x, j) =>
-                          i === j
-                            ? {
-                                ...x,
-                                preflop: e.target.value as typeof p.preflop,
-                              }
-                            : x,
-                        ),
-                      })
-                    }
-                  >
-                    {PREFLOP_ACTIONS.map((a) => (
-                      <option value={a} key={a}>
-                        {a === "threeBet"
-                          ? "Re-raised (3-bet)"
-                          : a === "unknown"
-                            ? "Unknown"
-                            : a[0].toUpperCase() + a.slice(1)}
-                      </option>
-                    ))}
-                  </select>
-                </label>
-                <label className="field">
-                  <span>This street</span>
-                  <select
-                    value={p.action || "none"}
-                    onChange={(e) =>
-                      setDraft({
-                        ...draft,
-                        players: draft.players.map((x, j) =>
-                          i === j
-                            ? {
-                                ...x,
-                                action: e.target.value as typeof p.action,
-                              }
-                            : x,
-                        ),
-                      })
-                    }
-                  >
-                    {STREET_ACTIONS.map((a) => (
-                      <option value={a} key={a}>
-                        {a === "none"
-                          ? "Unknown / not acted"
-                          : a[0].toUpperCase() + a.slice(1)}
-                      </option>
-                    ))}
-                  </select>
-                </label>
-              </div>
-            ))}
-          </div>
-        </details>
-        {error && (
-          <p className="error" role="alert">
-            {error}
-          </p>
-        )}
-        <div className="modal-actions">
-          <button type="button" className="secondary-button" onClick={onClose}>
-            Cancel
-          </button>
-          <button
-            className="primary-button"
-            type="button"
-            onClick={() => {
-              if (draft.players.some((p) => !p.name.trim())) {
-                setError("Give each player a name.");
-                setTab("players");
-                return;
-              }
-              setTab("table");
-              requestAnimationFrame(() => {
-                if (formRef.current?.reportValidity())
-                  formRef.current.requestSubmit();
-              });
-            }}
-          >
-            Save table <Check size={17} />
-          </button>
-        </div>
-      </form>
-    </Modal>
-  );
-}
 
 function PokerTable({
   table,
@@ -797,22 +147,41 @@ function PokerTable({
   );
 }
 
+function QuickContext({table,onApply,onActions,onDirty}:{table:TableState;onApply:(t:TableState)=>void;onActions:()=>void;onDirty:(dirty:boolean)=>void}) {
+  const [values,setValues]=useState({pot:String(table.pot),toCall:String(table.toCall),stack:String(table.stack)});
+  useEffect(()=>{setValues({pot:String(table.pot),toCall:String(table.toCall),stack:String(table.stack)});onDirty(false);},[table,onDirty]);
+  return <form className="quick-context" aria-label="Quick hand amounts" onSubmit={e=>{e.preventDefault();onApply(normalizedTable({...table,pot:Number(values.pot),toCall:Number(values.toCall),stack:Number(values.stack),bettingConfirmed:true,example:false}));onDirty(false);}}>
+    <div className="quick-fields">{([['Pot, including bets','pot'],['Extra to call','toCall'],['Your stack behind','stack']] as const).map(([label,key])=><label className="field" key={key}><span>{label}</span><input type="number" inputMode="decimal" min="0" max="1000000000" step="0.01" required value={values[key]} onChange={e=>{setValues({...values,[key]:e.target.value});onDirty(true);}} /></label>)}</div>
+    <div className="quick-actions"><button className="primary-button" type="submit">Confirm amounts <Check size={15}/></button><button className="text-button" type="button" onClick={onActions}>Player actions & ranges <ArrowUpRight size={15}/></button></div>
+    <p className="help-text">{table.bettingConfirmed ? 'Amounts confirmed. Review player actions when the betting changes.' : 'Provisional until amounts and player actions match the hand.'}</p>
+  </form>;
+}
+
 function Advice({
   table,
   result,
   loading,
   error,
   onMethod,
+  onSetup,
+  onCards,
+  provisional,
+  onRetry,
 }: {
   table: TableState;
   result: Analysis | null;
   loading: boolean;
   error: string;
   onMethod: () => void;
+  onSetup: () => void;
+  onCards: () => void;
+  provisional: boolean;
+  onRetry: () => void;
 }) {
   const ready = !error && result && !loading;
   return (
-    <aside className="advice-column">
+    <aside className="advice-column" id="advice">
+      <p className="sr-only" role="status" aria-live="polite" aria-atomic="true">{loading ? 'Estimating advice' : ready ? `${provisional ? 'Provisional estimate. ' : ''}${result.action}${result.amount ? ` ${money(table,result.amount)}` : ''}. ${result.reason}` : error}</p>
       <section className="advice-panel">
         <div className="panel-eyebrow">
           <span>
@@ -833,11 +202,12 @@ function Advice({
                 ? "Estimating equity against your active opponents."
                 : error || "Add your cards to discover your next move."}
             </p>
+            {!loading && <div className="advice-entry"><button className="secondary-button" onClick={onCards}>Edit cards</button><button className="secondary-button" onClick={onSetup}>Betting context</button>{/Analysis|offline|connection/i.test(error) && <button className="secondary-button" onClick={onRetry}>Retry analysis</button>}</div>}
           </div>
         ) : (
           <>
             <div className="recommendation">
-              <span className="action-label">SUGGESTED PLAY</span>
+              <span className="action-label">{provisional ? 'PROVISIONAL · CONFIRM BETTING CONTEXT' : 'SUGGESTED PLAY'}</span>
               <h2>
                 {result.action}
                 {result.amount > 0 && (
@@ -856,6 +226,7 @@ function Advice({
                 </p>
               )}
               <p className="recommendation-reason">{result.reason}</p>
+              {provisional && <p className="range-caveat">This can change when you confirm the pot, call and player actions above.</p>}
             </div>
             <div className="advice-divider" />
             <div className="equity-section">
@@ -877,27 +248,27 @@ function Advice({
                 <p>
                   Estimated against {result.opponents} active{" "}
                   {result.opponents === 1 ? "opponent" : "opponents"}, including
-                  split pots.
+                  split pots. Range-dependent showdown equity, before any response to your next bet.
                 </p>
               </div>
             </div>
             <div className="odds-rows">
               <div>
                 <span>
-                  Price to call <CircleHelp size={13} />
+                  <button className="odds-help" onClick={onMethod}>Price to call <CircleHelp size={13} /></button>
                 </span>
-                <strong>{percent(result.required)}</strong>
+                <strong>{table.toCall>0 ? percent(result.required) : 'No bet'}</strong>
               </div>
               <div>
                 <span>
-                  Call EV <span className="tiny-label">CHIP EST.</span>
+                  <button className="odds-help" onClick={onMethod}>Showdown call estimate <CircleHelp size={13} /></button>
                 </span>
                 <strong>
-                  {result.callEV >= 0 ? "+" : "−"}
-                  {money(table, Math.abs(result.callEV))}
+                  {table.toCall>0 ? `${result.callEV >= 0 ? '+' : '−'}${money(table,Math.abs(result.callEV))}` : 'Not applicable'}
                 </strong>
               </div>
             </div>
+            <p className="range-caveat">{table.toCall>0 ? 'Call estimate assumes no more betting, no rake and the entered ranges. Future action and equity realization can change the real value.' : 'There is no call to evaluate. Equity alone is not the value of a bet.'}</p>
           </>
         )}
         <button className="method-link" onClick={onMethod}>
@@ -1146,277 +517,43 @@ function Playbook() {
   );
 }
 
-function PhotoEntry({
-  table,
-  onApply,
-  onClose,
-}: {
-  table: TableState;
-  onApply: (t: TableState) => void;
-  onClose: () => void;
-}) {
-  const [url, setUrl] = useState("");
-  const [busy, setBusy] = useState(false);
-  const [status, setStatus] = useState("");
-  const [ranks, setRanks] = useState<string[]>([]);
-  const [draft, setDraft] = useState(() => clone(table));
-  const [editing, setEditing] = useState<{
-    hero: boolean;
-    index: number;
-  } | null>(null);
-  const [error, setError] = useState("");
-  const urlRef = useRef("");
-  const workerRef = useRef<import("tesseract.js").Worker | null>(null);
-  const alive = useRef(true);
-  useEffect(() => {
-    alive.current = true;
-    return () => {
-      alive.current = false;
-      URL.revokeObjectURL(urlRef.current);
-      void workerRef.current?.terminate();
-    };
-  }, []);
-  async function loadPhoto(file?: File) {
-    if (!file) return;
-    setError("");
-    setRanks([]);
-    if (!["image/jpeg", "image/png", "image/webp"].includes(file.type)) {
-      setError(
-        "Choose a JPEG, PNG, or WebP image. On iPhone, export HEIC as JPEG first.",
-      );
-      return;
-    }
-    if (file.size > 15 * 1024 * 1024) {
-      setError("Choose a photo smaller than 15 MB.");
-      return;
-    }
-    URL.revokeObjectURL(urlRef.current);
-    const nextUrl = URL.createObjectURL(file);
-    urlRef.current = nextUrl;
-    setUrl(nextUrl);
-    setBusy(true);
-    setStatus("Preparing private, on-device text recognition…");
-    try {
-      const { createWorker } = await import("tesseract.js");
-      const worker = await createWorker("eng", 1, {
-        workerPath: "/ocr/worker.min.js",
-        corePath: "/ocr",
-        langPath: "/ocr",
-        workerBlobURL: false,
-        logger: (m) => {
-          if (alive.current && m.status === "recognizing text")
-            setStatus(
-              `Reading printed card ranks… ${Math.round(m.progress * 100)}%`,
-            );
-        },
-      });
-      workerRef.current = worker;
-      if (!alive.current) {
-        await worker.terminate();
-        return;
-      }
-      const img = new Image();
-      img.src = nextUrl;
-      await img.decode();
-      const scale = Math.min(
-        1,
-        1600 / Math.max(img.naturalWidth, img.naturalHeight),
-      );
-      const canvas = document.createElement("canvas");
-      canvas.width = img.naturalWidth * scale;
-      canvas.height = img.naturalHeight * scale;
-      canvas
-        .getContext("2d")!
-        .drawImage(img, 0, 0, canvas.width, canvas.height);
-      await worker.setParameters({
-        tessedit_pageseg_mode: "11" as import("tesseract.js").PSM,
-      });
-      const { data } = await worker.recognize(canvas);
-      await worker.terminate();
-      workerRef.current = null;
-      if (alive.current) {
-        setRanks([
-          ...new Set(
-            (data.text.toUpperCase().match(/\b(?:10|[AKQJT2-9])\b/g) || []).map(
-              (r) => (r === "10" ? "T" : r),
-            ),
-          ),
-        ]);
-        setStatus(
-          "Photo ready. Confirm every card and the player count below.",
-        );
-      }
-    } catch {
-      if (alive.current)
-        setStatus(
-          "Text recognition couldn’t read this photo. You can still use the photo to enter cards below.",
-        );
-    } finally {
-      if (alive.current) setBusy(false);
-    }
-  }
-  return (
-    <>
-    <Modal
-      title="Bring the table in."
-      eyebrow="Photo-assisted setup"
-      onClose={onClose}
-      wide
-    >
-      <p className="muted">
-        Upload a table photo, then confirm the cards. Your photo never leaves
-        this browser.
-      </p>
-      <label className={`photo-upload ${url ? "has-photo" : ""}`}>
-        {url ? (
-          <img
-            src={url}
-            alt="Your uploaded poker table for reviewing the visible cards"
-          />
-        ) : (
-          <>
-            <ScanLine size={34} strokeWidth={1} />
-            <strong>A clearer picture of your hand.</strong>
-            <span>Choose a photo · JPEG, PNG, WebP · up to 15 MB</span>
-          </>
-        )}
-        <input
-          type="file"
-          accept="image/jpeg,image/png,image/webp"
-          onChange={(e) => void loadPhoto(e.target.files?.[0])}
-          disabled={busy}
-          aria-label="Upload poker table photo"
-        />
-      </label>
-      {url && (
-        <div className="ocr-status">
-          {busy ? (
-            <LoaderCircle className="spin" size={16} />
-          ) : (
-            <CheckCheck size={16} />
-          )}
-          <span>{status}</span>
-        </div>
-      )}
-      {ranks.length > 0 && (
-        <p className="rank-hints">
-          Possible printed ranks:{" "}
-          {ranks.map((r) => (
-            <span key={r}>{r === "T" ? "10" : r}</span>
-          ))}
-        </p>
-      )}
-      <div className="notice">
-        <Info size={17} />
-        <p>
-          Text recognition offers rank hints, not reliable suit or seat
-          detection. Choose the exact cards and player count before applying.
-        </p>
-      </div>
-      <div className="editor-groups">
-        <div>
-          <p className="eyebrow">Your cards</p>
-          <div className="card-row">
-            {draft.hero.map((c, i) => (
-              <PlayingCard
-                card={c}
-                small
-                key={i}
-                label={`Confirm hole card ${i + 1}`}
-                onClick={() => setEditing({ hero: true, index: i })}
-              />
-            ))}
-          </div>
-        </div>
-        <div>
-          <p className="eyebrow">Community cards</p>
-          <div className="card-row">
-            {draft.board.map((c, i) => (
-              <PlayingCard
-                card={c}
-                small
-                key={i}
-                label={`Confirm board card ${i + 1}`}
-                onClick={() => setEditing({ hero: false, index: i })}
-              />
-            ))}
-          </div>
-        </div>
-      </div>
-      <label className="field">
-        <span>Players, including you</span>
-        <select
-          value={draft.players.length + 1}
-          onChange={(e) => {
-            const count = Number(e.target.value) - 1;
-            const players = Array.from(
-              { length: count },
-              (_, i) => draft.players[i] || newPlayer(i + 1),
-            );
-            setDraft({
-              ...draft,
-              players,
-              dealer: Math.min(draft.dealer, count),
-            });
-          }}
-        >
-          {Array.from({ length: 8 }, (_, i) => (
-            <option key={i} value={i + 2}>
-              {i + 2} players
-            </option>
-          ))}
-        </select>
-      </label>
-      {error && (
-        <p className="error" role="alert">
-          {error}
-        </p>
-      )}
-      <div className="modal-actions">
-        <button className="secondary-button" onClick={onClose}>
-          Cancel
-        </button>
-        <button
-          className="primary-button"
-          onClick={() => {
-            const problem = tableError(draft);
-            if (problem) {
-              setError(problem);
-              return;
-            }
-            onApply({ ...draft, example: false });
-            onClose();
-          }}
-        >
-          Confirm table <Check size={17} />
-        </button>
-      </div>
-    </Modal>
-    {editing && <CardEditor
-      table={draft}
-      initialHero={editing.hero}
-      initialIndex={editing.index}
-      onApply={setDraft}
-      onClose={() => setEditing(null)}
-    />}
-    </>
-  );
-}
 
 export default function App() {
-  const [table, setTable] = useState(readTable);
+  const [table, setTable] = useState(()=>normalizedTable(readTable()));
   const [hands, setHands] = useState(readHands);
-  const [page, setPage] = useState<Page>("table");
-  const [sheet, setSheet] = useState<Sheet>(null);
+  const [page, setPageState] = useState<Page>(pageFromURL);
+  const [sheet, setSheetState] = useState<Sheet>(null);
+  const [contextDirty,setContextDirty]=useState(false);
+  const [analysisEpoch,setAnalysisEpoch]=useState(0);
   const [result, setResult] = useState<Analysis | null>(null);
   const [loading, setLoading] = useState(false);
   const [analysisError, setAnalysisError] = useState("");
   const [toast, setToast] = useState("");
   const [storageError, setStorageError] = useState(false);
-  const [confirmHand, setConfirmHand] = useState<SavedHand | null>(null);
-  const [deleteHand, setDeleteHand] = useState<string | null>(null);
+  const confirmHand=sheet?.type==='restore' ? sheet.hand : null;
+  const deleteHand=sheet?.type==='delete' ? sheet.id : null;
+  const setConfirmHand=(hand:SavedHand|null)=>setSheet(hand ? {type:'restore',hand} : null);
+  const setDeleteHand=(id:string|null)=>setSheet(id ? {type:'delete',id} : null);
   const requestId = useRef(0);
   const error = tableError(table);
+  const provisional = !table.bettingConfirmed || contextDirty;
+  const setPage = (next:Page) => {
+    if(sheet) history.replaceState({},'',`#${next}`);
+    else if (next!==page) history.pushState({},'',`#${next}`);
+    setPageState(next);setSheetState(null);window.scrollTo({top:0});
+  };
+  const setSheet = (next:Sheet) => {
+    if(next) {history.pushState({riverSheet:next},'');setSheetState(next);}
+    else if(history.state?.riverSheet) history.back();
+    else setSheetState(null);
+  };
+  useEffect(()=>{
+    history.replaceState({},'',`#${pageFromURL()}`);
+    const pop=()=>{setPageState(pageFromURL());setSheetState(history.state?.riverSheet || null);};
+    const online=()=>setAnalysisEpoch(n=>n+1);
+    window.addEventListener('popstate',pop);window.addEventListener('online',online);
+    return ()=>{window.removeEventListener('popstate',pop);window.removeEventListener('online',online);};
+  },[]);
   useEffect(() => {
     if (!persist("table", table)) setStorageError(true);
   }, [table]);
@@ -1459,12 +596,12 @@ export default function App() {
     worker.onerror = () => {
       setLoading(false);
       setAnalysisError(
-        "Analysis couldn’t finish. Refresh the page to try again.",
+        "Analysis is unavailable. Reconnect if offline, then retry; your hand is still here.",
       );
     };
     worker.postMessage({ id, table });
     return () => worker.terminate();
-  }, [table, error]);
+  }, [table, error, analysisEpoch]);
   const update = (t: TableState) => setTable(normalizedTable(t));
   const changeStreet = (street: number) => {
     setTable(t => moveStreet(t, street));
@@ -1495,17 +632,18 @@ export default function App() {
     setToast("Hand saved. Find it in your library.");
   };
   const clear = () => {
-    setTable((t) => ({
+    setTable((t) => normalizedTable({
       ...t,
       hero: [null, null],
       board: [null, null, null, null, null],
       street: 0,
-      pot: 0,
+      pot: t.smallBlind+t.bigBlind,
       toCall: 0,
       minRaise: t.bigBlind,
       committed: 0,
       aggressor: false,
       example: false,
+      bettingConfirmed: false,
       players: t.players.map((p) => ({
         ...p,
         active: true,
@@ -1515,6 +653,8 @@ export default function App() {
       })),
     }));
     setSheet(null);
+    setContextDirty(false);
+    window.scrollTo({top:0});
     setToast("A fresh hand. Your table setup is unchanged.");
   };
   const cards = table.hero.filter((c): c is Card => !!c);
@@ -1536,12 +676,14 @@ export default function App() {
           <nav className="desktop-nav" aria-label="Main navigation">
             <button
               className={page === "table" ? "active" : ""}
+              aria-current={page==='table' ? 'page' : undefined}
               onClick={() => setPage("table")}
             >
               <Spade size={15} /> The table
             </button>
             <button
               className={page === "saved" ? "active" : ""}
+              aria-current={page==='saved' ? 'page' : undefined}
               onClick={() => setPage("saved")}
             >
               <Bookmark size={15} /> Saved hands{" "}
@@ -1549,6 +691,7 @@ export default function App() {
             </button>
             <button
               className={page === "learn" ? "active" : ""}
+              aria-current={page==='learn' ? 'page' : undefined}
               onClick={() => setPage("learn")}
             >
               <BookOpen size={15} /> Playbook
@@ -1588,6 +731,8 @@ export default function App() {
                 </p>
               </div>
               <div className="heading-actions">
+                <button className="secondary-button entry-cards" onClick={()=>openCards(true,0)}><Spade size={16}/>Cards</button>
+                <button className="secondary-button new-hand-button" onClick={()=>setSheet({type:'new'})}><RotateCcw size={15}/>New hand</button>
                 <button
                   className="secondary-button scan-button"
                   onClick={() => setSheet({ type: "scan" })}
@@ -1596,6 +741,7 @@ export default function App() {
                 </button>
                 <button
                   className="primary-button setup-button"
+                  aria-label="Table setup"
                   onClick={() => setSheet({ type: "setup" })}
                 >
                   <SlidersHorizontal size={16} />
@@ -1603,6 +749,12 @@ export default function App() {
                 </button>
               </div>
             </div>
+            <div className="mobile-advice-summary" role="status">
+              <div><small>{table.example ? 'Example hand' : provisional ? 'Provisional · confirm amounts' : 'Suggested play'}</small><strong>{error ? 'Add your cards' : loading ? 'Estimating…' : result ? `${result.action}${result.amount ? ` ${money(table,result.amount)}` : ''}` : 'Review betting context'}</strong></div>
+              <a href="#advice" onClick={e=>{e.preventDefault();document.getElementById('advice')?.scrollIntoView({behavior:'smooth'});}}>See advice <ArrowRight size={16}/></a>
+              <button onClick={()=>setSheet({type:'new'})}>New hand</button>
+            </div>
+            <QuickContext table={table} onApply={update} onActions={()=>setSheet({type:'setup',context:true})} onDirty={setContextDirty}/>
             <div className="workspace">
               <section
                 className="table-column"
@@ -1647,13 +799,13 @@ export default function App() {
                   </div>
                   <div className="hero-description">
                     <p className="eyebrow">
-                      YOUR HAND <span>· {position(table)}</span>
+                      YOUR HAND <span>· {position(table)} {{LJ:'(lojack)',HJ:'(hijack)',CO:'(cutoff)',BTN:'(button)',SB:'(small blind)',BB:'(big blind)'}[position(table)]}</span>
                     </p>
                     <h3>
                       {cards.length === 2
                         ? handName([
                             ...cards,
-                            ...table.board.filter((c): c is Card => !!c),
+                            ...table.board.slice(0,BOARD_COUNT[table.street]).filter((c): c is Card => !!c),
                           ])
                         : "The possibilities are open."}
                     </h3>
@@ -1683,7 +835,7 @@ export default function App() {
                   ].map(([label, value]) => (
                     <span className="amount-stat" key={label}>
                       <span className="eyebrow">{label}</span>
-                      <strong>{money(table, Number(value))}</strong>
+                      <strong title={money(table,Number(value))} aria-label={money(table,Number(value))}>{Number(value)>=1e6 ? new Intl.NumberFormat('en-US',{style:'currency',currency:table.currency,notation:'compact',maximumFractionDigits:1}).format(Number(value)) : money(table,Number(value))}</strong>
                       <small>
                         {label === "CURRENT POT"
                           ? "on the table"
@@ -1716,6 +868,10 @@ export default function App() {
                 loading={loading}
                 error={error || analysisError}
                 onMethod={() => setSheet({ type: "method" })}
+                onSetup={()=>setSheet({type:'setup',context:true})}
+                onCards={()=>openCards(true,0)}
+                onRetry={()=>setAnalysisEpoch(n=>n+1)}
+                provisional={provisional}
               />
             </div>
             {table.example && (
@@ -1767,6 +923,7 @@ export default function App() {
       </main>
       <nav className="mobile-nav" aria-label="Mobile navigation">
         <button
+          aria-current={page==='table' ? 'page' : undefined}
           className={page === "table" ? "active" : ""}
           onClick={() => setPage("table")}
         >
@@ -1775,6 +932,7 @@ export default function App() {
         </button>
         <button
           className={page === "saved" ? "active" : ""}
+          aria-current={page==='saved' ? 'page' : undefined}
           onClick={() => setPage("saved")}
         >
           <Bookmark size={21} />
@@ -1782,6 +940,7 @@ export default function App() {
         </button>
         <button
           className={page === "learn" ? "active" : ""}
+          aria-current={page==='learn' ? 'page' : undefined}
           onClick={() => setPage("learn")}
         >
           <BookOpen size={21} />
@@ -1800,6 +959,7 @@ export default function App() {
           </button>
         </div>
       )}
+      <EditorBoundary key={sheet?.type || 'closed'} onClose={()=>setSheet(null)}><Suspense fallback={<Modal title="Opening hand editor…" onClose={()=>setSheet(null)}><p className="muted">Your table is kept while the editor loads.</p></Modal>}>
       {sheet?.type === "cards" && (
         <CardEditor
           table={table}
@@ -1813,6 +973,7 @@ export default function App() {
         <Setup
           table={table}
           player={sheet.player}
+          context={sheet.context}
           onApply={update}
           onClose={() => setSheet(null)}
         />
@@ -1865,15 +1026,15 @@ export default function App() {
             </p>
             <h3>From equity to a decision.</h3>
             <p>
-              The price to call is your call ÷ (current pot + call). Call EV
-              assumes no further betting. Bet and raise sizes use a
-              value-oriented heuristic with minimum-bet and stack limits, not a
-              GTO solver.
+              The price to call is your extra call ÷ (contestable pot + call), after capping your all-in and removing uncalled chips. You need at least this much equity to break even at showdown. The showdown call estimate (Call EV) is equity × (contestable pot + call) − call. It assumes no further betting or rake; it is not your real profit from a call on earlier streets.
+            </p>
+            <p>
+              GTO means game-theory optimal: a balanced strategy designed not to be exploited. River is not a GTO solver. Bet and raise sizes use a value-oriented heuristic with legal minimums and effective stacks.
             </p>
             <h3>What this doesn’t know.</h3>
             <p>
               Full betting sequences, exact fold equity, rake, side pots,
-              opponent stack sizes, and tournament ICM are not modeled. A multiway all-in with
+              exact equity realization, and tournament ICM are not modeled. Opponent stacks cap legal sizing. A multiway all-in with
               unequal contributions needs a dedicated side-pot calculator.
             </p>
             <div className="notice">
@@ -1892,6 +1053,7 @@ export default function App() {
           </button>
         </Modal>
       )}
+      </Suspense></EditorBoundary>
       {confirmHand && (
         <Modal title="Revisit this hand?" onClose={() => setConfirmHand(null)}>
           <p className="muted">
@@ -1908,7 +1070,6 @@ export default function App() {
               className="primary-button"
               onClick={() => {
                 setTable(clone(confirmHand.table));
-                setConfirmHand(null);
                 setPage("table");
                 setToast("Saved hand restored.");
               }}

@@ -1,0 +1,5129 @@
+[
+  {
+    "id": "P01",
+    "spot": "6m LJ/UTG RFI, standard low wheel ace",
+    "vs": [
+      [
+        "BB",
+        "22-JJ,A2s-AQs,K2s-KQs,Q5s+,J7s+,T7s+,97s+,86s+,75s+,64s+,54s,A2o-AJo,K7o+,Q8o+,J8o+,T8o+,98o,87o"
+      ]
+    ],
+    "table": {
+      "hero": [
+        "As",
+        "5s"
+      ],
+      "players": [
+        {
+          "id": "player-1",
+          "name": "HJ opponent",
+          "stack": 200,
+          "active": false,
+          "style": "Unknown",
+          "preflop": "unknown",
+          "action": "none"
+        },
+        {
+          "id": "player-2",
+          "name": "CO opponent",
+          "stack": 200,
+          "active": false,
+          "style": "Unknown",
+          "preflop": "unknown",
+          "action": "none"
+        },
+        {
+          "id": "player-3",
+          "name": "BTN opponent",
+          "stack": 200,
+          "active": false,
+          "style": "Unknown",
+          "preflop": "unknown",
+          "action": "none"
+        },
+        {
+          "id": "player-4",
+          "name": "SB opponent",
+          "stack": 200,
+          "active": false,
+          "style": "Unknown",
+          "preflop": "unknown",
+          "action": "none"
+        },
+        {
+          "id": "player-5",
+          "name": "BB opponent",
+          "stack": 200,
+          "active": true,
+          "style": "Regular",
+          "preflop": "unknown",
+          "action": "none"
+        }
+      ],
+      "dealer": 3,
+      "street": 0,
+      "board": [
+        null,
+        null,
+        null,
+        null,
+        null
+      ],
+      "pot": 3,
+      "toCall": 2,
+      "stack": 200,
+      "committed": 0,
+      "minRaise": 4,
+      "smallBlind": 1,
+      "bigBlind": 2,
+      "aggressor": false,
+      "currency": "USD",
+      "example": false
+    }
+  },
+  {
+    "id": "P02",
+    "spot": "6m HJ RFI, pocket eights",
+    "vs": [
+      [
+        "BB",
+        "22-JJ,A2s-AQs,K2s-KQs,Q5s+,J7s+,T7s+,97s+,86s+,75s+,64s+,54s,A2o-AJo,K7o+,Q8o+,J8o+,T8o+,98o,87o"
+      ]
+    ],
+    "table": {
+      "hero": [
+        "8s",
+        "8h"
+      ],
+      "players": [
+        {
+          "id": "player-1",
+          "name": "CO opponent",
+          "stack": 200,
+          "active": false,
+          "style": "Unknown",
+          "preflop": "unknown",
+          "action": "none"
+        },
+        {
+          "id": "player-2",
+          "name": "BTN opponent",
+          "stack": 200,
+          "active": false,
+          "style": "Unknown",
+          "preflop": "unknown",
+          "action": "none"
+        },
+        {
+          "id": "player-3",
+          "name": "SB opponent",
+          "stack": 200,
+          "active": false,
+          "style": "Unknown",
+          "preflop": "unknown",
+          "action": "none"
+        },
+        {
+          "id": "player-4",
+          "name": "BB opponent",
+          "stack": 200,
+          "active": true,
+          "style": "Regular",
+          "preflop": "unknown",
+          "action": "none"
+        },
+        {
+          "id": "player-5",
+          "name": "LJ opponent",
+          "stack": 200,
+          "active": false,
+          "style": "Unknown",
+          "preflop": "unknown",
+          "action": "none"
+        }
+      ],
+      "dealer": 2,
+      "street": 0,
+      "board": [
+        null,
+        null,
+        null,
+        null,
+        null
+      ],
+      "pot": 3,
+      "toCall": 2,
+      "stack": 200,
+      "committed": 0,
+      "minRaise": 4,
+      "smallBlind": 1,
+      "bigBlind": 2,
+      "aggressor": false,
+      "currency": "USD",
+      "example": false
+    }
+  },
+  {
+    "id": "P03",
+    "spot": "6m CO RFI, middle suited connector",
+    "vs": [
+      [
+        "BB",
+        "22-JJ,A2s-AQs,K2s-KQs,Q5s+,J7s+,T7s+,97s+,86s+,75s+,64s+,54s,A2o-AJo,K7o+,Q8o+,J8o+,T8o+,98o,87o"
+      ]
+    ],
+    "table": {
+      "hero": [
+        "9s",
+        "8s"
+      ],
+      "players": [
+        {
+          "id": "player-1",
+          "name": "BTN opponent",
+          "stack": 200,
+          "active": false,
+          "style": "Unknown",
+          "preflop": "unknown",
+          "action": "none"
+        },
+        {
+          "id": "player-2",
+          "name": "SB opponent",
+          "stack": 200,
+          "active": false,
+          "style": "Unknown",
+          "preflop": "unknown",
+          "action": "none"
+        },
+        {
+          "id": "player-3",
+          "name": "BB opponent",
+          "stack": 200,
+          "active": true,
+          "style": "Regular",
+          "preflop": "unknown",
+          "action": "none"
+        },
+        {
+          "id": "player-4",
+          "name": "LJ opponent",
+          "stack": 200,
+          "active": false,
+          "style": "Unknown",
+          "preflop": "unknown",
+          "action": "none"
+        },
+        {
+          "id": "player-5",
+          "name": "HJ opponent",
+          "stack": 200,
+          "active": false,
+          "style": "Unknown",
+          "preflop": "unknown",
+          "action": "none"
+        }
+      ],
+      "dealer": 1,
+      "street": 0,
+      "board": [
+        null,
+        null,
+        null,
+        null,
+        null
+      ],
+      "pot": 3,
+      "toCall": 2,
+      "stack": 200,
+      "committed": 0,
+      "minRaise": 4,
+      "smallBlind": 1,
+      "bigBlind": 2,
+      "aggressor": false,
+      "currency": "USD",
+      "example": false
+    }
+  },
+  {
+    "id": "P04",
+    "spot": "6m BTN RFI, offsuit fringe",
+    "vs": [
+      [
+        "BB",
+        "22-JJ,A2s-AQs,K2s-KQs,Q5s+,J7s+,T7s+,97s+,86s+,75s+,64s+,54s,A2o-AJo,K7o+,Q8o+,J8o+,T8o+,98o,87o"
+      ]
+    ],
+    "table": {
+      "hero": [
+        "Kc",
+        "5d"
+      ],
+      "players": [
+        {
+          "id": "player-1",
+          "name": "SB opponent",
+          "stack": 200,
+          "active": false,
+          "style": "Unknown",
+          "preflop": "unknown",
+          "action": "none"
+        },
+        {
+          "id": "player-2",
+          "name": "BB opponent",
+          "stack": 200,
+          "active": true,
+          "style": "Regular",
+          "preflop": "unknown",
+          "action": "none"
+        },
+        {
+          "id": "player-3",
+          "name": "LJ opponent",
+          "stack": 200,
+          "active": false,
+          "style": "Unknown",
+          "preflop": "unknown",
+          "action": "none"
+        },
+        {
+          "id": "player-4",
+          "name": "HJ opponent",
+          "stack": 200,
+          "active": false,
+          "style": "Unknown",
+          "preflop": "unknown",
+          "action": "none"
+        },
+        {
+          "id": "player-5",
+          "name": "CO opponent",
+          "stack": 200,
+          "active": false,
+          "style": "Unknown",
+          "preflop": "unknown",
+          "action": "none"
+        }
+      ],
+      "dealer": 0,
+      "street": 0,
+      "board": [
+        null,
+        null,
+        null,
+        null,
+        null
+      ],
+      "pot": 3,
+      "toCall": 2,
+      "stack": 200,
+      "committed": 0,
+      "minRaise": 4,
+      "smallBlind": 1,
+      "bigBlind": 2,
+      "aggressor": false,
+      "currency": "USD",
+      "example": false
+    }
+  },
+  {
+    "id": "P05",
+    "spot": "6m BTN RFI, strong broadway",
+    "vs": [
+      [
+        "BB",
+        "22-JJ,A2s-AQs,K2s-KQs,Q5s+,J7s+,T7s+,97s+,86s+,75s+,64s+,54s,A2o-AJo,K7o+,Q8o+,J8o+,T8o+,98o,87o"
+      ]
+    ],
+    "table": {
+      "hero": [
+        "Ac",
+        "Jd"
+      ],
+      "players": [
+        {
+          "id": "player-1",
+          "name": "SB opponent",
+          "stack": 200,
+          "active": false,
+          "style": "Unknown",
+          "preflop": "unknown",
+          "action": "none"
+        },
+        {
+          "id": "player-2",
+          "name": "BB opponent",
+          "stack": 200,
+          "active": true,
+          "style": "Regular",
+          "preflop": "unknown",
+          "action": "none"
+        },
+        {
+          "id": "player-3",
+          "name": "LJ opponent",
+          "stack": 200,
+          "active": false,
+          "style": "Unknown",
+          "preflop": "unknown",
+          "action": "none"
+        },
+        {
+          "id": "player-4",
+          "name": "HJ opponent",
+          "stack": 200,
+          "active": false,
+          "style": "Unknown",
+          "preflop": "unknown",
+          "action": "none"
+        },
+        {
+          "id": "player-5",
+          "name": "CO opponent",
+          "stack": 200,
+          "active": false,
+          "style": "Unknown",
+          "preflop": "unknown",
+          "action": "none"
+        }
+      ],
+      "dealer": 0,
+      "street": 0,
+      "board": [
+        null,
+        null,
+        null,
+        null,
+        null
+      ],
+      "pot": 3,
+      "toCall": 2,
+      "stack": 200,
+      "committed": 0,
+      "minRaise": 4,
+      "smallBlind": 1,
+      "bigBlind": 2,
+      "aggressor": false,
+      "currency": "USD",
+      "example": false
+    }
+  },
+  {
+    "id": "P06",
+    "spot": "6m SB RFI, KJs",
+    "vs": [
+      [
+        "BB",
+        "22-JJ,A2s-AQs,K2s-KQs,Q5s+,J7s+,T7s+,97s+,86s+,75s+,64s+,54s,A2o-AJo,K7o+,Q8o+,J8o+,T8o+,98o,87o"
+      ]
+    ],
+    "table": {
+      "hero": [
+        "Ks",
+        "Js"
+      ],
+      "players": [
+        {
+          "id": "player-1",
+          "name": "BB opponent",
+          "stack": 200,
+          "active": true,
+          "style": "Regular",
+          "preflop": "unknown",
+          "action": "none"
+        },
+        {
+          "id": "player-2",
+          "name": "LJ opponent",
+          "stack": 200,
+          "active": false,
+          "style": "Unknown",
+          "preflop": "unknown",
+          "action": "none"
+        },
+        {
+          "id": "player-3",
+          "name": "HJ opponent",
+          "stack": 200,
+          "active": false,
+          "style": "Unknown",
+          "preflop": "unknown",
+          "action": "none"
+        },
+        {
+          "id": "player-4",
+          "name": "CO opponent",
+          "stack": 200,
+          "active": false,
+          "style": "Unknown",
+          "preflop": "unknown",
+          "action": "none"
+        },
+        {
+          "id": "player-5",
+          "name": "BTN opponent",
+          "stack": 200,
+          "active": false,
+          "style": "Unknown",
+          "preflop": "unknown",
+          "action": "none"
+        }
+      ],
+      "dealer": 5,
+      "street": 0,
+      "board": [
+        null,
+        null,
+        null,
+        null,
+        null
+      ],
+      "pot": 3,
+      "toCall": 1,
+      "stack": 200,
+      "committed": 1,
+      "minRaise": 3,
+      "smallBlind": 1,
+      "bigBlind": 2,
+      "aggressor": false,
+      "currency": "USD",
+      "example": false
+    }
+  },
+  {
+    "id": "P07",
+    "spot": "6m BB option, one SB limp, bottom hand",
+    "vs": [
+      [
+        "SB",
+        "22-JJ,A2s-AJs,K2s-KJs,Q5s+,J7s+,T7s+,97s+,86s+,75s+,64s+,54s,A2o-AJo,K7o+,Q8o+,J8o+,T8o+,98o,87o"
+      ]
+    ],
+    "table": {
+      "hero": [
+        "7c",
+        "2d"
+      ],
+      "players": [
+        {
+          "id": "player-1",
+          "name": "LJ opponent",
+          "stack": 200,
+          "active": false,
+          "style": "Unknown",
+          "preflop": "unknown",
+          "action": "none"
+        },
+        {
+          "id": "player-2",
+          "name": "HJ opponent",
+          "stack": 200,
+          "active": false,
+          "style": "Unknown",
+          "preflop": "unknown",
+          "action": "none"
+        },
+        {
+          "id": "player-3",
+          "name": "CO opponent",
+          "stack": 200,
+          "active": false,
+          "style": "Unknown",
+          "preflop": "unknown",
+          "action": "none"
+        },
+        {
+          "id": "player-4",
+          "name": "BTN opponent",
+          "stack": 200,
+          "active": false,
+          "style": "Unknown",
+          "preflop": "unknown",
+          "action": "none"
+        },
+        {
+          "id": "player-5",
+          "name": "SB opponent",
+          "stack": 200,
+          "active": true,
+          "style": "Recreational",
+          "preflop": "limped",
+          "action": "none"
+        }
+      ],
+      "dealer": 4,
+      "street": 0,
+      "board": [
+        null,
+        null,
+        null,
+        null,
+        null
+      ],
+      "pot": 4,
+      "toCall": 0,
+      "stack": 200,
+      "committed": 2,
+      "minRaise": 2,
+      "smallBlind": 1,
+      "bigBlind": 2,
+      "aggressor": false,
+      "currency": "USD",
+      "example": false
+    }
+  },
+  {
+    "id": "P08",
+    "spot": "HU button/SB RFI vs passive BB, playable suited gapper",
+    "vs": [
+      [
+        "BB",
+        "22-JJ,A2s-AQs,K2s-KQs,Q5s+,J7s+,T7s+,97s+,86s+,75s+,64s+,54s,A2o-AJo,K7o+,Q8o+,J8o+,T8o+,98o,87o"
+      ]
+    ],
+    "table": {
+      "hero": [
+        "Ts",
+        "8s"
+      ],
+      "players": [
+        {
+          "id": "player-1",
+          "name": "BB opponent",
+          "stack": 200,
+          "active": true,
+          "style": "Recreational",
+          "preflop": "unknown",
+          "action": "none"
+        }
+      ],
+      "dealer": 0,
+      "street": 0,
+      "board": [
+        null,
+        null,
+        null,
+        null,
+        null
+      ],
+      "pot": 3,
+      "toCall": 1,
+      "stack": 200,
+      "committed": 1,
+      "minRaise": 3,
+      "smallBlind": 1,
+      "bigBlind": 2,
+      "aggressor": false,
+      "currency": "USD",
+      "example": false
+    }
+  },
+  {
+    "id": "P09",
+    "spot": "HU BB vs regular BTN 2.5x, suited connector",
+    "vs": [
+      [
+        "SB",
+        "22+,A2s+,K2s+,Q5s+,J7s+,T7s+,97s+,86s+,75s+,65s,54s,A2o+,K8o+,Q9o+,J9o+,T9o,K5o-K7o,Q7o-Q8o,J8o,96s,85s,74s,63s,53s,43s"
+      ]
+    ],
+    "table": {
+      "hero": [
+        "7s",
+        "6s"
+      ],
+      "players": [
+        {
+          "id": "player-1",
+          "name": "SB opponent",
+          "stack": 200,
+          "active": true,
+          "style": "Regular",
+          "preflop": "raised",
+          "action": "none"
+        }
+      ],
+      "dealer": 1,
+      "street": 0,
+      "board": [
+        null,
+        null,
+        null,
+        null,
+        null
+      ],
+      "pot": 7,
+      "toCall": 3,
+      "stack": 200,
+      "committed": 2,
+      "minRaise": 6,
+      "smallBlind": 1,
+      "bigBlind": 2,
+      "aggressor": false,
+      "currency": "USD",
+      "example": false
+    }
+  },
+  {
+    "id": "P10",
+    "spot": "9m UTG RFI, T9s marginal at full ring",
+    "vs": [
+      [
+        "BB",
+        "22-JJ,A2s-AQs,K2s-KQs,Q5s+,J7s+,T7s+,97s+,86s+,75s+,64s+,54s,A2o-AJo,K7o+,Q8o+,J8o+,T8o+,98o,87o"
+      ]
+    ],
+    "table": {
+      "hero": [
+        "Ts",
+        "9s"
+      ],
+      "players": [
+        {
+          "id": "player-1",
+          "name": "UTG+1 opponent",
+          "stack": 200,
+          "active": false,
+          "style": "Unknown",
+          "preflop": "unknown",
+          "action": "none"
+        },
+        {
+          "id": "player-2",
+          "name": "UTG+2 opponent",
+          "stack": 200,
+          "active": false,
+          "style": "Unknown",
+          "preflop": "unknown",
+          "action": "none"
+        },
+        {
+          "id": "player-3",
+          "name": "LJ opponent",
+          "stack": 200,
+          "active": false,
+          "style": "Unknown",
+          "preflop": "unknown",
+          "action": "none"
+        },
+        {
+          "id": "player-4",
+          "name": "HJ opponent",
+          "stack": 200,
+          "active": false,
+          "style": "Unknown",
+          "preflop": "unknown",
+          "action": "none"
+        },
+        {
+          "id": "player-5",
+          "name": "CO opponent",
+          "stack": 200,
+          "active": false,
+          "style": "Unknown",
+          "preflop": "unknown",
+          "action": "none"
+        },
+        {
+          "id": "player-6",
+          "name": "BTN opponent",
+          "stack": 200,
+          "active": false,
+          "style": "Unknown",
+          "preflop": "unknown",
+          "action": "none"
+        },
+        {
+          "id": "player-7",
+          "name": "SB opponent",
+          "stack": 200,
+          "active": false,
+          "style": "Unknown",
+          "preflop": "unknown",
+          "action": "none"
+        },
+        {
+          "id": "player-8",
+          "name": "BB opponent",
+          "stack": 200,
+          "active": true,
+          "style": "Regular",
+          "preflop": "unknown",
+          "action": "none"
+        }
+      ],
+      "dealer": 6,
+      "street": 0,
+      "board": [
+        null,
+        null,
+        null,
+        null,
+        null
+      ],
+      "pot": 3,
+      "toCall": 2,
+      "stack": 200,
+      "committed": 0,
+      "minRaise": 4,
+      "smallBlind": 1,
+      "bigBlind": 2,
+      "aggressor": false,
+      "currency": "USD",
+      "example": false
+    }
+  },
+  {
+    "id": "P11",
+    "spot": "9m UTG+1 RFI, AQo",
+    "vs": [
+      [
+        "BB",
+        "22-JJ,A2s-AQs,K2s-KQs,Q5s+,J7s+,T7s+,97s+,86s+,75s+,64s+,54s,A2o-AJo,K7o+,Q8o+,J8o+,T8o+,98o,87o"
+      ]
+    ],
+    "table": {
+      "hero": [
+        "Ad",
+        "Qc"
+      ],
+      "players": [
+        {
+          "id": "player-1",
+          "name": "UTG+2 opponent",
+          "stack": 200,
+          "active": false,
+          "style": "Unknown",
+          "preflop": "unknown",
+          "action": "none"
+        },
+        {
+          "id": "player-2",
+          "name": "LJ opponent",
+          "stack": 200,
+          "active": false,
+          "style": "Unknown",
+          "preflop": "unknown",
+          "action": "none"
+        },
+        {
+          "id": "player-3",
+          "name": "HJ opponent",
+          "stack": 200,
+          "active": false,
+          "style": "Unknown",
+          "preflop": "unknown",
+          "action": "none"
+        },
+        {
+          "id": "player-4",
+          "name": "CO opponent",
+          "stack": 200,
+          "active": false,
+          "style": "Unknown",
+          "preflop": "unknown",
+          "action": "none"
+        },
+        {
+          "id": "player-5",
+          "name": "BTN opponent",
+          "stack": 200,
+          "active": false,
+          "style": "Unknown",
+          "preflop": "unknown",
+          "action": "none"
+        },
+        {
+          "id": "player-6",
+          "name": "SB opponent",
+          "stack": 200,
+          "active": false,
+          "style": "Unknown",
+          "preflop": "unknown",
+          "action": "none"
+        },
+        {
+          "id": "player-7",
+          "name": "BB opponent",
+          "stack": 200,
+          "active": true,
+          "style": "Regular",
+          "preflop": "unknown",
+          "action": "none"
+        },
+        {
+          "id": "player-8",
+          "name": "UTG opponent",
+          "stack": 200,
+          "active": false,
+          "style": "Unknown",
+          "preflop": "unknown",
+          "action": "none"
+        }
+      ],
+      "dealer": 5,
+      "street": 0,
+      "board": [
+        null,
+        null,
+        null,
+        null,
+        null
+      ],
+      "pot": 3,
+      "toCall": 2,
+      "stack": 200,
+      "committed": 0,
+      "minRaise": 4,
+      "smallBlind": 1,
+      "bigBlind": 2,
+      "aggressor": false,
+      "currency": "USD",
+      "example": false
+    }
+  },
+  {
+    "id": "P12",
+    "spot": "9m UTG+2 RFI, JTs",
+    "vs": [
+      [
+        "BB",
+        "22-JJ,A2s-AQs,K2s-KQs,Q5s+,J7s+,T7s+,97s+,86s+,75s+,64s+,54s,A2o-AJo,K7o+,Q8o+,J8o+,T8o+,98o,87o"
+      ]
+    ],
+    "table": {
+      "hero": [
+        "Js",
+        "Ts"
+      ],
+      "players": [
+        {
+          "id": "player-1",
+          "name": "LJ opponent",
+          "stack": 200,
+          "active": false,
+          "style": "Unknown",
+          "preflop": "unknown",
+          "action": "none"
+        },
+        {
+          "id": "player-2",
+          "name": "HJ opponent",
+          "stack": 200,
+          "active": false,
+          "style": "Unknown",
+          "preflop": "unknown",
+          "action": "none"
+        },
+        {
+          "id": "player-3",
+          "name": "CO opponent",
+          "stack": 200,
+          "active": false,
+          "style": "Unknown",
+          "preflop": "unknown",
+          "action": "none"
+        },
+        {
+          "id": "player-4",
+          "name": "BTN opponent",
+          "stack": 200,
+          "active": false,
+          "style": "Unknown",
+          "preflop": "unknown",
+          "action": "none"
+        },
+        {
+          "id": "player-5",
+          "name": "SB opponent",
+          "stack": 200,
+          "active": false,
+          "style": "Unknown",
+          "preflop": "unknown",
+          "action": "none"
+        },
+        {
+          "id": "player-6",
+          "name": "BB opponent",
+          "stack": 200,
+          "active": true,
+          "style": "Regular",
+          "preflop": "unknown",
+          "action": "none"
+        },
+        {
+          "id": "player-7",
+          "name": "UTG opponent",
+          "stack": 200,
+          "active": false,
+          "style": "Unknown",
+          "preflop": "unknown",
+          "action": "none"
+        },
+        {
+          "id": "player-8",
+          "name": "UTG+1 opponent",
+          "stack": 200,
+          "active": false,
+          "style": "Unknown",
+          "preflop": "unknown",
+          "action": "none"
+        }
+      ],
+      "dealer": 4,
+      "street": 0,
+      "board": [
+        null,
+        null,
+        null,
+        null,
+        null
+      ],
+      "pot": 3,
+      "toCall": 2,
+      "stack": 200,
+      "committed": 0,
+      "minRaise": 4,
+      "smallBlind": 1,
+      "bigBlind": 2,
+      "aggressor": false,
+      "currency": "USD",
+      "example": false
+    }
+  },
+  {
+    "id": "P13",
+    "spot": "9m LJ RFI, ATs",
+    "vs": [
+      [
+        "BB",
+        "22-JJ,A2s-AQs,K2s-KQs,Q5s+,J7s+,T7s+,97s+,86s+,75s+,64s+,54s,A2o-AJo,K7o+,Q8o+,J8o+,T8o+,98o,87o"
+      ]
+    ],
+    "table": {
+      "hero": [
+        "As",
+        "Ts"
+      ],
+      "players": [
+        {
+          "id": "player-1",
+          "name": "HJ opponent",
+          "stack": 200,
+          "active": false,
+          "style": "Unknown",
+          "preflop": "unknown",
+          "action": "none"
+        },
+        {
+          "id": "player-2",
+          "name": "CO opponent",
+          "stack": 200,
+          "active": false,
+          "style": "Unknown",
+          "preflop": "unknown",
+          "action": "none"
+        },
+        {
+          "id": "player-3",
+          "name": "BTN opponent",
+          "stack": 200,
+          "active": false,
+          "style": "Unknown",
+          "preflop": "unknown",
+          "action": "none"
+        },
+        {
+          "id": "player-4",
+          "name": "SB opponent",
+          "stack": 200,
+          "active": false,
+          "style": "Unknown",
+          "preflop": "unknown",
+          "action": "none"
+        },
+        {
+          "id": "player-5",
+          "name": "BB opponent",
+          "stack": 200,
+          "active": true,
+          "style": "Regular",
+          "preflop": "unknown",
+          "action": "none"
+        },
+        {
+          "id": "player-6",
+          "name": "UTG opponent",
+          "stack": 200,
+          "active": false,
+          "style": "Unknown",
+          "preflop": "unknown",
+          "action": "none"
+        },
+        {
+          "id": "player-7",
+          "name": "UTG+1 opponent",
+          "stack": 200,
+          "active": false,
+          "style": "Unknown",
+          "preflop": "unknown",
+          "action": "none"
+        },
+        {
+          "id": "player-8",
+          "name": "UTG+2 opponent",
+          "stack": 200,
+          "active": false,
+          "style": "Unknown",
+          "preflop": "unknown",
+          "action": "none"
+        }
+      ],
+      "dealer": 3,
+      "street": 0,
+      "board": [
+        null,
+        null,
+        null,
+        null,
+        null
+      ],
+      "pot": 3,
+      "toCall": 2,
+      "stack": 200,
+      "committed": 0,
+      "minRaise": 4,
+      "smallBlind": 1,
+      "bigBlind": 2,
+      "aggressor": false,
+      "currency": "USD",
+      "example": false
+    }
+  },
+  {
+    "id": "P14",
+    "spot": "9m BB vs tight UTG 3x, dominated offsuit ace",
+    "vs": [
+      [
+        "UTG",
+        "77+,AJs+,KQs,AQo+"
+      ]
+    ],
+    "table": {
+      "hero": [
+        "Ad",
+        "8c"
+      ],
+      "players": [
+        {
+          "id": "player-1",
+          "name": "UTG opponent",
+          "stack": 200,
+          "active": true,
+          "style": "Tight",
+          "preflop": "raised",
+          "action": "none"
+        },
+        {
+          "id": "player-2",
+          "name": "UTG+1 opponent",
+          "stack": 200,
+          "active": false,
+          "style": "Unknown",
+          "preflop": "unknown",
+          "action": "none"
+        },
+        {
+          "id": "player-3",
+          "name": "UTG+2 opponent",
+          "stack": 200,
+          "active": false,
+          "style": "Unknown",
+          "preflop": "unknown",
+          "action": "none"
+        },
+        {
+          "id": "player-4",
+          "name": "LJ opponent",
+          "stack": 200,
+          "active": false,
+          "style": "Unknown",
+          "preflop": "unknown",
+          "action": "none"
+        },
+        {
+          "id": "player-5",
+          "name": "HJ opponent",
+          "stack": 200,
+          "active": false,
+          "style": "Unknown",
+          "preflop": "unknown",
+          "action": "none"
+        },
+        {
+          "id": "player-6",
+          "name": "CO opponent",
+          "stack": 200,
+          "active": false,
+          "style": "Unknown",
+          "preflop": "unknown",
+          "action": "none"
+        },
+        {
+          "id": "player-7",
+          "name": "BTN opponent",
+          "stack": 200,
+          "active": false,
+          "style": "Unknown",
+          "preflop": "unknown",
+          "action": "none"
+        },
+        {
+          "id": "player-8",
+          "name": "SB opponent",
+          "stack": 200,
+          "active": false,
+          "style": "Unknown",
+          "preflop": "unknown",
+          "action": "none"
+        }
+      ],
+      "dealer": 7,
+      "street": 0,
+      "board": [
+        null,
+        null,
+        null,
+        null,
+        null
+      ],
+      "pot": 9,
+      "toCall": 4,
+      "stack": 200,
+      "committed": 2,
+      "minRaise": 8,
+      "smallBlind": 1,
+      "bigBlind": 2,
+      "aggressor": false,
+      "currency": "USD",
+      "example": false
+    }
+  },
+  {
+    "id": "P15",
+    "spot": "6m BB vs regular BTN 2.5x, 76s",
+    "vs": [
+      [
+        "BTN",
+        "22+,A2s+,K2s+,Q5s+,J7s+,T7s+,97s+,86s+,75s+,65s,54s,A2o+,K8o+,Q9o+,J9o+,T9o"
+      ]
+    ],
+    "table": {
+      "hero": [
+        "7s",
+        "6s"
+      ],
+      "players": [
+        {
+          "id": "player-1",
+          "name": "LJ opponent",
+          "stack": 200,
+          "active": false,
+          "style": "Unknown",
+          "preflop": "unknown",
+          "action": "none"
+        },
+        {
+          "id": "player-2",
+          "name": "HJ opponent",
+          "stack": 200,
+          "active": false,
+          "style": "Unknown",
+          "preflop": "unknown",
+          "action": "none"
+        },
+        {
+          "id": "player-3",
+          "name": "CO opponent",
+          "stack": 200,
+          "active": false,
+          "style": "Unknown",
+          "preflop": "unknown",
+          "action": "none"
+        },
+        {
+          "id": "player-4",
+          "name": "BTN opponent",
+          "stack": 200,
+          "active": true,
+          "style": "Regular",
+          "preflop": "raised",
+          "action": "none"
+        },
+        {
+          "id": "player-5",
+          "name": "SB opponent",
+          "stack": 200,
+          "active": false,
+          "style": "Unknown",
+          "preflop": "unknown",
+          "action": "none"
+        }
+      ],
+      "dealer": 4,
+      "street": 0,
+      "board": [
+        null,
+        null,
+        null,
+        null,
+        null
+      ],
+      "pot": 8,
+      "toCall": 3,
+      "stack": 200,
+      "committed": 2,
+      "minRaise": 6,
+      "smallBlind": 1,
+      "bigBlind": 2,
+      "aggressor": false,
+      "currency": "USD",
+      "example": false
+    }
+  },
+  {
+    "id": "P16",
+    "spot": "6m BTN vs regular CO open, AA 3-bet in position",
+    "vs": [
+      [
+        "CO",
+        "22+,A2s+,K7s+,Q9s+,J9s+,T8s+,98s,87s,76s,65s,A9o+,KTo+,QTo+,JTo"
+      ]
+    ],
+    "table": {
+      "hero": [
+        "Ah",
+        "Ad"
+      ],
+      "players": [
+        {
+          "id": "player-1",
+          "name": "SB opponent",
+          "stack": 200,
+          "active": false,
+          "style": "Unknown",
+          "preflop": "unknown",
+          "action": "none"
+        },
+        {
+          "id": "player-2",
+          "name": "BB opponent",
+          "stack": 200,
+          "active": false,
+          "style": "Unknown",
+          "preflop": "unknown",
+          "action": "none"
+        },
+        {
+          "id": "player-3",
+          "name": "LJ opponent",
+          "stack": 200,
+          "active": false,
+          "style": "Unknown",
+          "preflop": "unknown",
+          "action": "none"
+        },
+        {
+          "id": "player-4",
+          "name": "HJ opponent",
+          "stack": 200,
+          "active": false,
+          "style": "Unknown",
+          "preflop": "unknown",
+          "action": "none"
+        },
+        {
+          "id": "player-5",
+          "name": "CO opponent",
+          "stack": 200,
+          "active": true,
+          "style": "Regular",
+          "preflop": "raised",
+          "action": "none"
+        }
+      ],
+      "dealer": 0,
+      "street": 0,
+      "board": [
+        null,
+        null,
+        null,
+        null,
+        null
+      ],
+      "pot": 9,
+      "toCall": 6,
+      "stack": 200,
+      "committed": 0,
+      "minRaise": 10,
+      "smallBlind": 1,
+      "bigBlind": 2,
+      "aggressor": false,
+      "currency": "USD",
+      "example": false
+    }
+  },
+  {
+    "id": "P17",
+    "spot": "6m BB vs CO open and BTN cold call, QQ squeeze",
+    "vs": [
+      [
+        "CO",
+        "22+,A2s+,K7s+,Q9s+,J9s+,T8s+,98s,87s,76s,65s,A9o+,KTo+,QTo+,JTo"
+      ],
+      [
+        "BTN",
+        "44-JJ,A9s-AQs,KTs+,QTs+,JTs,T9s,98s,87s"
+      ]
+    ],
+    "table": {
+      "hero": [
+        "Qc",
+        "Qd"
+      ],
+      "players": [
+        {
+          "id": "player-1",
+          "name": "LJ opponent",
+          "stack": 200,
+          "active": false,
+          "style": "Unknown",
+          "preflop": "unknown",
+          "action": "none"
+        },
+        {
+          "id": "player-2",
+          "name": "HJ opponent",
+          "stack": 200,
+          "active": false,
+          "style": "Unknown",
+          "preflop": "unknown",
+          "action": "none"
+        },
+        {
+          "id": "player-3",
+          "name": "CO opponent",
+          "stack": 200,
+          "active": true,
+          "style": "Regular",
+          "preflop": "raised",
+          "action": "none"
+        },
+        {
+          "id": "player-4",
+          "name": "BTN opponent",
+          "stack": 200,
+          "active": true,
+          "style": "Regular",
+          "preflop": "called",
+          "action": "none"
+        },
+        {
+          "id": "player-5",
+          "name": "SB opponent",
+          "stack": 200,
+          "active": false,
+          "style": "Unknown",
+          "preflop": "unknown",
+          "action": "none"
+        }
+      ],
+      "dealer": 4,
+      "street": 0,
+      "board": [
+        null,
+        null,
+        null,
+        null,
+        null
+      ],
+      "pot": 15,
+      "toCall": 4,
+      "stack": 200,
+      "committed": 2,
+      "minRaise": 8,
+      "smallBlind": 1,
+      "bigBlind": 2,
+      "aggressor": false,
+      "currency": "USD",
+      "example": false
+    }
+  },
+  {
+    "id": "P18",
+    "spot": "6m SB vs aggressive BTN open, AQo",
+    "vs": [
+      [
+        "BTN",
+        "22+,A2s+,K2s+,Q5s+,J7s+,T7s+,97s+,86s+,75s+,65s,54s,A2o+,K8o+,Q9o+,J9o+,T9o"
+      ]
+    ],
+    "table": {
+      "hero": [
+        "Ad",
+        "Qc"
+      ],
+      "players": [
+        {
+          "id": "player-1",
+          "name": "BB opponent",
+          "stack": 200,
+          "active": false,
+          "style": "Unknown",
+          "preflop": "unknown",
+          "action": "none"
+        },
+        {
+          "id": "player-2",
+          "name": "LJ opponent",
+          "stack": 200,
+          "active": false,
+          "style": "Unknown",
+          "preflop": "unknown",
+          "action": "none"
+        },
+        {
+          "id": "player-3",
+          "name": "HJ opponent",
+          "stack": 200,
+          "active": false,
+          "style": "Unknown",
+          "preflop": "unknown",
+          "action": "none"
+        },
+        {
+          "id": "player-4",
+          "name": "CO opponent",
+          "stack": 200,
+          "active": false,
+          "style": "Unknown",
+          "preflop": "unknown",
+          "action": "none"
+        },
+        {
+          "id": "player-5",
+          "name": "BTN opponent",
+          "stack": 200,
+          "active": true,
+          "style": "Aggressive",
+          "preflop": "raised",
+          "action": "none"
+        }
+      ],
+      "dealer": 5,
+      "street": 0,
+      "board": [
+        null,
+        null,
+        null,
+        null,
+        null
+      ],
+      "pot": 8,
+      "toCall": 4,
+      "stack": 200,
+      "committed": 1,
+      "minRaise": 7,
+      "smallBlind": 1,
+      "bigBlind": 2,
+      "aggressor": false,
+      "currency": "USD",
+      "example": false
+    }
+  },
+  {
+    "id": "P19",
+    "spot": "6m BTN vs tight BB 3-bet to $22, AKo",
+    "vs": [
+      [
+        "BB",
+        "QQ+,AKs,AKo:0.5"
+      ]
+    ],
+    "table": {
+      "hero": [
+        "Ac",
+        "Kd"
+      ],
+      "players": [
+        {
+          "id": "player-1",
+          "name": "SB opponent",
+          "stack": 200,
+          "active": false,
+          "style": "Unknown",
+          "preflop": "unknown",
+          "action": "none"
+        },
+        {
+          "id": "player-2",
+          "name": "BB opponent",
+          "stack": 200,
+          "active": true,
+          "style": "Tight",
+          "preflop": "threeBet",
+          "action": "none"
+        },
+        {
+          "id": "player-3",
+          "name": "LJ opponent",
+          "stack": 200,
+          "active": false,
+          "style": "Unknown",
+          "preflop": "unknown",
+          "action": "none"
+        },
+        {
+          "id": "player-4",
+          "name": "HJ opponent",
+          "stack": 200,
+          "active": false,
+          "style": "Unknown",
+          "preflop": "unknown",
+          "action": "none"
+        },
+        {
+          "id": "player-5",
+          "name": "CO opponent",
+          "stack": 200,
+          "active": false,
+          "style": "Unknown",
+          "preflop": "unknown",
+          "action": "none"
+        }
+      ],
+      "dealer": 0,
+      "street": 0,
+      "board": [
+        null,
+        null,
+        null,
+        null,
+        null
+      ],
+      "pot": 28,
+      "toCall": 17,
+      "stack": 200,
+      "committed": 5,
+      "minRaise": 34,
+      "smallBlind": 1,
+      "bigBlind": 2,
+      "aggressor": false,
+      "currency": "USD",
+      "example": false
+    }
+  },
+  {
+    "id": "P20",
+    "spot": "6m BTN vs aggressive BB 3-bet to $22, A5s",
+    "vs": [
+      [
+        "BB",
+        "66+,A2s-A5s,ATs+,KTs+,QTs+,JTs,AJo+,KQo"
+      ]
+    ],
+    "table": {
+      "hero": [
+        "As",
+        "5s"
+      ],
+      "players": [
+        {
+          "id": "player-1",
+          "name": "SB opponent",
+          "stack": 200,
+          "active": false,
+          "style": "Unknown",
+          "preflop": "unknown",
+          "action": "none"
+        },
+        {
+          "id": "player-2",
+          "name": "BB opponent",
+          "stack": 200,
+          "active": true,
+          "style": "Aggressive",
+          "preflop": "threeBet",
+          "action": "none"
+        },
+        {
+          "id": "player-3",
+          "name": "LJ opponent",
+          "stack": 200,
+          "active": false,
+          "style": "Unknown",
+          "preflop": "unknown",
+          "action": "none"
+        },
+        {
+          "id": "player-4",
+          "name": "HJ opponent",
+          "stack": 200,
+          "active": false,
+          "style": "Unknown",
+          "preflop": "unknown",
+          "action": "none"
+        },
+        {
+          "id": "player-5",
+          "name": "CO opponent",
+          "stack": 200,
+          "active": false,
+          "style": "Unknown",
+          "preflop": "unknown",
+          "action": "none"
+        }
+      ],
+      "dealer": 0,
+      "street": 0,
+      "board": [
+        null,
+        null,
+        null,
+        null,
+        null
+      ],
+      "pot": 28,
+      "toCall": 17,
+      "stack": 200,
+      "committed": 5,
+      "minRaise": 34,
+      "smallBlind": 1,
+      "bigBlind": 2,
+      "aggressor": false,
+      "currency": "USD",
+      "example": false
+    }
+  },
+  {
+    "id": "P21",
+    "spot": "6m BTN vs 12 BB short all-in 3-bet; action closed",
+    "vs": [
+      [
+        "BB",
+        "77+,ATs+,AQo+,KQs"
+      ]
+    ],
+    "table": {
+      "hero": [
+        "Ah",
+        "Kh"
+      ],
+      "players": [
+        {
+          "id": "player-1",
+          "name": "SB opponent",
+          "stack": 200,
+          "active": false,
+          "style": "Unknown",
+          "preflop": "unknown",
+          "action": "none"
+        },
+        {
+          "id": "player-2",
+          "name": "BB opponent",
+          "stack": 200,
+          "active": true,
+          "style": "Unknown",
+          "preflop": "threeBet",
+          "action": "none"
+        },
+        {
+          "id": "player-3",
+          "name": "LJ opponent",
+          "stack": 200,
+          "active": false,
+          "style": "Unknown",
+          "preflop": "unknown",
+          "action": "none"
+        },
+        {
+          "id": "player-4",
+          "name": "HJ opponent",
+          "stack": 200,
+          "active": false,
+          "style": "Unknown",
+          "preflop": "unknown",
+          "action": "none"
+        },
+        {
+          "id": "player-5",
+          "name": "CO opponent",
+          "stack": 200,
+          "active": false,
+          "style": "Unknown",
+          "preflop": "unknown",
+          "action": "none"
+        }
+      ],
+      "dealer": 0,
+      "street": 0,
+      "board": [
+        null,
+        null,
+        null,
+        null,
+        null
+      ],
+      "pot": 30,
+      "toCall": 19,
+      "stack": 19,
+      "committed": 5,
+      "minRaise": 38,
+      "smallBlind": 1,
+      "bigBlind": 2,
+      "aggressor": false,
+      "currency": "USD",
+      "example": false
+    }
+  },
+  {
+    "id": "P22",
+    "spot": "6m BTN opens $5, SB 3-bets $20, BB cold 4-bets $45; UI conflates",
+    "vs": [
+      [
+        "SB",
+        "99+,AQs+,AKo,A5s:0.5"
+      ],
+      [
+        "BB",
+        "KK+,AKs"
+      ]
+    ],
+    "table": {
+      "hero": [
+        "Qs",
+        "Qd"
+      ],
+      "players": [
+        {
+          "id": "player-1",
+          "name": "SB opponent",
+          "stack": 200,
+          "active": true,
+          "style": "Regular",
+          "preflop": "threeBet",
+          "action": "none"
+        },
+        {
+          "id": "player-2",
+          "name": "BB opponent",
+          "stack": 200,
+          "active": true,
+          "style": "Tight",
+          "preflop": "threeBet",
+          "action": "none"
+        },
+        {
+          "id": "player-3",
+          "name": "LJ opponent",
+          "stack": 200,
+          "active": false,
+          "style": "Unknown",
+          "preflop": "unknown",
+          "action": "none"
+        },
+        {
+          "id": "player-4",
+          "name": "HJ opponent",
+          "stack": 200,
+          "active": false,
+          "style": "Unknown",
+          "preflop": "unknown",
+          "action": "none"
+        },
+        {
+          "id": "player-5",
+          "name": "CO opponent",
+          "stack": 200,
+          "active": false,
+          "style": "Unknown",
+          "preflop": "unknown",
+          "action": "none"
+        }
+      ],
+      "dealer": 0,
+      "street": 0,
+      "board": [
+        null,
+        null,
+        null,
+        null,
+        null
+      ],
+      "pot": 70,
+      "toCall": 40,
+      "stack": 200,
+      "committed": 5,
+      "minRaise": 65,
+      "smallBlind": 1,
+      "bigBlind": 2,
+      "aggressor": false,
+      "currency": "USD",
+      "example": false
+    }
+  },
+  {
+    "id": "P23",
+    "spot": "6m BTN with two limpers, AA isolate",
+    "vs": [
+      [
+        "LJ",
+        "22-JJ,A2s-AJs,K2s-KJs,Q5s+,J7s+,T7s+,97s+,86s+,75s+,64s+,54s,A2o-AJo,K7o+,Q8o+,J8o+,T8o+,98o,87o"
+      ],
+      [
+        "CO",
+        "22-JJ,A2s-AJs,K2s-KJs,Q5s+,J7s+,T7s+,97s+,86s+,75s+,64s+,54s,A2o-AJo,K7o+,Q8o+,J8o+,T8o+,98o,87o"
+      ],
+      [
+        "BB",
+        "22-JJ,A2s-AQs,K2s-KQs,Q5s+,J7s+,T7s+,97s+,86s+,75s+,64s+,54s,A2o-AJo,K7o+,Q8o+,J8o+,T8o+,98o,87o"
+      ]
+    ],
+    "table": {
+      "hero": [
+        "Ac",
+        "Ad"
+      ],
+      "players": [
+        {
+          "id": "player-1",
+          "name": "SB opponent",
+          "stack": 200,
+          "active": false,
+          "style": "Unknown",
+          "preflop": "unknown",
+          "action": "none"
+        },
+        {
+          "id": "player-2",
+          "name": "BB opponent",
+          "stack": 200,
+          "active": true,
+          "style": "Regular",
+          "preflop": "unknown",
+          "action": "none"
+        },
+        {
+          "id": "player-3",
+          "name": "LJ opponent",
+          "stack": 200,
+          "active": true,
+          "style": "Recreational",
+          "preflop": "limped",
+          "action": "none"
+        },
+        {
+          "id": "player-4",
+          "name": "HJ opponent",
+          "stack": 200,
+          "active": false,
+          "style": "Unknown",
+          "preflop": "unknown",
+          "action": "none"
+        },
+        {
+          "id": "player-5",
+          "name": "CO opponent",
+          "stack": 200,
+          "active": true,
+          "style": "Recreational",
+          "preflop": "limped",
+          "action": "none"
+        }
+      ],
+      "dealer": 0,
+      "street": 0,
+      "board": [
+        null,
+        null,
+        null,
+        null,
+        null
+      ],
+      "pot": 7,
+      "toCall": 2,
+      "stack": 200,
+      "committed": 0,
+      "minRaise": 4,
+      "smallBlind": 1,
+      "bigBlind": 2,
+      "aggressor": false,
+      "currency": "USD",
+      "example": false
+    }
+  },
+  {
+    "id": "P24",
+    "spot": "6m BTN with two limpers, 54s at 160 BB, overlimp candidate",
+    "vs": [
+      [
+        "LJ",
+        "22-JJ,A2s-AJs,K2s-KJs,Q5s+,J7s+,T7s+,97s+,86s+,75s+,64s+,54s,A2o-AJo,K7o+,Q8o+,J8o+,T8o+,98o,87o"
+      ],
+      [
+        "CO",
+        "22-JJ,A2s-AJs,K2s-KJs,Q5s+,J7s+,T7s+,97s+,86s+,75s+,64s+,54s,A2o-AJo,K7o+,Q8o+,J8o+,T8o+,98o,87o"
+      ],
+      [
+        "BB",
+        "22-JJ,A2s-AQs,K2s-KQs,Q5s+,J7s+,T7s+,97s+,86s+,75s+,64s+,54s,A2o-AJo,K7o+,Q8o+,J8o+,T8o+,98o,87o"
+      ]
+    ],
+    "table": {
+      "hero": [
+        "5s",
+        "4s"
+      ],
+      "players": [
+        {
+          "id": "player-1",
+          "name": "SB opponent",
+          "stack": 200,
+          "active": false,
+          "style": "Unknown",
+          "preflop": "unknown",
+          "action": "none"
+        },
+        {
+          "id": "player-2",
+          "name": "BB opponent",
+          "stack": 200,
+          "active": true,
+          "style": "Regular",
+          "preflop": "unknown",
+          "action": "none"
+        },
+        {
+          "id": "player-3",
+          "name": "LJ opponent",
+          "stack": 200,
+          "active": true,
+          "style": "Recreational",
+          "preflop": "limped",
+          "action": "none"
+        },
+        {
+          "id": "player-4",
+          "name": "HJ opponent",
+          "stack": 200,
+          "active": false,
+          "style": "Unknown",
+          "preflop": "unknown",
+          "action": "none"
+        },
+        {
+          "id": "player-5",
+          "name": "CO opponent",
+          "stack": 200,
+          "active": true,
+          "style": "Recreational",
+          "preflop": "limped",
+          "action": "none"
+        }
+      ],
+      "dealer": 0,
+      "street": 0,
+      "board": [
+        null,
+        null,
+        null,
+        null,
+        null
+      ],
+      "pot": 7,
+      "toCall": 2,
+      "stack": 320,
+      "committed": 0,
+      "minRaise": 4,
+      "smallBlind": 1,
+      "bigBlind": 2,
+      "aggressor": false,
+      "currency": "USD",
+      "example": false
+    }
+  },
+  {
+    "id": "P25",
+    "spot": "6m BTN vs CO 10 BB jam (enter as raise), QQ; hero 100 BB",
+    "vs": [
+      [
+        "CO",
+        "22+,A2s+,KTs+,QTs+,JTs,T9s,A8o+,KQo"
+      ]
+    ],
+    "table": {
+      "hero": [
+        "Qc",
+        "Qh"
+      ],
+      "players": [
+        {
+          "id": "player-1",
+          "name": "SB opponent",
+          "stack": 200,
+          "active": false,
+          "style": "Unknown",
+          "preflop": "unknown",
+          "action": "none"
+        },
+        {
+          "id": "player-2",
+          "name": "BB opponent",
+          "stack": 200,
+          "active": false,
+          "style": "Unknown",
+          "preflop": "unknown",
+          "action": "none"
+        },
+        {
+          "id": "player-3",
+          "name": "LJ opponent",
+          "stack": 200,
+          "active": false,
+          "style": "Unknown",
+          "preflop": "unknown",
+          "action": "none"
+        },
+        {
+          "id": "player-4",
+          "name": "HJ opponent",
+          "stack": 200,
+          "active": false,
+          "style": "Unknown",
+          "preflop": "unknown",
+          "action": "none"
+        },
+        {
+          "id": "player-5",
+          "name": "CO opponent",
+          "stack": 200,
+          "active": true,
+          "style": "Aggressive",
+          "preflop": "raised",
+          "action": "none"
+        }
+      ],
+      "dealer": 0,
+      "street": 0,
+      "board": [
+        null,
+        null,
+        null,
+        null,
+        null
+      ],
+      "pot": 23,
+      "toCall": 20,
+      "stack": 200,
+      "committed": 0,
+      "minRaise": 38,
+      "smallBlind": 1,
+      "bigBlind": 2,
+      "aggressor": false,
+      "currency": "USD",
+      "example": false
+    }
+  },
+  {
+    "id": "F01",
+    "spot": "BTN PFR, top pair on dry K72r",
+    "vs": [
+      [
+        "BB",
+        "22-JJ,A2s-AQs,K2s-KQs,Q5s+,J7s+,T7s+,97s+,86s+,75s+,64s+,54s,A2o-AJo,K7o+,Q8o+,J8o+,T8o+,98o,87o"
+      ]
+    ],
+    "table": {
+      "hero": [
+        "Ks",
+        "Qc"
+      ],
+      "players": [
+        {
+          "id": "player-1",
+          "name": "SB opponent",
+          "stack": 200,
+          "active": false,
+          "style": "Unknown",
+          "preflop": "unknown",
+          "action": "none"
+        },
+        {
+          "id": "player-2",
+          "name": "BB opponent",
+          "stack": 200,
+          "active": true,
+          "style": "Regular",
+          "preflop": "called",
+          "action": "checked"
+        },
+        {
+          "id": "player-3",
+          "name": "LJ opponent",
+          "stack": 200,
+          "active": false,
+          "style": "Unknown",
+          "preflop": "unknown",
+          "action": "none"
+        },
+        {
+          "id": "player-4",
+          "name": "HJ opponent",
+          "stack": 200,
+          "active": false,
+          "style": "Unknown",
+          "preflop": "unknown",
+          "action": "none"
+        },
+        {
+          "id": "player-5",
+          "name": "CO opponent",
+          "stack": 200,
+          "active": false,
+          "style": "Unknown",
+          "preflop": "unknown",
+          "action": "none"
+        }
+      ],
+      "dealer": 0,
+      "street": 1,
+      "board": [
+        "Kh",
+        "7d",
+        "2c",
+        null,
+        null
+      ],
+      "pot": 11,
+      "toCall": 0,
+      "stack": 200,
+      "committed": 0,
+      "minRaise": 2,
+      "smallBlind": 1,
+      "bigBlind": 2,
+      "aggressor": true,
+      "currency": "USD",
+      "example": false
+    }
+  },
+  {
+    "id": "F02",
+    "spot": "BTN PFR, no pair on dry A72r",
+    "vs": [
+      [
+        "BB",
+        "22-JJ,A2s-AQs,K2s-KQs,Q5s+,J7s+,T7s+,97s+,86s+,75s+,64s+,54s,A2o-AJo,K7o+,Q8o+,J8o+,T8o+,98o,87o"
+      ]
+    ],
+    "table": {
+      "hero": [
+        "Ks",
+        "Qs"
+      ],
+      "players": [
+        {
+          "id": "player-1",
+          "name": "SB opponent",
+          "stack": 200,
+          "active": false,
+          "style": "Unknown",
+          "preflop": "unknown",
+          "action": "none"
+        },
+        {
+          "id": "player-2",
+          "name": "BB opponent",
+          "stack": 200,
+          "active": true,
+          "style": "Regular",
+          "preflop": "called",
+          "action": "checked"
+        },
+        {
+          "id": "player-3",
+          "name": "LJ opponent",
+          "stack": 200,
+          "active": false,
+          "style": "Unknown",
+          "preflop": "unknown",
+          "action": "none"
+        },
+        {
+          "id": "player-4",
+          "name": "HJ opponent",
+          "stack": 200,
+          "active": false,
+          "style": "Unknown",
+          "preflop": "unknown",
+          "action": "none"
+        },
+        {
+          "id": "player-5",
+          "name": "CO opponent",
+          "stack": 200,
+          "active": false,
+          "style": "Unknown",
+          "preflop": "unknown",
+          "action": "none"
+        }
+      ],
+      "dealer": 0,
+      "street": 1,
+      "board": [
+        "Ah",
+        "7d",
+        "2c",
+        null,
+        null
+      ],
+      "pot": 11,
+      "toCall": 0,
+      "stack": 200,
+      "committed": 0,
+      "minRaise": 2,
+      "smallBlind": 1,
+      "bigBlind": 2,
+      "aggressor": true,
+      "currency": "USD",
+      "example": false
+    }
+  },
+  {
+    "id": "F03",
+    "spot": "BTN PFR, AA overpair on wet JT9 two-tone",
+    "vs": [
+      [
+        "BB",
+        "22-JJ,A2s-AQs,K2s-KQs,Q5s+,J7s+,T7s+,97s+,86s+,75s+,64s+,54s,A2o-AJo,K7o+,Q8o+,J8o+,T8o+,98o,87o"
+      ]
+    ],
+    "table": {
+      "hero": [
+        "As",
+        "Ac"
+      ],
+      "players": [
+        {
+          "id": "player-1",
+          "name": "SB opponent",
+          "stack": 200,
+          "active": false,
+          "style": "Unknown",
+          "preflop": "unknown",
+          "action": "none"
+        },
+        {
+          "id": "player-2",
+          "name": "BB opponent",
+          "stack": 200,
+          "active": true,
+          "style": "Regular",
+          "preflop": "called",
+          "action": "checked"
+        },
+        {
+          "id": "player-3",
+          "name": "LJ opponent",
+          "stack": 200,
+          "active": false,
+          "style": "Unknown",
+          "preflop": "unknown",
+          "action": "none"
+        },
+        {
+          "id": "player-4",
+          "name": "HJ opponent",
+          "stack": 200,
+          "active": false,
+          "style": "Unknown",
+          "preflop": "unknown",
+          "action": "none"
+        },
+        {
+          "id": "player-5",
+          "name": "CO opponent",
+          "stack": 200,
+          "active": false,
+          "style": "Unknown",
+          "preflop": "unknown",
+          "action": "none"
+        }
+      ],
+      "dealer": 0,
+      "street": 1,
+      "board": [
+        "Jh",
+        "Th",
+        "9c",
+        null,
+        null
+      ],
+      "pot": 11,
+      "toCall": 0,
+      "stack": 200,
+      "committed": 0,
+      "minRaise": 2,
+      "smallBlind": 1,
+      "bigBlind": 2,
+      "aggressor": true,
+      "currency": "USD",
+      "example": false
+    }
+  },
+  {
+    "id": "F04",
+    "spot": "BTN PFR, low overpair on monotone 953 with no heart vs two",
+    "vs": [
+      [
+        "SB",
+        "22-JJ,A2s-AJs,K2s-KJs,Q5s+,J7s+,T7s+,97s+,86s+,75s+,64s+,54s,A2o-AJo,K7o+,Q8o+,J8o+,T8o+,98o,87o"
+      ],
+      [
+        "BB",
+        "22-JJ,A2s-AQs,K2s-KQs,Q5s+,J7s+,T7s+,97s+,86s+,75s+,64s+,54s,A2o-AJo,K7o+,Q8o+,J8o+,T8o+,98o,87o"
+      ]
+    ],
+    "table": {
+      "hero": [
+        "Tc",
+        "Td"
+      ],
+      "players": [
+        {
+          "id": "player-1",
+          "name": "SB opponent",
+          "stack": 200,
+          "active": true,
+          "style": "Recreational",
+          "preflop": "called",
+          "action": "checked"
+        },
+        {
+          "id": "player-2",
+          "name": "BB opponent",
+          "stack": 200,
+          "active": true,
+          "style": "Regular",
+          "preflop": "called",
+          "action": "checked"
+        },
+        {
+          "id": "player-3",
+          "name": "LJ opponent",
+          "stack": 200,
+          "active": false,
+          "style": "Unknown",
+          "preflop": "unknown",
+          "action": "none"
+        },
+        {
+          "id": "player-4",
+          "name": "HJ opponent",
+          "stack": 200,
+          "active": false,
+          "style": "Unknown",
+          "preflop": "unknown",
+          "action": "none"
+        },
+        {
+          "id": "player-5",
+          "name": "CO opponent",
+          "stack": 200,
+          "active": false,
+          "style": "Unknown",
+          "preflop": "unknown",
+          "action": "none"
+        }
+      ],
+      "dealer": 0,
+      "street": 1,
+      "board": [
+        "9h",
+        "5h",
+        "3h",
+        null,
+        null
+      ],
+      "pot": 17,
+      "toCall": 0,
+      "stack": 200,
+      "committed": 0,
+      "minRaise": 2,
+      "smallBlind": 1,
+      "bigBlind": 2,
+      "aggressor": true,
+      "currency": "USD",
+      "example": false
+    }
+  },
+  {
+    "id": "F05",
+    "spot": "BTN nut flush draw facing regular 2/3-pot lead",
+    "vs": [
+      [
+        "BB",
+        "88,22,K2s,K8s,K9s+,KTo+,QsTs,Qs9s,Ts9s,9s7s,7s6s,6s5s,5s4s"
+      ]
+    ],
+    "table": {
+      "hero": [
+        "As",
+        "Js"
+      ],
+      "players": [
+        {
+          "id": "player-1",
+          "name": "SB opponent",
+          "stack": 200,
+          "active": false,
+          "style": "Unknown",
+          "preflop": "unknown",
+          "action": "none"
+        },
+        {
+          "id": "player-2",
+          "name": "BB opponent",
+          "stack": 200,
+          "active": true,
+          "style": "Regular",
+          "preflop": "called",
+          "action": "bet"
+        },
+        {
+          "id": "player-3",
+          "name": "LJ opponent",
+          "stack": 200,
+          "active": false,
+          "style": "Unknown",
+          "preflop": "unknown",
+          "action": "none"
+        },
+        {
+          "id": "player-4",
+          "name": "HJ opponent",
+          "stack": 200,
+          "active": false,
+          "style": "Unknown",
+          "preflop": "unknown",
+          "action": "none"
+        },
+        {
+          "id": "player-5",
+          "name": "CO opponent",
+          "stack": 200,
+          "active": false,
+          "style": "Unknown",
+          "preflop": "unknown",
+          "action": "none"
+        }
+      ],
+      "dealer": 0,
+      "street": 1,
+      "board": [
+        "Ks",
+        "8s",
+        "2d",
+        null,
+        null
+      ],
+      "pot": 17,
+      "toCall": 7,
+      "stack": 200,
+      "committed": 0,
+      "minRaise": 14,
+      "smallBlind": 1,
+      "bigBlind": 2,
+      "aggressor": false,
+      "currency": "USD",
+      "example": false
+    }
+  },
+  {
+    "id": "F06",
+    "spot": "BTN OESD+flush draw vs regular 2/3-pot lead",
+    "vs": [
+      [
+        "BB",
+        "99,88,22,98s,A9s,K9s,Q9s,J9s,T9s,97s,AsQs,AsKs,KsQs,7s6s,6s5s,65s,76s,T7s"
+      ]
+    ],
+    "table": {
+      "hero": [
+        "Js",
+        "Ts"
+      ],
+      "players": [
+        {
+          "id": "player-1",
+          "name": "SB opponent",
+          "stack": 200,
+          "active": false,
+          "style": "Unknown",
+          "preflop": "unknown",
+          "action": "none"
+        },
+        {
+          "id": "player-2",
+          "name": "BB opponent",
+          "stack": 200,
+          "active": true,
+          "style": "Regular",
+          "preflop": "called",
+          "action": "bet"
+        },
+        {
+          "id": "player-3",
+          "name": "LJ opponent",
+          "stack": 200,
+          "active": false,
+          "style": "Unknown",
+          "preflop": "unknown",
+          "action": "none"
+        },
+        {
+          "id": "player-4",
+          "name": "HJ opponent",
+          "stack": 200,
+          "active": false,
+          "style": "Unknown",
+          "preflop": "unknown",
+          "action": "none"
+        },
+        {
+          "id": "player-5",
+          "name": "CO opponent",
+          "stack": 200,
+          "active": false,
+          "style": "Unknown",
+          "preflop": "unknown",
+          "action": "none"
+        }
+      ],
+      "dealer": 0,
+      "street": 1,
+      "board": [
+        "9s",
+        "8s",
+        "2d",
+        null,
+        null
+      ],
+      "pot": 17,
+      "toCall": 7,
+      "stack": 200,
+      "committed": 0,
+      "minRaise": 14,
+      "smallBlind": 1,
+      "bigBlind": 2,
+      "aggressor": false,
+      "currency": "USD",
+      "example": false
+    }
+  },
+  {
+    "id": "F07",
+    "spot": "BTN second pair on K72r facing pot bet; not a big draw",
+    "vs": [
+      [
+        "BB",
+        "77,22,K2s,K7s,K9s+,KTo+,65s:0.25,54s:0.25"
+      ]
+    ],
+    "table": {
+      "hero": [
+        "7s",
+        "6s"
+      ],
+      "players": [
+        {
+          "id": "player-1",
+          "name": "SB opponent",
+          "stack": 200,
+          "active": false,
+          "style": "Unknown",
+          "preflop": "unknown",
+          "action": "none"
+        },
+        {
+          "id": "player-2",
+          "name": "BB opponent",
+          "stack": 200,
+          "active": true,
+          "style": "Tight",
+          "preflop": "called",
+          "action": "bet"
+        },
+        {
+          "id": "player-3",
+          "name": "LJ opponent",
+          "stack": 200,
+          "active": false,
+          "style": "Unknown",
+          "preflop": "unknown",
+          "action": "none"
+        },
+        {
+          "id": "player-4",
+          "name": "HJ opponent",
+          "stack": 200,
+          "active": false,
+          "style": "Unknown",
+          "preflop": "unknown",
+          "action": "none"
+        },
+        {
+          "id": "player-5",
+          "name": "CO opponent",
+          "stack": 200,
+          "active": false,
+          "style": "Unknown",
+          "preflop": "unknown",
+          "action": "none"
+        }
+      ],
+      "dealer": 0,
+      "street": 1,
+      "board": [
+        "Kc",
+        "7d",
+        "2h",
+        null,
+        null
+      ],
+      "pot": 20,
+      "toCall": 10,
+      "stack": 200,
+      "committed": 0,
+      "minRaise": 20,
+      "smallBlind": 1,
+      "bigBlind": 2,
+      "aggressor": false,
+      "currency": "USD",
+      "example": false
+    }
+  },
+  {
+    "id": "F08",
+    "spot": "BB dry flop, top set vs recreational c-bet",
+    "vs": [
+      [
+        "BTN",
+        "77,22,AA,QQ,JJ,KTs+,KQo,A7s,87s,AQs,AJs,QJs:0.5"
+      ]
+    ],
+    "table": {
+      "hero": [
+        "Ks",
+        "Kc"
+      ],
+      "players": [
+        {
+          "id": "player-1",
+          "name": "LJ opponent",
+          "stack": 200,
+          "active": false,
+          "style": "Unknown",
+          "preflop": "unknown",
+          "action": "none"
+        },
+        {
+          "id": "player-2",
+          "name": "HJ opponent",
+          "stack": 200,
+          "active": false,
+          "style": "Unknown",
+          "preflop": "unknown",
+          "action": "none"
+        },
+        {
+          "id": "player-3",
+          "name": "CO opponent",
+          "stack": 200,
+          "active": false,
+          "style": "Unknown",
+          "preflop": "unknown",
+          "action": "none"
+        },
+        {
+          "id": "player-4",
+          "name": "BTN opponent",
+          "stack": 200,
+          "active": true,
+          "style": "Recreational",
+          "preflop": "raised",
+          "action": "bet"
+        },
+        {
+          "id": "player-5",
+          "name": "SB opponent",
+          "stack": 200,
+          "active": false,
+          "style": "Unknown",
+          "preflop": "unknown",
+          "action": "none"
+        }
+      ],
+      "dealer": 4,
+      "street": 1,
+      "board": [
+        "Kh",
+        "7d",
+        "2c",
+        null,
+        null
+      ],
+      "pot": 18,
+      "toCall": 7,
+      "stack": 200,
+      "committed": 0,
+      "minRaise": 14,
+      "smallBlind": 1,
+      "bigBlind": 2,
+      "aggressor": false,
+      "currency": "USD",
+      "example": false
+    }
+  },
+  {
+    "id": "F09",
+    "spot": "HU BB heads-up on paired dry flop, marginal SDV",
+    "vs": [
+      [
+        "SB",
+        "22+,A2s+,K2s+,Q5s+,J7s+,T7s+,97s+,86s+,75s+,65s,54s,A2o+,K8o+,Q9o+,J9o+,T9o"
+      ]
+    ],
+    "table": {
+      "hero": [
+        "As",
+        "8s"
+      ],
+      "players": [
+        {
+          "id": "player-1",
+          "name": "SB opponent",
+          "stack": 200,
+          "active": true,
+          "style": "Aggressive",
+          "preflop": "raised",
+          "action": "none"
+        }
+      ],
+      "dealer": 1,
+      "street": 1,
+      "board": [
+        "Jh",
+        "Jd",
+        "4c",
+        null,
+        null
+      ],
+      "pot": 8,
+      "toCall": 0,
+      "stack": 200,
+      "committed": 0,
+      "minRaise": 2,
+      "smallBlind": 1,
+      "bigBlind": 2,
+      "aggressor": false,
+      "currency": "USD",
+      "example": false
+    }
+  },
+  {
+    "id": "T01",
+    "spot": "BTN naked nut flush draw, facing pot-size turn barrel",
+    "vs": [
+      [
+        "BB",
+        "KK,88,44,22,K8s,K4s,K2s,KQs,KJs,KTs,KQo,QsTs,Ts9s,9s7s,7s6s"
+      ]
+    ],
+    "table": {
+      "hero": [
+        "As",
+        "Js"
+      ],
+      "players": [
+        {
+          "id": "player-1",
+          "name": "SB opponent",
+          "stack": 200,
+          "active": false,
+          "style": "Unknown",
+          "preflop": "unknown",
+          "action": "none"
+        },
+        {
+          "id": "player-2",
+          "name": "BB opponent",
+          "stack": 200,
+          "active": true,
+          "style": "Regular",
+          "preflop": "called",
+          "action": "bet"
+        },
+        {
+          "id": "player-3",
+          "name": "LJ opponent",
+          "stack": 200,
+          "active": false,
+          "style": "Unknown",
+          "preflop": "unknown",
+          "action": "none"
+        },
+        {
+          "id": "player-4",
+          "name": "HJ opponent",
+          "stack": 200,
+          "active": false,
+          "style": "Unknown",
+          "preflop": "unknown",
+          "action": "none"
+        },
+        {
+          "id": "player-5",
+          "name": "CO opponent",
+          "stack": 200,
+          "active": false,
+          "style": "Unknown",
+          "preflop": "unknown",
+          "action": "none"
+        }
+      ],
+      "dealer": 0,
+      "street": 2,
+      "board": [
+        "Ks",
+        "8s",
+        "2d",
+        "4h",
+        null
+      ],
+      "pot": 40,
+      "toCall": 20,
+      "stack": 200,
+      "committed": 0,
+      "minRaise": 40,
+      "smallBlind": 1,
+      "bigBlind": 2,
+      "aggressor": false,
+      "currency": "USD",
+      "example": false
+    }
+  },
+  {
+    "id": "T02",
+    "spot": "BTN naked flush draw, turn price around the edge",
+    "vs": [
+      [
+        "BB",
+        "88,44,22,K8s,K4s,K2s,KQs,KJs,KTs,KQo,QsTs,Ts9s"
+      ]
+    ],
+    "table": {
+      "hero": [
+        "As",
+        "Js"
+      ],
+      "players": [
+        {
+          "id": "player-1",
+          "name": "SB opponent",
+          "stack": 200,
+          "active": false,
+          "style": "Unknown",
+          "preflop": "unknown",
+          "action": "none"
+        },
+        {
+          "id": "player-2",
+          "name": "BB opponent",
+          "stack": 200,
+          "active": true,
+          "style": "Tight",
+          "preflop": "called",
+          "action": "bet"
+        },
+        {
+          "id": "player-3",
+          "name": "LJ opponent",
+          "stack": 200,
+          "active": false,
+          "style": "Unknown",
+          "preflop": "unknown",
+          "action": "none"
+        },
+        {
+          "id": "player-4",
+          "name": "HJ opponent",
+          "stack": 200,
+          "active": false,
+          "style": "Unknown",
+          "preflop": "unknown",
+          "action": "none"
+        },
+        {
+          "id": "player-5",
+          "name": "CO opponent",
+          "stack": 200,
+          "active": false,
+          "style": "Unknown",
+          "preflop": "unknown",
+          "action": "none"
+        }
+      ],
+      "dealer": 0,
+      "street": 2,
+      "board": [
+        "Ks",
+        "8s",
+        "2d",
+        "4h",
+        null
+      ],
+      "pot": 39,
+      "toCall": 12,
+      "stack": 200,
+      "committed": 0,
+      "minRaise": 24,
+      "smallBlind": 1,
+      "bigBlind": 2,
+      "aggressor": false,
+      "currency": "USD",
+      "example": false
+    }
+  },
+  {
+    "id": "T03",
+    "spot": "BTN nut straight on wet turn vs calling station",
+    "vs": [
+      [
+        "BB",
+        "22-JJ,A2s-AJs,K2s-KJs,Q5s+,J7s+,T7s+,97s+,86s+,75s+,64s+,54s,A2o-AJo,K7o+,Q8o+,J8o+,T8o+,98o,87o"
+      ]
+    ],
+    "table": {
+      "hero": [
+        "Js",
+        "Tc"
+      ],
+      "players": [
+        {
+          "id": "player-1",
+          "name": "SB opponent",
+          "stack": 200,
+          "active": false,
+          "style": "Unknown",
+          "preflop": "unknown",
+          "action": "none"
+        },
+        {
+          "id": "player-2",
+          "name": "BB opponent",
+          "stack": 200,
+          "active": true,
+          "style": "Recreational",
+          "preflop": "called",
+          "action": "checked"
+        },
+        {
+          "id": "player-3",
+          "name": "LJ opponent",
+          "stack": 200,
+          "active": false,
+          "style": "Unknown",
+          "preflop": "unknown",
+          "action": "none"
+        },
+        {
+          "id": "player-4",
+          "name": "HJ opponent",
+          "stack": 200,
+          "active": false,
+          "style": "Unknown",
+          "preflop": "unknown",
+          "action": "none"
+        },
+        {
+          "id": "player-5",
+          "name": "CO opponent",
+          "stack": 200,
+          "active": false,
+          "style": "Unknown",
+          "preflop": "unknown",
+          "action": "none"
+        }
+      ],
+      "dealer": 0,
+      "street": 2,
+      "board": [
+        "9h",
+        "8h",
+        "2c",
+        "Qd",
+        null
+      ],
+      "pot": 34,
+      "toCall": 0,
+      "stack": 200,
+      "committed": 0,
+      "minRaise": 2,
+      "smallBlind": 1,
+      "bigBlind": 2,
+      "aggressor": false,
+      "currency": "USD",
+      "example": false
+    }
+  },
+  {
+    "id": "T04",
+    "spot": "BTN turn weak second pair on draw-heavy board, checked to",
+    "vs": [
+      [
+        "BB",
+        "K2s-KQs,K9o+,77,44,22,A7s,87s,76s,75s,AhQh,AhJh,QhJh,JhTh,Th9h,9h8h"
+      ]
+    ],
+    "table": {
+      "hero": [
+        "7s",
+        "6s"
+      ],
+      "players": [
+        {
+          "id": "player-1",
+          "name": "SB opponent",
+          "stack": 200,
+          "active": false,
+          "style": "Unknown",
+          "preflop": "unknown",
+          "action": "none"
+        },
+        {
+          "id": "player-2",
+          "name": "BB opponent",
+          "stack": 200,
+          "active": true,
+          "style": "Tight",
+          "preflop": "called",
+          "action": "checked"
+        },
+        {
+          "id": "player-3",
+          "name": "LJ opponent",
+          "stack": 200,
+          "active": false,
+          "style": "Unknown",
+          "preflop": "unknown",
+          "action": "none"
+        },
+        {
+          "id": "player-4",
+          "name": "HJ opponent",
+          "stack": 200,
+          "active": false,
+          "style": "Unknown",
+          "preflop": "unknown",
+          "action": "none"
+        },
+        {
+          "id": "player-5",
+          "name": "CO opponent",
+          "stack": 200,
+          "active": false,
+          "style": "Unknown",
+          "preflop": "unknown",
+          "action": "none"
+        }
+      ],
+      "dealer": 0,
+      "street": 2,
+      "board": [
+        "Kh",
+        "7d",
+        "2h",
+        "4s",
+        null
+      ],
+      "pot": 28,
+      "toCall": 0,
+      "stack": 200,
+      "committed": 0,
+      "minRaise": 2,
+      "smallBlind": 1,
+      "bigBlind": 2,
+      "aggressor": false,
+      "currency": "USD",
+      "example": false
+    }
+  },
+  {
+    "id": "R01",
+    "spot": "BTN river underpair on wet board vs tight pot lead",
+    "vs": [
+      [
+        "BB",
+        "AhKh,AhJh,KhJh,Jh8h,8h7h,7h6h,KJo,KJs,J8s,QQ,TT,99,33,22,QTs"
+      ]
+    ],
+    "table": {
+      "hero": [
+        "Js",
+        "Jd"
+      ],
+      "players": [
+        {
+          "id": "player-1",
+          "name": "SB opponent",
+          "stack": 200,
+          "active": false,
+          "style": "Unknown",
+          "preflop": "unknown",
+          "action": "none"
+        },
+        {
+          "id": "player-2",
+          "name": "BB opponent",
+          "stack": 200,
+          "active": true,
+          "style": "Tight",
+          "preflop": "called",
+          "action": "bet"
+        },
+        {
+          "id": "player-3",
+          "name": "LJ opponent",
+          "stack": 200,
+          "active": false,
+          "style": "Unknown",
+          "preflop": "unknown",
+          "action": "none"
+        },
+        {
+          "id": "player-4",
+          "name": "HJ opponent",
+          "stack": 200,
+          "active": false,
+          "style": "Unknown",
+          "preflop": "unknown",
+          "action": "none"
+        },
+        {
+          "id": "player-5",
+          "name": "CO opponent",
+          "stack": 200,
+          "active": false,
+          "style": "Unknown",
+          "preflop": "unknown",
+          "action": "none"
+        }
+      ],
+      "dealer": 0,
+      "street": 3,
+      "board": [
+        "Qs",
+        "Th",
+        "9h",
+        "3c",
+        "2h"
+      ],
+      "pot": 80,
+      "toCall": 40,
+      "stack": 200,
+      "committed": 0,
+      "minRaise": 80,
+      "smallBlind": 1,
+      "bigBlind": 2,
+      "aggressor": false,
+      "currency": "USD",
+      "example": false
+    }
+  },
+  {
+    "id": "R02",
+    "spot": "BTN A-high bluff catcher vs polarized aggressive $40 into $40",
+    "vs": [
+      [
+        "BB",
+        "99,88,44,22,K9s,K8s,K4s,98s,JTs,QJs,T7s,76s,65s,75s"
+      ]
+    ],
+    "table": {
+      "hero": [
+        "As",
+        "5d"
+      ],
+      "players": [
+        {
+          "id": "player-1",
+          "name": "SB opponent",
+          "stack": 200,
+          "active": false,
+          "style": "Unknown",
+          "preflop": "unknown",
+          "action": "none"
+        },
+        {
+          "id": "player-2",
+          "name": "BB opponent",
+          "stack": 200,
+          "active": true,
+          "style": "Aggressive",
+          "preflop": "called",
+          "action": "bet"
+        },
+        {
+          "id": "player-3",
+          "name": "LJ opponent",
+          "stack": 200,
+          "active": false,
+          "style": "Unknown",
+          "preflop": "unknown",
+          "action": "none"
+        },
+        {
+          "id": "player-4",
+          "name": "HJ opponent",
+          "stack": 200,
+          "active": false,
+          "style": "Unknown",
+          "preflop": "unknown",
+          "action": "none"
+        },
+        {
+          "id": "player-5",
+          "name": "CO opponent",
+          "stack": 200,
+          "active": false,
+          "style": "Unknown",
+          "preflop": "unknown",
+          "action": "none"
+        }
+      ],
+      "dealer": 0,
+      "street": 3,
+      "board": [
+        "Kc",
+        "9s",
+        "8d",
+        "4h",
+        "2c"
+      ],
+      "pot": 80,
+      "toCall": 40,
+      "stack": 200,
+      "committed": 0,
+      "minRaise": 80,
+      "smallBlind": 1,
+      "bigBlind": 2,
+      "aggressor": false,
+      "currency": "USD",
+      "example": false
+    }
+  },
+  {
+    "id": "R03",
+    "spot": "BTN KK on board-runout royal: guaranteed split heads up",
+    "vs": [
+      [
+        "BB",
+        "*"
+      ]
+    ],
+    "table": {
+      "hero": [
+        "Kd",
+        "Kc"
+      ],
+      "players": [
+        {
+          "id": "player-1",
+          "name": "SB opponent",
+          "stack": 200,
+          "active": false,
+          "style": "Unknown",
+          "preflop": "unknown",
+          "action": "none"
+        },
+        {
+          "id": "player-2",
+          "name": "BB opponent",
+          "stack": 200,
+          "active": true,
+          "style": "Unknown",
+          "preflop": "unknown",
+          "action": "bet"
+        },
+        {
+          "id": "player-3",
+          "name": "LJ opponent",
+          "stack": 200,
+          "active": false,
+          "style": "Unknown",
+          "preflop": "unknown",
+          "action": "none"
+        },
+        {
+          "id": "player-4",
+          "name": "HJ opponent",
+          "stack": 200,
+          "active": false,
+          "style": "Unknown",
+          "preflop": "unknown",
+          "action": "none"
+        },
+        {
+          "id": "player-5",
+          "name": "CO opponent",
+          "stack": 200,
+          "active": false,
+          "style": "Unknown",
+          "preflop": "unknown",
+          "action": "none"
+        }
+      ],
+      "dealer": 0,
+      "street": 3,
+      "board": [
+        "As",
+        "Ks",
+        "Qs",
+        "Js",
+        "Ts"
+      ],
+      "pot": 80,
+      "toCall": 40,
+      "stack": 200,
+      "committed": 0,
+      "minRaise": 80,
+      "smallBlind": 1,
+      "bigBlind": 2,
+      "aggressor": false,
+      "currency": "USD",
+      "example": false
+    }
+  },
+  {
+    "id": "R04",
+    "spot": "BTN nuts on river facing bet, value raise; draws already resolved",
+    "vs": [
+      [
+        "BB",
+        "QsTs,Ts9s,9s7s,7s6s,6s5s,5s4s,88,44,33,22,65s,A5s"
+      ]
+    ],
+    "table": {
+      "hero": [
+        "As",
+        "Js"
+      ],
+      "players": [
+        {
+          "id": "player-1",
+          "name": "SB opponent",
+          "stack": 200,
+          "active": false,
+          "style": "Unknown",
+          "preflop": "unknown",
+          "action": "none"
+        },
+        {
+          "id": "player-2",
+          "name": "BB opponent",
+          "stack": 200,
+          "active": true,
+          "style": "Recreational",
+          "preflop": "called",
+          "action": "bet"
+        },
+        {
+          "id": "player-3",
+          "name": "LJ opponent",
+          "stack": 200,
+          "active": false,
+          "style": "Unknown",
+          "preflop": "unknown",
+          "action": "none"
+        },
+        {
+          "id": "player-4",
+          "name": "HJ opponent",
+          "stack": 200,
+          "active": false,
+          "style": "Unknown",
+          "preflop": "unknown",
+          "action": "none"
+        },
+        {
+          "id": "player-5",
+          "name": "CO opponent",
+          "stack": 200,
+          "active": false,
+          "style": "Unknown",
+          "preflop": "unknown",
+          "action": "none"
+        }
+      ],
+      "dealer": 0,
+      "street": 3,
+      "board": [
+        "Ks",
+        "8s",
+        "2d",
+        "4h",
+        "3s"
+      ],
+      "pot": 80,
+      "toCall": 25,
+      "stack": 200,
+      "committed": 0,
+      "minRaise": 50,
+      "smallBlind": 1,
+      "bigBlind": 2,
+      "aggressor": false,
+      "currency": "USD",
+      "example": false
+    }
+  },
+  {
+    "id": "R05",
+    "spot": "BTN checked to with showdown value on checked-down K9982",
+    "vs": [
+      [
+        "BB",
+        "22-JJ,A2s-AQs,K2s-KQs,Q5s+,J7s+,T7s+,97s+,86s+,75s+,64s+,54s,A2o-AJo,K7o+,Q8o+,J8o+,T8o+,98o,87o"
+      ]
+    ],
+    "table": {
+      "hero": [
+        "Ac",
+        "Qd"
+      ],
+      "players": [
+        {
+          "id": "player-1",
+          "name": "SB opponent",
+          "stack": 200,
+          "active": false,
+          "style": "Unknown",
+          "preflop": "unknown",
+          "action": "none"
+        },
+        {
+          "id": "player-2",
+          "name": "BB opponent",
+          "stack": 200,
+          "active": true,
+          "style": "Regular",
+          "preflop": "called",
+          "action": "checked"
+        },
+        {
+          "id": "player-3",
+          "name": "LJ opponent",
+          "stack": 200,
+          "active": false,
+          "style": "Unknown",
+          "preflop": "unknown",
+          "action": "none"
+        },
+        {
+          "id": "player-4",
+          "name": "HJ opponent",
+          "stack": 200,
+          "active": false,
+          "style": "Unknown",
+          "preflop": "unknown",
+          "action": "none"
+        },
+        {
+          "id": "player-5",
+          "name": "CO opponent",
+          "stack": 200,
+          "active": false,
+          "style": "Unknown",
+          "preflop": "unknown",
+          "action": "none"
+        }
+      ],
+      "dealer": 0,
+      "street": 3,
+      "board": [
+        "Ks",
+        "9h",
+        "9d",
+        "8c",
+        "2s"
+      ],
+      "pot": 24,
+      "toCall": 0,
+      "stack": 200,
+      "committed": 0,
+      "minRaise": 2,
+      "smallBlind": 1,
+      "bigBlind": 2,
+      "aggressor": false,
+      "currency": "USD",
+      "example": false
+    }
+  },
+  {
+    "id": "R06",
+    "spot": "BTN beats bluffs, but river range value-heavy and overbet exceeds hero stack",
+    "vs": [
+      [
+        "BB",
+        "99,66,44,22,AA,KK,QQ,J9s,J6s,96s:0.5,T8s:0.5,87s:0.5,T7s:0.25"
+      ]
+    ],
+    "table": {
+      "hero": [
+        "As",
+        "Jd"
+      ],
+      "players": [
+        {
+          "id": "player-1",
+          "name": "SB opponent",
+          "stack": 200,
+          "active": false,
+          "style": "Unknown",
+          "preflop": "unknown",
+          "action": "none"
+        },
+        {
+          "id": "player-2",
+          "name": "BB opponent",
+          "stack": 200,
+          "active": true,
+          "style": "Aggressive",
+          "preflop": "called",
+          "action": "bet"
+        },
+        {
+          "id": "player-3",
+          "name": "LJ opponent",
+          "stack": 200,
+          "active": false,
+          "style": "Unknown",
+          "preflop": "unknown",
+          "action": "none"
+        },
+        {
+          "id": "player-4",
+          "name": "HJ opponent",
+          "stack": 200,
+          "active": false,
+          "style": "Unknown",
+          "preflop": "unknown",
+          "action": "none"
+        },
+        {
+          "id": "player-5",
+          "name": "CO opponent",
+          "stack": 200,
+          "active": false,
+          "style": "Unknown",
+          "preflop": "unknown",
+          "action": "none"
+        }
+      ],
+      "dealer": 0,
+      "street": 3,
+      "board": [
+        "Jh",
+        "9d",
+        "6s",
+        "4c",
+        "2h"
+      ],
+      "pot": 140,
+      "toCall": 100,
+      "stack": 20,
+      "committed": 0,
+      "minRaise": 200,
+      "smallBlind": 1,
+      "bigBlind": 2,
+      "aggressor": false,
+      "currency": "USD",
+      "example": false
+    }
+  },
+  {
+    "id": "R07",
+    "spot": "BTN top pair checked to on river, thin value vs station",
+    "vs": [
+      [
+        "BB",
+        "J2s-JTs,QJs,J8o-JTo,QJo,99,66,44,22,J9s,J6s,96s,T9s,98s,97s,86s,76s,T8s,87s,TT"
+      ]
+    ],
+    "table": {
+      "hero": [
+        "As",
+        "Jd"
+      ],
+      "players": [
+        {
+          "id": "player-1",
+          "name": "SB opponent",
+          "stack": 200,
+          "active": false,
+          "style": "Unknown",
+          "preflop": "unknown",
+          "action": "none"
+        },
+        {
+          "id": "player-2",
+          "name": "BB opponent",
+          "stack": 200,
+          "active": true,
+          "style": "Recreational",
+          "preflop": "called",
+          "action": "checked"
+        },
+        {
+          "id": "player-3",
+          "name": "LJ opponent",
+          "stack": 200,
+          "active": false,
+          "style": "Unknown",
+          "preflop": "unknown",
+          "action": "none"
+        },
+        {
+          "id": "player-4",
+          "name": "HJ opponent",
+          "stack": 200,
+          "active": false,
+          "style": "Unknown",
+          "preflop": "unknown",
+          "action": "none"
+        },
+        {
+          "id": "player-5",
+          "name": "CO opponent",
+          "stack": 200,
+          "active": false,
+          "style": "Unknown",
+          "preflop": "unknown",
+          "action": "none"
+        }
+      ],
+      "dealer": 0,
+      "street": 3,
+      "board": [
+        "Jh",
+        "9d",
+        "6s",
+        "4c",
+        "2h"
+      ],
+      "pot": 32,
+      "toCall": 0,
+      "stack": 200,
+      "committed": 0,
+      "minRaise": 2,
+      "smallBlind": 1,
+      "bigBlind": 2,
+      "aggressor": false,
+      "currency": "USD",
+      "example": false
+    }
+  },
+  {
+    "id": "R08",
+    "spot": "BTN top-set river checked to on four-straight board vs two callers",
+    "vs": [
+      [
+        "SB",
+        "22-JJ,A2s-AQs,ATo-AQo,KTs+,QTs+,JTs,T9s,98s"
+      ],
+      [
+        "BB",
+        "22-JJ,A2s-AQs,K2s-KQs,Q5s+,J7s+,T7s+,97s+,86s+,75s+,64s+,54s,A2o-AJo,K7o+,Q8o+,J8o+,T8o+,98o,87o"
+      ]
+    ],
+    "table": {
+      "hero": [
+        "Ks",
+        "Kd"
+      ],
+      "players": [
+        {
+          "id": "player-1",
+          "name": "SB opponent",
+          "stack": 200,
+          "active": true,
+          "style": "Regular",
+          "preflop": "called",
+          "action": "checked"
+        },
+        {
+          "id": "player-2",
+          "name": "BB opponent",
+          "stack": 200,
+          "active": true,
+          "style": "Regular",
+          "preflop": "called",
+          "action": "checked"
+        },
+        {
+          "id": "player-3",
+          "name": "LJ opponent",
+          "stack": 200,
+          "active": false,
+          "style": "Unknown",
+          "preflop": "unknown",
+          "action": "none"
+        },
+        {
+          "id": "player-4",
+          "name": "HJ opponent",
+          "stack": 200,
+          "active": false,
+          "style": "Unknown",
+          "preflop": "unknown",
+          "action": "none"
+        },
+        {
+          "id": "player-5",
+          "name": "CO opponent",
+          "stack": 200,
+          "active": false,
+          "style": "Unknown",
+          "preflop": "unknown",
+          "action": "none"
+        }
+      ],
+      "dealer": 0,
+      "street": 3,
+      "board": [
+        "Kh",
+        "Qd",
+        "Jc",
+        "Ts",
+        "3h"
+      ],
+      "pot": 72,
+      "toCall": 0,
+      "stack": 200,
+      "committed": 0,
+      "minRaise": 2,
+      "smallBlind": 1,
+      "bigBlind": 2,
+      "aggressor": false,
+      "currency": "USD",
+      "example": false
+    }
+  },
+  {
+    "id": "R09",
+    "spot": "HU river texture card; no future cards",
+    "vs": [
+      [
+        "SB",
+        "22+,A2s+,K2s+,Q5s+,J7s+,T7s+,97s+,86s+,75s+,65s,54s,A2o+,K8o+,Q9o+,J9o+,T9o"
+      ]
+    ],
+    "table": {
+      "hero": [
+        "As",
+        "Jd"
+      ],
+      "players": [
+        {
+          "id": "player-1",
+          "name": "SB opponent",
+          "stack": 200,
+          "active": true,
+          "style": "Aggressive",
+          "preflop": "raised",
+          "action": "none"
+        }
+      ],
+      "dealer": 1,
+      "street": 3,
+      "board": [
+        "Jh",
+        "9d",
+        "6s",
+        "4c",
+        "2h"
+      ],
+      "pot": 32,
+      "toCall": 0,
+      "stack": 200,
+      "committed": 0,
+      "minRaise": 2,
+      "smallBlind": 1,
+      "bigBlind": 2,
+      "aggressor": false,
+      "currency": "USD",
+      "example": false
+    }
+  },
+  {
+    "id": "T05",
+    "spot": "BTN top pair checked to on four-suit turn",
+    "vs": [
+      [
+        "BB",
+        "22-JJ,A2s-AQs,K2s-KQs,Q5s+,J7s+,T7s+,97s+,86s+,75s+,64s+,54s,A2o-AJo,K7o+,Q8o+,J8o+,T8o+,98o,87o"
+      ]
+    ],
+    "table": {
+      "hero": [
+        "As",
+        "Qd"
+      ],
+      "players": [
+        {
+          "id": "player-1",
+          "name": "SB opponent",
+          "stack": 200,
+          "active": false,
+          "style": "Unknown",
+          "preflop": "unknown",
+          "action": "none"
+        },
+        {
+          "id": "player-2",
+          "name": "BB opponent",
+          "stack": 200,
+          "active": true,
+          "style": "Regular",
+          "preflop": "called",
+          "action": "checked"
+        },
+        {
+          "id": "player-3",
+          "name": "LJ opponent",
+          "stack": 200,
+          "active": false,
+          "style": "Unknown",
+          "preflop": "unknown",
+          "action": "none"
+        },
+        {
+          "id": "player-4",
+          "name": "HJ opponent",
+          "stack": 200,
+          "active": false,
+          "style": "Unknown",
+          "preflop": "unknown",
+          "action": "none"
+        },
+        {
+          "id": "player-5",
+          "name": "CO opponent",
+          "stack": 200,
+          "active": false,
+          "style": "Unknown",
+          "preflop": "unknown",
+          "action": "none"
+        }
+      ],
+      "dealer": 0,
+      "street": 2,
+      "board": [
+        "Qh",
+        "8d",
+        "2c",
+        "4s",
+        null
+      ],
+      "pot": 30,
+      "toCall": 0,
+      "stack": 200,
+      "committed": 0,
+      "minRaise": 2,
+      "smallBlind": 1,
+      "bigBlind": 2,
+      "aggressor": false,
+      "currency": "USD",
+      "example": false
+    }
+  },
+  {
+    "id": "P26",
+    "spot": "BTN AA with $0.75/$1.50 stakes, cash sizes must fit $0.25 chips",
+    "vs": [
+      [
+        "CO",
+        "22+,A2s+,K7s+,Q9s+,J9s+,T8s+,98s,87s,76s,65s,A9o+,KTo+,QTo+,JTo"
+      ],
+      [
+        "BB",
+        "22-JJ,A2s-AQs,K2s-KQs,Q5s+,J7s+,T7s+,97s+,86s+,75s+,64s+,54s,A2o-AJo,K7o+,Q8o+,J8o+,T8o+,98o,87o"
+      ]
+    ],
+    "table": {
+      "hero": [
+        "As",
+        "Ad"
+      ],
+      "players": [
+        {
+          "id": "player-1",
+          "name": "SB opponent",
+          "stack": 200,
+          "active": false,
+          "style": "Unknown",
+          "preflop": "unknown",
+          "action": "none"
+        },
+        {
+          "id": "player-2",
+          "name": "BB opponent",
+          "stack": 200,
+          "active": true,
+          "style": "Regular",
+          "preflop": "called",
+          "action": "none"
+        },
+        {
+          "id": "player-3",
+          "name": "LJ opponent",
+          "stack": 200,
+          "active": false,
+          "style": "Unknown",
+          "preflop": "unknown",
+          "action": "none"
+        },
+        {
+          "id": "player-4",
+          "name": "HJ opponent",
+          "stack": 200,
+          "active": false,
+          "style": "Unknown",
+          "preflop": "unknown",
+          "action": "none"
+        },
+        {
+          "id": "player-5",
+          "name": "CO opponent",
+          "stack": 200,
+          "active": true,
+          "style": "Regular",
+          "preflop": "raised",
+          "action": "none"
+        }
+      ],
+      "dealer": 0,
+      "street": 0,
+      "board": [
+        null,
+        null,
+        null,
+        null,
+        null
+      ],
+      "pot": 11.25,
+      "toCall": 4.5,
+      "stack": 200,
+      "committed": 0,
+      "minRaise": 7.5,
+      "smallBlind": 0.75,
+      "bigBlind": 1.5,
+      "aggressor": false,
+      "currency": "USD",
+      "example": false
+    }
+  },
+  {
+    "id": "R10",
+    "spot": "BTN quads facing bet; user-entered legal minimum is $21, min rounding may undercut",
+    "vs": [
+      [
+        "BB",
+        "77,55,33,75s,KsQs"
+      ]
+    ],
+    "table": {
+      "hero": [
+        "As",
+        "Ad"
+      ],
+      "players": [
+        {
+          "id": "player-1",
+          "name": "SB opponent",
+          "stack": 200,
+          "active": false,
+          "style": "Unknown",
+          "preflop": "unknown",
+          "action": "none"
+        },
+        {
+          "id": "player-2",
+          "name": "BB opponent",
+          "stack": 200,
+          "active": true,
+          "style": "Unknown",
+          "preflop": "called",
+          "action": "bet"
+        },
+        {
+          "id": "player-3",
+          "name": "LJ opponent",
+          "stack": 200,
+          "active": false,
+          "style": "Unknown",
+          "preflop": "unknown",
+          "action": "none"
+        },
+        {
+          "id": "player-4",
+          "name": "HJ opponent",
+          "stack": 200,
+          "active": false,
+          "style": "Unknown",
+          "preflop": "unknown",
+          "action": "none"
+        },
+        {
+          "id": "player-5",
+          "name": "CO opponent",
+          "stack": 200,
+          "active": false,
+          "style": "Unknown",
+          "preflop": "unknown",
+          "action": "none"
+        }
+      ],
+      "dealer": 0,
+      "street": 3,
+      "board": [
+        "Ah",
+        "Ac",
+        "7s",
+        "5s",
+        "3d"
+      ],
+      "pot": 14,
+      "toCall": 7,
+      "stack": 200,
+      "committed": 0,
+      "minRaise": 21,
+      "smallBlind": 2,
+      "bigBlind": 4,
+      "aggressor": false,
+      "currency": "USD",
+      "example": false
+    }
+  },
+  {
+    "id": "R11",
+    "spot": "BTN nuts, smaller legal minimum in short-all-in stacking context",
+    "vs": [
+      [
+        "BB",
+        "QsTs,Ts9s,9s7s,7s6s,6s5s,5s4s,88,44,33,22,65s,A5s"
+      ]
+    ],
+    "table": {
+      "hero": [
+        "As",
+        "Js"
+      ],
+      "players": [
+        {
+          "id": "player-1",
+          "name": "SB opponent",
+          "stack": 200,
+          "active": false,
+          "style": "Unknown",
+          "preflop": "unknown",
+          "action": "none"
+        },
+        {
+          "id": "player-2",
+          "name": "BB opponent",
+          "stack": 200,
+          "active": true,
+          "style": "Tight",
+          "preflop": "called",
+          "action": "bet"
+        },
+        {
+          "id": "player-3",
+          "name": "LJ opponent",
+          "stack": 200,
+          "active": false,
+          "style": "Unknown",
+          "preflop": "unknown",
+          "action": "none"
+        },
+        {
+          "id": "player-4",
+          "name": "HJ opponent",
+          "stack": 200,
+          "active": false,
+          "style": "Unknown",
+          "preflop": "unknown",
+          "action": "none"
+        },
+        {
+          "id": "player-5",
+          "name": "CO opponent",
+          "stack": 200,
+          "active": false,
+          "style": "Unknown",
+          "preflop": "unknown",
+          "action": "none"
+        }
+      ],
+      "dealer": 0,
+      "street": 3,
+      "board": [
+        "Ks",
+        "8s",
+        "2d",
+        "4h",
+        "3s"
+      ],
+      "pot": 45,
+      "toCall": 20,
+      "stack": 43,
+      "committed": 0,
+      "minRaise": 40,
+      "smallBlind": 1,
+      "bigBlind": 2,
+      "aggressor": false,
+      "currency": "USD",
+      "example": false
+    }
+  },
+  {
+    "id": "T06",
+    "spot": "9m seven opponents to turn, preflop limped, pot checks around",
+    "vs": [
+      [
+        "SB",
+        "22-JJ,A2s-AJs,K2s-KJs,Q5s+,J7s+,T7s+,97s+,86s+,75s+,64s+,54s,A2o-AJo,K7o+,Q8o+,J8o+,T8o+,98o,87o"
+      ],
+      [
+        "BB",
+        "22-JJ,A2s-AJs,K2s-KJs,Q5s+,J7s+,T7s+,97s+,86s+,75s+,64s+,54s,A2o-AJo,K7o+,Q8o+,J8o+,T8o+,98o,87o"
+      ],
+      [
+        "UTG",
+        "22-JJ,A2s-AJs,K2s-KJs,Q5s+,J7s+,T7s+,97s+,86s+,75s+,64s+,54s,A2o-AJo,K7o+,Q8o+,J8o+,T8o+,98o,87o"
+      ],
+      [
+        "UTG+1",
+        "22-JJ,A2s-AJs,K2s-KJs,Q5s+,J7s+,T7s+,97s+,86s+,75s+,64s+,54s,A2o-AJo,K7o+,Q8o+,J8o+,T8o+,98o,87o"
+      ],
+      [
+        "UTG+2",
+        "22-JJ,A2s-AJs,K2s-KJs,Q5s+,J7s+,T7s+,97s+,86s+,75s+,64s+,54s,A2o-AJo,K7o+,Q8o+,J8o+,T8o+,98o,87o"
+      ],
+      [
+        "LJ",
+        "22-JJ,A2s-AJs,K2s-KJs,Q5s+,J7s+,T7s+,97s+,86s+,75s+,64s+,54s,A2o-AJo,K7o+,Q8o+,J8o+,T8o+,98o,87o"
+      ],
+      [
+        "HJ",
+        "22-JJ,A2s-AJs,K2s-KJs,Q5s+,J7s+,T7s+,97s+,86s+,75s+,64s+,54s,A2o-AJo,K7o+,Q8o+,J8o+,T8o+,98o,87o"
+      ]
+    ],
+    "table": {
+      "hero": [
+        "As",
+        "Qs"
+      ],
+      "players": [
+        {
+          "id": "player-1",
+          "name": "SB opponent",
+          "stack": 200,
+          "active": true,
+          "style": "Recreational",
+          "preflop": "limped",
+          "action": "checked"
+        },
+        {
+          "id": "player-2",
+          "name": "BB opponent",
+          "stack": 200,
+          "active": true,
+          "style": "Recreational",
+          "preflop": "limped",
+          "action": "checked"
+        },
+        {
+          "id": "player-3",
+          "name": "UTG opponent",
+          "stack": 200,
+          "active": true,
+          "style": "Recreational",
+          "preflop": "limped",
+          "action": "checked"
+        },
+        {
+          "id": "player-4",
+          "name": "UTG+1 opponent",
+          "stack": 200,
+          "active": true,
+          "style": "Recreational",
+          "preflop": "limped",
+          "action": "checked"
+        },
+        {
+          "id": "player-5",
+          "name": "UTG+2 opponent",
+          "stack": 200,
+          "active": true,
+          "style": "Recreational",
+          "preflop": "limped",
+          "action": "checked"
+        },
+        {
+          "id": "player-6",
+          "name": "LJ opponent",
+          "stack": 200,
+          "active": true,
+          "style": "Recreational",
+          "preflop": "limped",
+          "action": "checked"
+        },
+        {
+          "id": "player-7",
+          "name": "HJ opponent",
+          "stack": 200,
+          "active": true,
+          "style": "Recreational",
+          "preflop": "limped",
+          "action": "checked"
+        },
+        {
+          "id": "player-8",
+          "name": "CO opponent",
+          "stack": 200,
+          "active": false,
+          "style": "Unknown",
+          "preflop": "unknown",
+          "action": "none"
+        }
+      ],
+      "dealer": 0,
+      "street": 2,
+      "board": [
+        "Qh",
+        "8s",
+        "6s",
+        "2d",
+        null
+      ],
+      "pot": 16,
+      "toCall": 0,
+      "stack": 200,
+      "committed": 0,
+      "minRaise": 2,
+      "smallBlind": 1,
+      "bigBlind": 2,
+      "aggressor": false,
+      "currency": "USD",
+      "example": false
+    }
+  },
+  {
+    "id": "F10",
+    "spot": "6m four-way flop after 3-bet, tight callers, TPTK",
+    "vs": [
+      [
+        "SB",
+        "88-QQ,AQs,AKs,KQs"
+      ],
+      [
+        "BB",
+        "88-QQ,AQs,AKs,KQs"
+      ],
+      [
+        "LJ",
+        "88-QQ,AQs,AKs,KQs"
+      ]
+    ],
+    "table": {
+      "hero": [
+        "As",
+        "Kh"
+      ],
+      "players": [
+        {
+          "id": "player-1",
+          "name": "SB opponent",
+          "stack": 200,
+          "active": true,
+          "style": "Tight",
+          "preflop": "called",
+          "action": "checked"
+        },
+        {
+          "id": "player-2",
+          "name": "BB opponent",
+          "stack": 200,
+          "active": true,
+          "style": "Tight",
+          "preflop": "called",
+          "action": "checked"
+        },
+        {
+          "id": "player-3",
+          "name": "LJ opponent",
+          "stack": 200,
+          "active": true,
+          "style": "Tight",
+          "preflop": "called",
+          "action": "checked"
+        },
+        {
+          "id": "player-4",
+          "name": "HJ opponent",
+          "stack": 200,
+          "active": false,
+          "style": "Unknown",
+          "preflop": "unknown",
+          "action": "none"
+        },
+        {
+          "id": "player-5",
+          "name": "CO opponent",
+          "stack": 200,
+          "active": false,
+          "style": "Unknown",
+          "preflop": "unknown",
+          "action": "none"
+        }
+      ],
+      "dealer": 0,
+      "street": 1,
+      "board": [
+        "Kc",
+        "8s",
+        "7s",
+        null,
+        null
+      ],
+      "pot": 68,
+      "toCall": 0,
+      "stack": 200,
+      "committed": 0,
+      "minRaise": 2,
+      "smallBlind": 1,
+      "bigBlind": 2,
+      "aggressor": false,
+      "currency": "USD",
+      "example": false
+    }
+  },
+  {
+    "id": "P27",
+    "spot": "3-way to hero at 200 BB after a $5.10 live straddle; legal minimum $10.20",
+    "vs": [
+      [
+        "LJ",
+        "*"
+      ],
+      [
+        "BB",
+        "*"
+      ]
+    ],
+    "table": {
+      "hero": [
+        "As",
+        "Ad"
+      ],
+      "players": [
+        {
+          "id": "player-1",
+          "name": "SB opponent",
+          "stack": 200,
+          "active": false,
+          "style": "Unknown",
+          "preflop": "unknown",
+          "action": "none"
+        },
+        {
+          "id": "player-2",
+          "name": "BB opponent",
+          "stack": 200,
+          "active": true,
+          "style": "Regular",
+          "preflop": "unknown",
+          "action": "none"
+        },
+        {
+          "id": "player-3",
+          "name": "LJ opponent",
+          "stack": 200,
+          "active": true,
+          "style": "Regular",
+          "preflop": "unknown",
+          "action": "none"
+        },
+        {
+          "id": "player-4",
+          "name": "HJ opponent",
+          "stack": 200,
+          "active": false,
+          "style": "Unknown",
+          "preflop": "unknown",
+          "action": "none"
+        },
+        {
+          "id": "player-5",
+          "name": "CO opponent",
+          "stack": 200,
+          "active": false,
+          "style": "Unknown",
+          "preflop": "unknown",
+          "action": "none"
+        }
+      ],
+      "dealer": 0,
+      "street": 0,
+      "board": [
+        null,
+        null,
+        null,
+        null,
+        null
+      ],
+      "pot": 8.1,
+      "toCall": 5.1,
+      "stack": 200,
+      "committed": 0,
+      "minRaise": 10.2,
+      "smallBlind": 1,
+      "bigBlind": 2,
+      "aggressor": false,
+      "currency": "USD",
+      "example": false
+    }
+  },
+  {
+    "id": "P28",
+    "spot": "6m 3-bet from the BB vs BTN open with AA, absolute OOP sizing control",
+    "vs": [
+      [
+        "BTN",
+        "22+,A2s+,K2s+,Q5s+,J7s+,T7s+,97s+,86s+,75s+,65s,54s,A2o+,K8o+,Q9o+,J9o+,T9o"
+      ]
+    ],
+    "table": {
+      "hero": [
+        "As",
+        "Ah"
+      ],
+      "players": [
+        {
+          "id": "player-1",
+          "name": "LJ opponent",
+          "stack": 200,
+          "active": false,
+          "style": "Unknown",
+          "preflop": "unknown",
+          "action": "none"
+        },
+        {
+          "id": "player-2",
+          "name": "HJ opponent",
+          "stack": 200,
+          "active": false,
+          "style": "Unknown",
+          "preflop": "unknown",
+          "action": "none"
+        },
+        {
+          "id": "player-3",
+          "name": "CO opponent",
+          "stack": 200,
+          "active": false,
+          "style": "Unknown",
+          "preflop": "unknown",
+          "action": "none"
+        },
+        {
+          "id": "player-4",
+          "name": "BTN opponent",
+          "stack": 200,
+          "active": true,
+          "style": "Regular",
+          "preflop": "raised",
+          "action": "none"
+        },
+        {
+          "id": "player-5",
+          "name": "SB opponent",
+          "stack": 200,
+          "active": false,
+          "style": "Unknown",
+          "preflop": "unknown",
+          "action": "none"
+        }
+      ],
+      "dealer": 4,
+      "street": 0,
+      "board": [
+        null,
+        null,
+        null,
+        null,
+        null
+      ],
+      "pot": 8,
+      "toCall": 3,
+      "stack": 200,
+      "committed": 2,
+      "minRaise": 6,
+      "smallBlind": 1,
+      "bigBlind": 2,
+      "aggressor": false,
+      "currency": "USD",
+      "example": false
+    }
+  },
+  {
+    "id": "P29",
+    "spot": "6m regular BB squeezes $48 after CO open and BTN call; BTN JJ with 100 BB",
+    "vs": [
+      [
+        "BB",
+        "QQ+,AKs,AKo,A5s:0.5"
+      ]
+    ],
+    "table": {
+      "hero": [
+        "Js",
+        "Jd"
+      ],
+      "players": [
+        {
+          "id": "player-1",
+          "name": "SB opponent",
+          "stack": 200,
+          "active": false,
+          "style": "Unknown",
+          "preflop": "unknown",
+          "action": "none"
+        },
+        {
+          "id": "player-2",
+          "name": "BB opponent",
+          "stack": 200,
+          "active": true,
+          "style": "Regular",
+          "preflop": "threeBet",
+          "action": "none"
+        },
+        {
+          "id": "player-3",
+          "name": "LJ opponent",
+          "stack": 200,
+          "active": false,
+          "style": "Unknown",
+          "preflop": "unknown",
+          "action": "none"
+        },
+        {
+          "id": "player-4",
+          "name": "HJ opponent",
+          "stack": 200,
+          "active": false,
+          "style": "Unknown",
+          "preflop": "unknown",
+          "action": "none"
+        },
+        {
+          "id": "player-5",
+          "name": "CO opponent",
+          "stack": 200,
+          "active": false,
+          "style": "Unknown",
+          "preflop": "unknown",
+          "action": "none"
+        }
+      ],
+      "dealer": 0,
+      "street": 0,
+      "board": [
+        null,
+        null,
+        null,
+        null,
+        null
+      ],
+      "pot": 55,
+      "toCall": 43,
+      "stack": 200,
+      "committed": 5,
+      "minRaise": 86,
+      "smallBlind": 1,
+      "bigBlind": 2,
+      "aggressor": false,
+      "currency": "USD",
+      "example": false
+    }
+  },
+  {
+    "id": "R12",
+    "spot": "Same exact river and action model as R02, but quarter-pot sizing",
+    "vs": [
+      [
+        "BB",
+        "99,88,44,22,K9s,K8s,K4s,98s,JTs:0.4,QJs:0.4,T7s:0.4,76s:0.4,65s:0.4,75s:0.4"
+      ]
+    ],
+    "table": {
+      "hero": [
+        "As",
+        "5d"
+      ],
+      "players": [
+        {
+          "id": "player-1",
+          "name": "SB opponent",
+          "stack": 200,
+          "active": false,
+          "style": "Unknown",
+          "preflop": "unknown",
+          "action": "none"
+        },
+        {
+          "id": "player-2",
+          "name": "BB opponent",
+          "stack": 200,
+          "active": true,
+          "style": "Aggressive",
+          "preflop": "called",
+          "action": "bet"
+        },
+        {
+          "id": "player-3",
+          "name": "LJ opponent",
+          "stack": 200,
+          "active": false,
+          "style": "Unknown",
+          "preflop": "unknown",
+          "action": "none"
+        },
+        {
+          "id": "player-4",
+          "name": "HJ opponent",
+          "stack": 200,
+          "active": false,
+          "style": "Unknown",
+          "preflop": "unknown",
+          "action": "none"
+        },
+        {
+          "id": "player-5",
+          "name": "CO opponent",
+          "stack": 200,
+          "active": false,
+          "style": "Unknown",
+          "preflop": "unknown",
+          "action": "none"
+        }
+      ],
+      "dealer": 0,
+      "street": 3,
+      "board": [
+        "Kc",
+        "9s",
+        "8d",
+        "4h",
+        "2c"
+      ],
+      "pot": 50,
+      "toCall": 10,
+      "stack": 200,
+      "committed": 0,
+      "minRaise": 20,
+      "smallBlind": 1,
+      "bigBlind": 2,
+      "aggressor": false,
+      "currency": "USD",
+      "example": false
+    }
+  },
+  {
+    "id": "R13",
+    "spot": "Same hand and range as short-stack R06, with excess wager removed from principle pot",
+    "vs": [
+      [
+        "BB",
+        "99,66,44,22,AA,KK,QQ,J9s,J6s,96s:0.5,T8s:0.5,87s:0.5,T7s:0.25"
+      ]
+    ],
+    "table": {
+      "hero": [
+        "As",
+        "Jd"
+      ],
+      "players": [
+        {
+          "id": "player-1",
+          "name": "SB opponent",
+          "stack": 200,
+          "active": false,
+          "style": "Unknown",
+          "preflop": "unknown",
+          "action": "none"
+        },
+        {
+          "id": "player-2",
+          "name": "BB opponent",
+          "stack": 200,
+          "active": true,
+          "style": "Aggressive",
+          "preflop": "called",
+          "action": "bet"
+        },
+        {
+          "id": "player-3",
+          "name": "LJ opponent",
+          "stack": 200,
+          "active": false,
+          "style": "Unknown",
+          "preflop": "unknown",
+          "action": "none"
+        },
+        {
+          "id": "player-4",
+          "name": "HJ opponent",
+          "stack": 200,
+          "active": false,
+          "style": "Unknown",
+          "preflop": "unknown",
+          "action": "none"
+        },
+        {
+          "id": "player-5",
+          "name": "CO opponent",
+          "stack": 200,
+          "active": false,
+          "style": "Unknown",
+          "preflop": "unknown",
+          "action": "none"
+        }
+      ],
+      "dealer": 0,
+      "street": 3,
+      "board": [
+        "Jh",
+        "9d",
+        "6s",
+        "4c",
+        "2h"
+      ],
+      "pot": 60,
+      "toCall": 20,
+      "stack": 20,
+      "committed": 0,
+      "minRaise": 40,
+      "smallBlind": 1,
+      "bigBlind": 2,
+      "aggressor": false,
+      "currency": "USD",
+      "example": false
+    }
+  },
+  {
+    "id": "F11",
+    "spot": "6m BB checks rainbow 952; BTN different than the flop case with position and range advantage",
+    "vs": [
+      [
+        "BB",
+        "22-JJ,A2s-AQs,K2s-KQs,Q5s+,J7s+,T7s+,97s+,86s+,75s+,64s+,54s,A2o-AJo,K7o+,Q8o+,J8o+,T8o+,98o,87o"
+      ]
+    ],
+    "table": {
+      "hero": [
+        "As",
+        "Kd"
+      ],
+      "players": [
+        {
+          "id": "player-1",
+          "name": "SB opponent",
+          "stack": 200,
+          "active": false,
+          "style": "Unknown",
+          "preflop": "unknown",
+          "action": "none"
+        },
+        {
+          "id": "player-2",
+          "name": "BB opponent",
+          "stack": 200,
+          "active": true,
+          "style": "Regular",
+          "preflop": "called",
+          "action": "checked"
+        },
+        {
+          "id": "player-3",
+          "name": "LJ opponent",
+          "stack": 200,
+          "active": false,
+          "style": "Unknown",
+          "preflop": "unknown",
+          "action": "none"
+        },
+        {
+          "id": "player-4",
+          "name": "HJ opponent",
+          "stack": 200,
+          "active": false,
+          "style": "Unknown",
+          "preflop": "unknown",
+          "action": "none"
+        },
+        {
+          "id": "player-5",
+          "name": "CO opponent",
+          "stack": 200,
+          "active": false,
+          "style": "Unknown",
+          "preflop": "unknown",
+          "action": "none"
+        }
+      ],
+      "dealer": 0,
+      "street": 1,
+      "board": [
+        "9h",
+        "5c",
+        "2d",
+        null,
+        null
+      ],
+      "pot": 11,
+      "toCall": 0,
+      "stack": 200,
+      "committed": 0,
+      "minRaise": 2,
+      "smallBlind": 1,
+      "bigBlind": 2,
+      "aggressor": true,
+      "currency": "USD",
+      "example": false
+    }
+  },
+  {
+    "id": "P30",
+    "spot": "6m only SB called; BB option with 76s on a regular who limp-folds",
+    "vs": [
+      [
+        "SB",
+        "22-JJ,A2s-AQs,K2s-KQs,Q5s+,J7s+,T7s+,97s+,86s+,75s+,64s+,54s,A2o-AJo,K7o+,Q8o+,J8o+,T8o+,98o,87o"
+      ]
+    ],
+    "table": {
+      "hero": [
+        "7c",
+        "6c"
+      ],
+      "players": [
+        {
+          "id": "player-1",
+          "name": "LJ opponent",
+          "stack": 200,
+          "active": false,
+          "style": "Unknown",
+          "preflop": "unknown",
+          "action": "none"
+        },
+        {
+          "id": "player-2",
+          "name": "HJ opponent",
+          "stack": 200,
+          "active": false,
+          "style": "Unknown",
+          "preflop": "unknown",
+          "action": "none"
+        },
+        {
+          "id": "player-3",
+          "name": "CO opponent",
+          "stack": 200,
+          "active": false,
+          "style": "Unknown",
+          "preflop": "unknown",
+          "action": "none"
+        },
+        {
+          "id": "player-4",
+          "name": "BTN opponent",
+          "stack": 200,
+          "active": false,
+          "style": "Unknown",
+          "preflop": "unknown",
+          "action": "none"
+        },
+        {
+          "id": "player-5",
+          "name": "SB opponent",
+          "stack": 200,
+          "active": true,
+          "style": "Regular",
+          "preflop": "limped",
+          "action": "none"
+        }
+      ],
+      "dealer": 4,
+      "street": 0,
+      "board": [
+        null,
+        null,
+        null,
+        null,
+        null
+      ],
+      "pot": 4,
+      "toCall": 0,
+      "stack": 200,
+      "committed": 2,
+      "minRaise": 2,
+      "smallBlind": 1,
+      "bigBlind": 2,
+      "aggressor": false,
+      "currency": "USD",
+      "example": false
+    }
+  },
+  {
+    "id": "R14",
+    "spot": "9m four-way river facing heavy action from tight players; stress overlapping range rejection",
+    "vs": [
+      [
+        "SB",
+        "99+,AJs+,AQo+"
+      ],
+      [
+        "BB",
+        "99+,AJs+,AQo+"
+      ],
+      [
+        "CO",
+        "99+,AJs+,AQo+"
+      ]
+    ],
+    "table": {
+      "hero": [
+        "2s",
+        "2d"
+      ],
+      "players": [
+        {
+          "id": "player-1",
+          "name": "SB opponent",
+          "stack": 200,
+          "active": true,
+          "style": "Tight",
+          "preflop": "threeBet",
+          "action": "bet"
+        },
+        {
+          "id": "player-2",
+          "name": "BB opponent",
+          "stack": 200,
+          "active": true,
+          "style": "Tight",
+          "preflop": "threeBet",
+          "action": "bet"
+        },
+        {
+          "id": "player-3",
+          "name": "UTG opponent",
+          "stack": 200,
+          "active": false,
+          "style": "Unknown",
+          "preflop": "unknown",
+          "action": "none"
+        },
+        {
+          "id": "player-4",
+          "name": "UTG+1 opponent",
+          "stack": 200,
+          "active": false,
+          "style": "Unknown",
+          "preflop": "unknown",
+          "action": "none"
+        },
+        {
+          "id": "player-5",
+          "name": "UTG+2 opponent",
+          "stack": 200,
+          "active": false,
+          "style": "Unknown",
+          "preflop": "unknown",
+          "action": "none"
+        },
+        {
+          "id": "player-6",
+          "name": "LJ opponent",
+          "stack": 200,
+          "active": false,
+          "style": "Unknown",
+          "preflop": "unknown",
+          "action": "none"
+        },
+        {
+          "id": "player-7",
+          "name": "HJ opponent",
+          "stack": 200,
+          "active": false,
+          "style": "Unknown",
+          "preflop": "unknown",
+          "action": "none"
+        },
+        {
+          "id": "player-8",
+          "name": "CO opponent",
+          "stack": 200,
+          "active": true,
+          "style": "Tight",
+          "preflop": "threeBet",
+          "action": "bet"
+        }
+      ],
+      "dealer": 0,
+      "street": 3,
+      "board": [
+        "3c",
+        "5h",
+        "7c",
+        "Td",
+        "Js"
+      ],
+      "pot": 142,
+      "toCall": 40,
+      "stack": 200,
+      "committed": 0,
+      "minRaise": 80,
+      "smallBlind": 1,
+      "bigBlind": 2,
+      "aggressor": false,
+      "currency": "USD",
+      "example": false
+    }
+  }
+]

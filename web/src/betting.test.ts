@@ -29,11 +29,11 @@ test('R06/R13 remove the uncalled overbet from both pot odds and call EV', () =>
   assert.deepEqual(callPrice(x),{call:20,pot:60,required:.25})
   assert.equal(callPrice({...x,pot:60,toCall:20}).required,.25)
   assert.equal(decide(x,.1389).action,'Fold')
-  assert.ok(callPrice(normalizedTable({...x,street:0,pot:1.5,toCall:2,stack:.4})).required<=.5)
+  assert.ok(callPrice(normalizedTable({...x,street:0,pot:1.5,toCall:2,stack:.4})).required<=.5+1e-9)
 })
 test('P27 minimum floors round up and odd/small blinds use legal denominations', () => {
   const x=t(); x.street=0; x.board=Array(5).fill(null); x.hero=['As','Ad']; x.pot=8.1; x.toCall=5.1; x.minRaise=10.2
-  assert.ok(decide(x).amount>=10.2)
+  assert.ok(decide(x).amount+(normalizedTable(x).committed || 0)>=10.2)
   for(const bb of [7,2.25,1.5,.5,.25,.1,.02]) {
     x.street=1; x.board=['Ah','Ac','7s',null,null]; x.toCall=0; x.bigBlind=bb; x.minRaise=bb; x.pot=.2; x.stack=700; x.players[0].stack=700
     const a=decide(x); assert.ok(a.amount+1e-8>=bb); assert.ok(Math.abs(a.amount/chipStep(bb)-Math.round(a.amount/chipStep(bb)))<1e-6)
@@ -52,6 +52,40 @@ test('X01 street changes reset betting but never discard later review cards', ()
   const x=t(); x.street=3; x.board=['Qh','8c','2s','7d','Jd']; x.toCall=8; x.committed=4; x.players[0].action='bet'; x.players[0].committed=12
   const flop=moveStreet(x,1); assert.equal(flop.toCall,0); assert.equal(flop.committed,0); assert.equal(flop.players[0].committed,0); assert.equal(flop.players[0].action,'none')
   assert.deepEqual(moveStreet(flop,3).board,x.board); assert.equal(validTable(flop),true)
+  assert.equal(moveStreet(x,3),x); assert.equal(moveStreet(x,3).toCall,8)
+  assert.equal(flop.bettingConfirmed,false)
+})
+test('native latest: funded opponents preserve the full BB after a short post; only all-ins do not',()=>{
+  const x=t();x.street=0;x.board=Array(5).fill(null);x.pot=0;x.toCall=0;x.committed=0;
+  x.players=[{...x.players[0],committed:0,stack:200},{...x.players[0],id:'bb',committed:.4,stack:0}];
+  assert.equal(normalizedTable(x).toCall,2);assert.equal(normalizedTable(x).pot,1.4);
+  x.players=[{...x.players[0],committed:.4,stack:0}];
+  assert.equal(normalizedTable(x).toCall,0);assert.equal(normalizedTable(x).pot,1.4);
+  x.players[0].committed=0;x.players[0].stack=200;
+  assert.equal(normalizedTable(x).pot,3);assert.equal(normalizedTable(x).toCall,1)
+})
+test('native latest: an unentered bettor who was raised does not inflate the entered pot',()=>{
+  const x=t();x.pot=45;x.toCall=30;x.players=[{...x.players[0],action:'bet',committed:0},{...x.players[0],id:'raiser',action:'raised',committed:30}];
+  assert.equal(normalizedTable(x).pot,45)
+})
+test('native latest: a short opponent does not lower the legal full raise; uncalled chips are disclosed',()=>{
+  const x=t();x.pot=60;x.toCall=40;x.players[0].committed=40;x.players[0].stack=10;
+  assert.equal(bettingLimits(normalizedTable(x)).minimum,80);
+  assert.equal(decide(x).amount,80);assert.match(decide(x).reason,/all-in.*uncalled/)
+  x.committed=20;x.toCall=20;x.minRaise=80;
+  assert.equal(bettingLimits(normalizedTable(x)).minimum,80)
+})
+test('native latest: negligible all-in residue cannot reopen raising, and set-mining uses effective stacks',()=>{
+  const x=t();x.toCall=20;x.players[0].committed=20;x.players[0].stack=1e-7;
+  assert.equal(bettingLimits(normalizedTable(x)).canRaise,false);
+  x.street=0;x.board=Array(5).fill(null);x.hero=['2s','2h'];x.stack=200;x.pot=100;x.toCall=10;x.committed=1;
+  x.players[0]={...x.players[0],preflop:'threeBet',committed:11,stack:1};
+  assert.equal(bettingLimits(normalizedTable(x)).effectiveStack,11);assert.equal(decide(x,.2).action,'Fold')
+})
+test('ten seats retain unique positions and remain restorable',()=>{
+  const x=t();x.players=Array.from({length:9},(_,i)=>({...x.players[0],id:String(i)}));
+  assert.equal(new Set(Array.from({length:10},(_,i)=>seatPosition(x,i))).size,10);
+  assert.equal(validTable(x),true)
 })
 test('paired/trip flops cannot crash and completed all-in hands stay saveable', () => {
   const x=t(); x.toCall=0

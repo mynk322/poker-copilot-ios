@@ -1,10 +1,11 @@
-/** Port of PokerEngine's range and decision model. Keep in sync with the Swift package.
- * The shared evaluator-generated 169-class ordering is from PreflopRanking.swift.
- * Supported inputs map 1:1; Monte Carlo values differ only by sampling error.
+/** PokerEngine's heuristic model, plus explicit ranges and conservative guards
+ * for histories a single action label cannot represent. The 169-class ordering
+ * is from PreflopRanking.swift, not a solver-generated opening chart.
  */
-import { evaluate } from "./engine";
+import { evaluate } from "./evaluator";
 import { bettingLimits, callPrice, chipStep, normalizedTable } from "./betting";
-import { seatPosition } from "./types";
+import { parseRange } from './ranges';
+import { money, seatPosition } from "./types";
 import type { Player, Style, TableState } from "./types";
 
 const ordering =
@@ -54,6 +55,7 @@ const starts = counts.map((_, i) =>
 const percentiles = Object.fromEntries(
   ordering.map((c, i) => [c, (starts[i] + counts[i]) / 1326]),
 );
+const opens: Record<string, number> = {UTG:.12,'UTG+1':.14,'UTG+2':.16,'UTG+3':.18,LJ:.19,HJ:.23,CO:.29,BTN:.45,SB:.38,BB:1};
 const profiles: Record<
   Style,
   { vpip: number; pfr: number; three: number; bet: number; continues: number }
@@ -95,6 +97,7 @@ export function drawInfo(hero: number[], board: number[]) {
           if (cards.includes(c)) return false;
           const next = category([...cards, c]),
             boardNext = category([...board, c]);
+          if ((flush || completes > 0) && next < 4) return false;
           if (next <= made || next <= boardNext) return false;
           if (next === 1) {
             const pair = rank(
@@ -171,11 +174,13 @@ export function opponentRange(
   const p = profiles[player.style],
     action = player.preflop || "unknown",
     pos = seatPosition(table, seat);
+  const known = new Set([...hero, ...board]);
+  if (player.range?.trim()) return parseRange(player.range).filter(c => !known.has(c.a) && !known.has(c.b));
   const fraction =
     action === "threeBet"
       ? p.three
       : action === "raised"
-        ? p.pfr
+        ? Math.min(1, p.pfr * Math.min(table.players.length === 1 && pos === 'BTN' && seatPosition(table) === 'BB' && player.active ? .8 : opens[pos], .8) / .2)
         : action === "unknown" && ["SB", "BB"].includes(pos)
           ? 1
           : p.vpip;
@@ -190,8 +195,7 @@ export function opponentRange(
           : 1),
     ]),
   );
-  const known = new Set([...hero, ...board]),
-    combos: Combo[] = [];
+  const combos: Combo[] = [];
   const nativeOrder = Array.from({ length: 52 }, (_, i) => (i % 13) * 4 + 'shcd'.indexOf('cdhs'[Math.floor(i / 13)]));
   for (let ai = 0; ai < 52; ai++)
     for (let bi = ai + 1; bi < 52; bi++) {
@@ -213,7 +217,14 @@ export function opponentRange(
   const continued = board.length >= 4 && player.style !== "Recreational"
     ? narrow(combos, board, board.length === 4 ? 0.85 : 0.75)
     : combos;
-  return keep === 1 ? continued : narrow(continued, board, keep);
+  const value = keep === 1 ? continued : narrow(continued, board, keep);
+  if (board.length !== 5 || !['bet','raised'].includes(player.action || '')) return value;
+  const share = Math.min(.4,.1+p.bet*.4) * (player.action === 'raised' ? .5 : 1);
+  let missing = value.reduce((sum,c)=>sum+c.weight,0)*share/(1-share);
+  const included = new Set(value.map(c=>[c.a,c.b].sort((a,b)=>a-b).join(':')));
+  const extra = combos.filter(c=>!included.has([c.a,c.b].sort((a,b)=>a-b).join(':'))).sort((a,b)=>evaluate([...board,a.a,a.b])-evaluate([...board,b.a,b.b]));
+  for(const c of extra) { if(missing<=0) break; const weight=Math.min(missing,c.weight); value.push({...c,weight}); missing-=weight; }
+  return value;
 }
 export function decision(
   table: TableState,
@@ -238,6 +249,7 @@ export function decision(
     "UTG",
     "UTG+1",
     "UTG+2",
+    "UTG+3",
     "LJ",
     "HJ",
     "CO",
@@ -264,10 +276,11 @@ export function decision(
   const raise = (target: number, reason: string) => {
     if (!limits.canRaise) return table.toCall > 0 ? callNow("No legal raise can be called at these effective stacks; call only if the price is right.") : result("Check", 0, "Nobody can call a legal bet at these effective stacks.");
     const floor = limits.minimum < limits.all ? roundUp(limits.minimum) : limits.minimum;
-    const total = Math.min(limits.maximum, Math.max(round(target), floor));
+    const cap=limits.maximum>=limits.all ? limits.all : Math.max(floor,Math.floor(limits.maximum/chip+1e-9)*chip);
+    const total = Math.min(cap, Math.max(round(target), floor));
     if (total < floor) return table.toCall > 0 ? callNow("No full legal raise fits the effective stack.") : result("Check", 0, "No full legal bet fits the effective stack.");
     const amount = total - committed;
-    const why = total < limits.all && total >= limits.maximum ? reason + " Capped at what the deepest opponent can match." : reason;
+    const why = total > limits.deepest ? reason+` The opponent is all-in at ${money(table,limits.deepest)}; chips above that are uncalled and returned. The displayed size preserves the full legal minimum.` : total < limits.all && total >= cap ? reason + " Capped at what the deepest opponent can match." : reason;
     return limits.maximum >= limits.all && amount >= table.stack * 0.7
       ? result("All-in", table.stack, reason)
       : result(currentBet === 0 ? "Bet" : "Raise", amount, why);
@@ -283,17 +296,22 @@ export function decision(
       connector =
         hero[0] % 4 === hero[1] % 4 &&
         Math.abs(rank(hero[0]) - rank(hero[1])) <= 2;
+    const playable = hero[0]%4===hero[1]%4 ? pct*(connector ? .6 : .85) : pct;
+    const committing = table.toCall >= table.stack*.5;
     const limpers = opponents.filter((p) => p.preflop === "limped").length,
-      three = opponents.find((p) => p.preflop === "threeBet"),
+      three = opponents.find((p) => ['threeBet','fourBet','squeeze'].includes(p.preflop || '')),
       raiser = opponents.find((p) => p.preflop === "raised");
     if (three && table.toCall > 0) {
       const premium = 0.026 + profiles[three.style].three * 0.1;
-      if (pct <= premium)
+      const reraisers = opponents.filter(p=>['threeBet','fourBet','squeeze'].includes(p.preflop || '')).length;
+      const need = required+(reraisers>1 ? .05 : 0);
+      if (pct <= premium && equity >= .58 && reraisers===1 && !['fourBet','squeeze'].includes(three.preflop || ''))
         return raise(currentBet * 2.3, "A premium hand: re-raise for value.");
+      if(committing && equity>=need) return callNow('The call commits most of your stack; estimated equity covers the contestable price.');
       if (
         (pct <= 0.065 + profiles[three.style].three * 0.15 &&
-          table.toCall <= table.stack * 0.25) ||
-        (pair && table.toCall * 20 <= table.stack)
+          table.toCall <= table.stack * 0.25 && equity>=need) ||
+        (pair && reraisers===1 && table.toCall * 20 <= limits.effectiveStack)
       )
         return callNow(
           "Strong enough to continue against the re-raise with these stacks.",
@@ -302,8 +320,8 @@ export function decision(
     }
     if (raiser) {
       const p = profiles[raiser.style],
-        valueCut = Math.max(0.025, p.pfr * 0.22);
-      if (pct <= valueCut)
+        valueCut = Math.max(0.025, p.pfr * 0.22, pos==='SB' && raiser.style==='Aggressive' && seatPosition(table,table.players.indexOf(raiser)+1)==='BTN' ? .07 : 0);
+      if (pct <= valueCut && equity >= .55)
         return raise(
           currentBet * (inPosition ? 3 : 3.8) +
             opponents.filter((p) => p.preflop === "called").length * currentBet,
@@ -315,9 +333,11 @@ export function decision(
       );
       if (table.toCall > table.stack * 0.1) callCut *= 0.6;
       if (
-        (pct <= callCut && equity + 0.04 >= required) ||
-        (pair && table.toCall * 15 <= table.stack) ||
-        (connector && inPosition && table.toCall * 20 <= table.stack && n >= 2)
+        (playable <= callCut && equity + 0.04 >= required) ||
+        (committing && equity>=required) ||
+        (pos==='BB' && table.toCall<=table.stack*.1 && equity>=required+.06) ||
+        (pair && table.toCall * 15 <= limits.effectiveStack) ||
+        (connector && inPosition && table.toCall * 20 <= limits.effectiveStack && n >= 2)
       )
         return callNow(
           "This hand can continue against the raise at the current price and stack depth.",
@@ -333,27 +353,16 @@ export function decision(
             "A strong hand: raise for value and take the lead.",
           )
         : result("Check", 0, "Check your option and see a free flop.");
-    const opens: Record<string, number> = {
-      UTG: 0.12,
-      "UTG+1": 0.14,
-      "UTG+2": 0.16,
-      LJ: 0.19,
-      HJ: 0.23,
-      CO: 0.29,
-      BTN: 0.45,
-      SB: 0.38,
-      BB: 1,
-    };
-    let openCut = opens[pos] - 0.03 * limpers;
+    let openCut = (table.players.length===1 && pos==='BTN' ? .8 : opens[pos]) - 0.03 * limpers;
     if ((table.stack + committed) / bb < 25) openCut *= 0.8;
     openCut = Math.max(0.06, openCut);
-    if (pct <= openCut)
+    if (playable <= openCut)
       return raise(
         bb * (limpers === 0 ? (pos === "SB" ? 3 : 2.5) : 3 + limpers),
-        "This starting hand is in your opening range for this position.",
+        limpers ? "Isolate the limpers with a playable starting hand." : "This starting hand fits the model’s opening range for this position.",
       );
     if (
-      (limpers >= 2 && (pair || connector) && pct <= 0.55) ||
+      (limpers >= 2 && (pair || connector) && playable <= 0.55) ||
       (pos === "SB" && limpers >= 1 && pct <= 0.5)
     )
       return callNow(
@@ -370,7 +379,7 @@ export function decision(
     drawing = board.length !== 5;
   if (table.toCall > 0) {
     const implied =
-      drawing && outs >= 8 && (table.pot > 0 ? table.stack / table.pot : 10) > 2
+      drawing && outs >= 8 && (table.pot > 0 ? limits.effectiveStack / table.pot : 10) > 2
         ? board.length === 3
           ? 0.05
           : 0.03
@@ -387,12 +396,13 @@ export function decision(
       board.length === 3 &&
       n === 1 &&
       outs >= 12 &&
+      equity >= .4 &&
       foldsOften &&
-      table.stack > table.toCall * 3
+      limits.effectiveStack > table.toCall * 3
     )
       return raise(
         currentBet + (table.pot + table.toCall) * 0.8,
-        `A big ${outs}-out draw can improve or win the pot with a semi-bluff.`,
+        `A ${outs}-card draw is a semi-bluff candidate, not a mandatory raise. Calling is also reasonable; raising assumes this opponent can fold.`,
       );
     return equity + implied >= required
       ? callNow(
@@ -401,15 +411,17 @@ export function decision(
       : checkFold("Your estimated equity does not cover the price of calling.");
   }
   const valueThreshold = 0.6 * (2 / (n + 1)) ** 0.6 - (stations ? 0.05 : 0);
+  if (drawing && texture.wet && texture.connected && category([...hero,...board])===1 && n===1 && equity<.68)
+    return result('Check',0,'A one-pair hand on this connected board benefits from pot control; checking avoids building a large pot against strong continues.');
   if (equity >= valueThreshold) {
-    let fraction = texture.wet ? 0.7 : 0.45;
-    if (board.length === 5) fraction = 0.65;
-    if (stations) fraction += 0.15;
-    if (n >= 3) fraction += 0.1;
-    if (equity > 0.85 && texture.wet) fraction = Math.max(fraction, 0.75);
+    const edge=Math.max(0,Math.min(1,(equity-valueThreshold)/Math.max(.05,1-valueThreshold)));
+    let fraction = board.length===5 ? .4+.35*edge : (texture.wet ? .55+.2*edge : .33+.25*edge);
+    if (stations) fraction += board.length===5 ? .1 : .15;
+    if (n >= 3 && !stations) fraction -= .08;
+    if (n>=3 && category([...hero,...board])===1 && drawing) fraction=Math.min(fraction,.33);
     return bet(
       table.pot * fraction,
-      texture.wet
+      board.length===5 ? 'Bet for value against worse hands that can call; no draws remain on the river.' : texture.wet
         ? "Bet for value and charge draws on this coordinated board."
         : "Bet for value; weaker hands may call.",
     );
