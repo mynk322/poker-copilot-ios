@@ -134,20 +134,23 @@ extension TableState {
         let position = Position.position(seatsAfterButton: seatsAfterButton(0) ?? 0, players: count)
         let enteredInvestment = heroCommitted ?? 0
         let investment = street == .preflop && enteredInvestment == 0 ? blind(position) : enteredInvestment
-        let opponents = players.enumerated().filter { $0.element.isInHand }.map { index, player in
-            let opponentPosition = Position.position(seatsAfterButton: seatsAfterButton(index + 1) ?? 0, players: count)
+        let seats = players.enumerated().map { index, player in
+            let opponentPosition = seatsAfterButton(index + 1).map { Position.position(seatsAfterButton: $0, players: count) }
             let preflopAction = PreflopAction(rawValue: player.preflopAction ?? "unknown") ?? .unknown
             let entered = player.committed ?? 0
-            let committed = street == .preflop && entered == 0 && preflopAction == .unknown ? blind(opponentPosition) : entered
-            return Opponent(profile: PlayerProfile(style: player.style.engineStyle),
+            let committed = street == .preflop && entered == 0 && preflopAction == .unknown ? opponentPosition.map(blind) ?? 0 : entered
+            let opponent = Opponent(profile: PlayerProfile(style: player.style.engineStyle),
                      position: opponentPosition,
                      preflopAction: preflopAction,
                      streetAction: StreetAction(rawValue: player.streetAction ?? "none") ?? .none,
                      stack: player.stack, committed: committed)
+            let minimumInvestment = committed > 0 ? committed : street == .preflop ? opponentPosition.map(blind) ?? 0 : 0
+            return (isInHand: player.isInHand, opponent: opponent, minimumInvestment: minimumInvestment)
         }
+        let minimumPot = investment + seats.reduce(0) { $0 + $1.minimumInvestment }
         return GameState(hero: hand, board: community,
                          heroPosition: position,
-                         opponents: opponents, pot: pot, toCall: toCall,
+                         opponents: seats.filter(\.isInHand).map(\.opponent), pot: max(pot, minimumPot), toCall: toCall,
                          heroCommitted: investment, heroStack: heroStack, bigBlind: bigBlind,
                          smallBlind: smallBlind, tableSize: count, heroIsPreflopAggressor: heroWasPreflopAggressor ?? false).normalized
     }

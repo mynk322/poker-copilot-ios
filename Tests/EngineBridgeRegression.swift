@@ -74,6 +74,11 @@ struct EngineBridgeRegression {
         table.pot = 2.5
         let shortBlind = table.engineState!
         precondition(shortBlind.toCall == 0.5 && shortBlind.pot == 2.5, "A short all-in blind must not be increased to the full big blind")
+        table.players = [TablePlayer(name: "Small blind", isInHand: false), TablePlayer(name: "Big blind")]
+        table.dealerSeat = 0
+        table.pot = 0
+        let foldedBlind = table.engineState!
+        precondition(foldedBlind.pot == 3 && foldedBlind.opponents.count == 1, "A folded blind stays in the pot, not in the equity calculation")
         print("Engine bridge passed: card codes, future-card isolation, styles/actions, folds, position, amounts, and advice")
     }
 }
