@@ -174,9 +174,9 @@ public struct GameState: Codable, Sendable, Equatable {
         let blind = board.isEmpty ? [bigBlind] : []
         let gap = 1e-6 * max(1, bigBlind)
         let isRaise = { (o: Opponent) in
-            board.isEmpty ? [.raised, .threeBet].contains(o.preflopAction) : o.streetAction == .raised
+            board.isEmpty ? [.raised, .threeBet].contains(o.preflopAction) : [.bet, .raised].contains(o.streetAction)
         }
-        // An all-in call below an entered raise by a player with chips behind was a call for less, which may have
+        // An all-in call below an entered bet or raise by a player with chips behind was a call for less, which may have
         // come after the raise it splits, so it is not a bet level.
         let enteredRaise = opponents.filter { isRaise($0) && $0.stack != 0 }.map(\.committed).max() ?? 0
         let shortCall = { (o: Opponent) in

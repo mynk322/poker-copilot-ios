@@ -275,6 +275,14 @@ final class AdvisorTests: XCTestCase {
         XCTAssertTrue(r.reasons.contains { $0.contains("Nobody left can call a raise") })
     }
 
+    func testShortCallDoesNotSplitTheOpeningBet() {
+        // A bet of 10 and an all-in call for 4: the bet is the last full raise.
+        let state = GameState(hero: HoleCards("AsKd")!, board: Card.parseList("Kc8c2h")!, heroPosition: .button,
+            opponents: [Opponent(streetAction: .bet, committed: 10), Opponent(streetAction: .called, stack: 0, committed: 4)],
+            pot: 34, toCall: 10, heroStack: 200, bigBlind: 2)
+        XCTAssertEqual(state.minimumRaiseTo, 20)
+    }
+
     func testShortAllInLimpDoesNotInflateThePot() {
         // The button limped all-in for 0.5; with no amount entered the 3.50 pot must stand.
         let state = GameState(hero: HoleCards("AsKd")!, heroPosition: .smallBlind,
