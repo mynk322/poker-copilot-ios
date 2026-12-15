@@ -78,7 +78,12 @@ struct TableView: View {
                 case .setup: TableSetupView()
                 case let .cards(hero, index): CardPickerView(isHero: hero, initialIndex: index)
                 case let .player(index): PlayerEditorView(index: index)
-                case .scan: ScanPlaceholderView()
+                case .scan:
+                    #if canImport(CardVision)
+                    ScanView()
+                    #else
+                    ScanPlaceholderView()
+                    #endif
                 }
             }
             .confirmationDialog("Start a new hand?", isPresented: $resetConfirmation, titleVisibility: .visible) {
