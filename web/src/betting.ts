@@ -28,6 +28,16 @@ export function normalizedTable(table: TableState): TableState {
   pot = Math.max(pot, committed + table.players.reduce((sum,p,i)=>sum+(p.committed || (p.active && table.street===0 && ['unknown','limped'].includes(p.preflop || 'unknown') ? inferredCommitment(table,p,i+1,committed+toCall) : 0)),0))
   return {...table, committed, toCall, pot}
 }
+export function repositionTable(table: TableState, dealer: number, players = table.players): TableState {
+  if (dealer === table.dealer && players.length === table.players.length) return {...table, players}
+  const next = {...table, dealer, players, bettingConfirmed: false}
+  if (table.street !== 0) return next
+  const blind = (t: TableState) => seatPosition(t) === 'BB' ? t.bigBlind : seatPosition(t) === 'SB' || (seatPosition(t) === 'BTN' && t.players.length === 1) ? t.smallBlind : 0
+  // A posted blind follows the position; voluntary contributions remain entered.
+  if ((table.committed || 0) !== blind(table)) return next
+  const committed = blind(next)
+  return {...next, committed, toCall: Math.max(0, (table.committed || 0) + table.toCall - committed)}
+}
 export function chipStep(bb: number) {
   return [1, 0.5, 0.25, 0.1, 0.05, 0.01].find(step => step <= bb / 2 + 1e-9 && Math.abs(bb / step - Math.round(bb / step)) < 1e-6) ?? bb / 2
 }

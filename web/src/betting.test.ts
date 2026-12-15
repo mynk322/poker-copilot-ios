@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { bettingLimits, callPrice, chipStep, normalizedTable } from './betting'
+import { bettingLimits, callPrice, chipStep, normalizedTable, repositionTable } from './betting'
 import { decision } from './native-model'
 import { analyze, encode } from './engine'
 import { exampleTable, freshHand, moveStreet, position, seatPosition, tableError } from './types'
@@ -54,6 +54,16 @@ test('only BB checks preflop; HU button posts SB and is last postflop', () => {
   const x=t(); x.street=0; x.board=Array(5).fill(null); x.toCall=0; x.committed=0
   assert.equal(seatPosition(x),'BTN'); assert.equal(position(x),'BTN / SB'); assert.equal(normalizedTable(x).toCall,1); assert.equal(normalizedTable(x).committed,1)
   x.dealer=1; assert.equal(seatPosition(x),'BB'); assert.equal(normalizedTable(x).toCall,0)
+})
+test('rotating the dealer or changing seat count moves inferred blinds but preserves entered raises',()=>{
+  let x=t(); x.street=0; x.toCall=0; x.committed=0; x.dealer=1;
+  x=normalizedTable(x); assert.equal(x.committed,2);
+  const sb=normalizedTable(repositionTable(x,0)); assert.equal(sb.committed,1); assert.equal(sb.toCall,1);
+  assert.equal(normalizedTable(repositionTable(sb,1)).toCall,0);
+  const raised={...x, committed:6,toCall:4};
+  assert.equal(repositionTable(raised,0).committed,6); assert.equal(repositionTable(raised,0).toCall,4);
+  assert.equal(repositionTable(x,0).board,x.board);
+  assert.equal(normalizedTable(repositionTable(sb,0,[...sb.players,{...sb.players[0],id:'extra'}])).committed,0);
 })
 test('X01 street changes reset betting but never discard later review cards', () => {
   const x=t(); x.street=3; x.board=['Qh','8c','2s','7d','Jd']; x.toCall=8; x.committed=4; x.players[0].action='bet'; x.players[0].committed=12

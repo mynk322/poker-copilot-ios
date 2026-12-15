@@ -4,7 +4,7 @@ import {Check,Info,Minus,Plus,ScanLine,LoaderCircle} from "lucide-react";
 import {BOARD_COUNT,PREFLOP_ACTIONS,RANKS,STREET_ACTIONS,STYLES,SUITS,SUIT_NAMES,SYMBOLS,cardName,freshHand,moveStreet,newPlayer,tableError} from "./types";
 import type {Card,TableState} from "./types";
 import {Modal,PlayingCard} from "./components";
-import {normalizedTable} from "./betting";
+import {normalizedTable,repositionTable} from "./betting";
 import {parseRange} from "./ranges";
 const clone=<T,>(v:T):T=>structuredClone(v);
 function EditorFrame({embedded,children,onClose}:{embedded:boolean;children:ReactNode;onClose:()=>void}) {
@@ -343,11 +343,7 @@ export function Setup({
                 aria-label="Remove one player"
                 disabled={draft.players.length === 1}
                 onClick={() =>
-                  setDraft({
-                    ...draft,
-                    players: draft.players.slice(0, -1),
-                    dealer: Math.min(draft.dealer, draft.players.length - 1),
-                  })
+                  setDraft(repositionTable(draft, Math.min(draft.dealer, draft.players.length - 1), draft.players.slice(0, -1)))
                 }
               >
                 <Minus size={16} />
@@ -358,13 +354,7 @@ export function Setup({
                 aria-label="Add one player"
                 disabled={draft.players.length === 9}
                 onClick={() =>
-                  setDraft({
-                    ...draft,
-                    players: [
-                      ...draft.players,
-                      newPlayer(draft.players.length + 1),
-                    ],
-                  })
+                  setDraft(repositionTable(draft, draft.dealer, [...draft.players, newPlayer(draft.players.length + 1)]))
                 }
               >
                 <Plus size={16} />
@@ -376,7 +366,7 @@ export function Setup({
             <select
               value={draft.dealer}
               onChange={(e) =>
-                setDraft({ ...draft, dealer: Number(e.target.value) })
+                setDraft(repositionTable(draft, Number(e.target.value)))
               }
             >
               <option value={0}>You · dealer</option>
@@ -386,6 +376,7 @@ export function Setup({
                 </option>
               ))}
             </select>
+            <small>Changing positions updates posted blinds. Review the amounts before saving.</small>
           </label>
           <div className="player-edit-list">
             {draft.players.map((p, i) => (
