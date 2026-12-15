@@ -16,7 +16,7 @@ let state = GameState(
     pot: 24, toCall: 8, heroStack: 200, bigBlind: 2
 )
 let advice = try await Advisor.recommendAsync(state)   // off the main thread
-advice.headline        // "Raise to 34"
+advice.headline        // e.g. "Raise to 34"; advice.action, advice.amount, advice.potFraction
 advice.equity.equity   // 0.0–1.0, exact when small enough, else seeded Monte Carlo
 advice.requiredEquity  // pot odds
 advice.hand.summary    // "Top pair, Ace kicker"
