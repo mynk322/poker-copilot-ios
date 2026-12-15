@@ -12,6 +12,17 @@ final class EvaluationTests: XCTestCase {
         XCTAssertNil(ModelCards.card(for: "UNKNOWN"))
     }
 
+    func testModelKeepsBelowThresholdDetectionsUncertain() throws {
+        let box = CGRect(x: 0.125, y: 0.25, width: 0.375, height: 0.5)
+        let result = try XCTUnwrap(ModelCards.detection(label: "10D", confidence: 0.15,
+                                                        boundingBox: box, minimumConfidence: 0.8))
+        XCTAssertEqual(result.card?.code, "Td")
+        XCTAssertEqual(result.boundingBox, box)
+        XCTAssertEqual(result.issue, .lowConfidence)
+        XCTAssertNil(ModelCards.detection(label: "10D", confidence: 0.8,
+                                          boundingBox: box, minimumConfidence: 0.8)?.issue)
+    }
+
     func testIdentityOnlyLabelsDoNotRequireBoxesOrCountRepeatedCorners() throws {
         let photo = try JSONDecoder().decode(Photo.self, from: Data("""
             {"image":"photo.jpg","cardIdentities":["Kh","Kh","Ah"]}

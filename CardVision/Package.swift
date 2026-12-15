@@ -9,8 +9,9 @@ let package = Package(
         .executable(name: "CardVisionEval", targets: ["CardVisionEval"])
     ],
     targets: [
-        .target(name: "CardVision"),
+        .target(name: "CardVision", resources: [.copy("Resources/CardDetector.mlpackage")]),
         .executableTarget(name: "CardVisionEval", dependencies: ["CardVision"]),
-        .testTarget(name: "CardVisionTests", dependencies: ["CardVision", "CardVisionEval"])
+        .testTarget(name: "CardVisionTests", dependencies: ["CardVision", "CardVisionEval"],
+                    resources: [.copy("Fixtures/RF100-four-cards.jpg")])
     ]
 )

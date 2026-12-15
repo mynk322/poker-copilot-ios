@@ -1,6 +1,6 @@
 # CardVision
 
-CardVision is a local Swift package for iOS 17 and macOS 14. It scans a poker-table photo on-device with Vision, Core Image, and Core Text. It does not upload or store photos.
+CardVision is a local Swift package for iOS 17 and macOS 14. It scans a poker-table photo on-device with a bundled Core ML card detector and Apple Vision. It does not upload or store photos.
 
 ## Integrate with the app
 
@@ -16,7 +16,7 @@ let boardCodes = result.board.map { $0.issue == nil ? $0.card?.code : nil }
 
 Use the codes (e.g. `As`, `Td`) to bridge to the poker engine. Keep manual edits available and confirm the scan before applying it or requesting betting advice. A detection's `card` is only a suggestion when it has an `issue`; duplicate identities, conflicting corners and unreadable positions should not be auto-filled. Show `unassignedCards` as suggestions to place manually. Unreadable detections can also appear in a row, so preserve their slots instead of shifting later cards. Bounding boxes are unit rectangles with a **bottom-left** origin in the orientation-corrected image. Confidence scores are heuristic, not calibrated probabilities.
 
-Use `scan(data:)` for encoded JPEG/HEIC/PNG (honors embedded orientation), `scan(image:orientation:)` for a CGImage, or `scan(image:)` for a UIImage on iOS. Scans run off the main actor, cap the input's long edge at 1600 pixels, and support task cancellation between Vision operations.
+Use `scan(data:)` for encoded JPEG/HEIC/PNG (honors embedded orientation), `scan(image:orientation:)` for a CGImage, or `scan(image:)` for a UIImage on iOS. All use the bundled detector by default. It is loaded on the first background scan and reused; if loading fails, the scanner falls back to Vision rectangles and corner OCR/glyph recognition. Scans cap the input's long edge at 1600 pixels and support task cancellation between Vision operations.
 
 On iOS, `TablePhotoPicker(onResult:label:)` wraps the system picker and returns a scan result. For camera capture, present `TableCameraCapture(onResult:onCancel:)` in a full-screen cover only if `TableCameraCapture.isAvailable`, then dismiss on either callback. The host app must supply `NSCameraUsageDescription` and handle camera permission; use the photo picker or manual entry when access is unavailable. The system photo picker does not require photo-library-wide permissions.
 
@@ -30,15 +30,20 @@ Run the synthetic photo and unit tests with `swift test --package-path CardVisio
 
 ## Real-photo benchmarks
 
-The default Vision scanner is **not reliable enough to fill in a poker hand automatically**. On these held-out photos, it missed most cards and sometimes accepted an identity not present in the annotations. Use photo results as suggestions and keep manual entry available.
+The bundled SSDLite detector meets the RF100 target, but results on other photo sets are much weaker. **Keep manual entry and confirmation available.** The model is about 18 MB; it preserves detected boxes below the 0.80 acceptance threshold as uncertain suggestions. That threshold was fixed on RF100 validation before the held-out test.
 
-| Held-out photo set | Photos | Card precision / recall | Localization recall | False-card rate | Exact photo | Scan p50 / p95 |
-| --- | ---: | --- | --- | --- | --- | --- |
-| RF100 poker cards | 128 | 64.7% (22/34) / 4.0% (22/545) | 35.6% (194/545) | 35.3% (12/34) | 0/128 | 1,263 / 3,365 ms |
-| Kostadinov (hearts only; identity-only scoring) | 11 | n/a (no accepted predictions) / 0/13 | n/a | n/a | 1/11 (empty annotation) | 833 / 1,522 ms |
-| Wikimedia Commons poker tables | 14 | n/a | n/a | n/a | n/a | 3,291 / 5,793 ms |
+| Held-out photo set | Detector | Card precision / recall | Localization recall | False-card rate | Exact photo | Scan p50 / p95 |
+| --- | --- | --- | --- | --- | --- | --- |
+| RF100 (128 photos) | Vision baseline | 64.7% (22/34) / 4.0% (22/545) | 35.6% (194/545) | 35.3% (12/34) | 0/128 | 1,263 / 3,365 ms |
+| RF100 (128 photos) | Bundled SSDLite | 99.2% (488/492) / 89.5% (488/545) | 98.9% (539/545) | 0.4% (2/492) | 90/128 | 46 / 415 ms |
+| Kostadinov (11 photos; hearts-only labels) | Vision baseline | n/a / 0/13 | n/a | n/a | 1/11 | 833 / 1,522 ms |
+| Kostadinov (11 photos; hearts-only labels) | Bundled SSDLite | 33.3% (3/9) / 23.1% (3/13) | n/a | 66.7% (6/9) | 3/11 | 83 / 532 ms |
+| Wikimedia Commons (14 photos) | Vision baseline | n/a | n/a | n/a | n/a | 3,291 / 5,793 ms |
+| Wikimedia Commons (14 photos) | Bundled SSDLite | n/a | n/a | n/a | n/a | 91 / 593 ms |
 
-The Commons smoke set has sparse labels: exact hole pair **0/1**, exact board **0/1**, and exact visible-player count **1/5** (all five counts estimated; mean absolute error 1.20 people). The earlier, three-label subset scored **0/3** with mean absolute error 1.67 people; the scanner did not change between these measurements. The two newly labeled photos are a historic poker party and a posed publicity shot, so the set does not credibly measure the actual number playing. None of these latency measurements are from an iPhone; they are macOS 26.6.2 VM timings including image decode, recognition and layout, excluding disk reads and model loading. Concurrent workloads can affect them. Glare, occlusion, steep angles, small cards and people outside the frame remain limitations.
+Both scanners scored **0/1** for exact hole pair and **0/1** for exact board on the sparse Commons labels. Kostadinov measures distinct identities, not boxes; cards outside its annotated hearts-only label set can count as false. None of these latency measurements are from an iPhone; they are macOS 26.6.2 VM timings including image decode, recognition and layout, excluding disk reads. Bundled timings include the first image's lazy model load in the sample; concurrent workloads can affect them. Glare, occlusion, steep angles, small cards and people outside the frame remain limitations.
+
+Player counts were **1/5** exact on Commons (estimates for all five; mean absolute error **1.20** people), unchanged by the card detector. We compared Vision face detections paired with upper-body, full-body, or both types of human rectangles at confidence cutoffs 0.50, 0.65 and 0.80. On the original three labeled photos, none improved the incumbent's **0/3** exact or **1.67** mean absolute error with all three estimates present. We retained the incumbent; on the two reserved photos it was **1/2** exact with mean absolute error **0.50**. One holdout is a historic poker party and the other is posed, so these results do not credibly measure active-player count. No card-back or chip-based seat counting is shipped.
 
 The RF100 row shows the pre-corroboration baseline. Adding glyph corroboration for low-confidence OCR left all RF100 accuracy counts unchanged; its rerun p50/p95 was 2,361/5,323 ms while training was active. The Kostadinov row uses the corrected identity-only scoring and the updated scanner.
 
@@ -68,7 +73,7 @@ swift run -c release CardVisionEval .benchmark-data/rf100/valid/benchmark.json \
   .benchmark-data/rf100/CardDetector.mlmodel 0.65
 ```
 
-The threshold shown is an example, not a recommendation. After choosing it on validation, run the same evaluator with the test manifest and the fixed threshold. The optional detector is benchmark-only; no model is bundled and no model-backed improvement has been established on the held-out test.
+The Create ML threshold shown is an example, not a recommendation. Use `--vision` after the benchmark manifest path to reproduce the legacy baseline; omit it to use the bundled model. Call the evaluator with a model path and a threshold to benchmark a different detector.
 
 ### Detector experiments
 
@@ -80,9 +85,10 @@ The threshold shown is an example, not a recommendation. After choosing it on va
 | SSDLite epoch 7, threshold 0.50 | 94.9% (651/686) | 79.2% (651/822) | 99.0% (814/822) | 3.8% (26/686) | 41 / 379 ms |
 | SSDLite epoch 7, threshold 0.75 | 97.5% (634/650) | 77.1% (634/822) | 99.0% (814/822) | 2.0% (13/650) | 53 / 466 ms |
 | SSDLite epoch 7, threshold 0.90 | 98.8% (569/576) | 69.2% (569/822) | 99.0% (814/822) | 0.9% (5/576) | 45 / 378 ms |
+| Bundled SSDLite epoch 12, threshold 0.80 | 98.6% (724/734) | 88.1% (724/822) | 99.3% (816/822) | 0.7% (5/734) | 44 / 328 ms |
 
 Inspecting a validation image showed that the pretrained YOLO models produce corner boxes, not the full-card boxes used in RF100. A manual spot check also found apparent RF100 suit-label errors: several photographed spades are annotated as hearts. Neither exported YOLO model qualified for the held-out test.
 
-The interim SSDLite export is approximately 18 MB and uses torchvision's ImageNet initialization, whose redistribution rights are not established by torchvision's BSD-3-Clause code license. It improves validation recall substantially, but at this checkpoint none of the thresholds gave both high recall and a near-zero false-card rate. A from-scratch training run avoids the ImageNet initialization. These are validation-only results; no SSDLite threshold has been selected for held-out testing.
+The bundled SSDLite uses RF100 train only and torchvision's ImageNet initialization, approved by the project owner for this personal app. The BSD-3-Clause code license alone does not establish redistribution rights for the initialization. A from-scratch training run avoids those initial weights.
 
 See [the detector experiment instructions](Benchmarks/README.md) for the exact checkpoints, license caveats and Core ML/ONNX export commands.

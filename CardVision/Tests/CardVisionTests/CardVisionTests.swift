@@ -4,7 +4,7 @@ import CoreText
 import Foundation
 import ImageIO
 import XCTest
-@testable import CardVision
+@_spi(Benchmarking) @testable import CardVision
 
 final class CardVisionTests: XCTestCase {
     func testRankParsingRejectsUnsupportedOrAmbiguousText() {
@@ -103,7 +103,7 @@ final class CardVisionTests: XCTestCase {
         CGImageDestinationAddImage(destination, image, nil)
         XCTAssertTrue(CGImageDestinationFinalize(destination))
 
-        let result = try await TableScanner().scan(data: data as Data)
+        let result = try await TableScanner.visionOnly.scan(data: data as Data)
         XCTAssertEqual(result.holeCards.map { $0.card?.code }, ["As", "Td"], "\(result)")
         XCTAssertEqual(result.board.map { $0.card?.code }, ["Kh", "8c", "Qd"], "\(result)")
         XCTAssertTrue((result.holeCards + result.board).allSatisfy { $0.issue == nil }, "\(result)")
@@ -117,6 +117,17 @@ final class CardVisionTests: XCTestCase {
         XCTAssertTrue(result.holeCards.isEmpty && result.board.isEmpty && result.unassignedCards.isEmpty)
         XCTAssertNil(result.playerCount)
         XCTAssertEqual(result.warnings, [.noCardsDetected, .playerCountUnavailable])
+    }
+
+    func testDefaultImageScanUsesBundledDetector() async throws {
+        let url = try XCTUnwrap(Bundle.module.url(forResource: "RF100-four-cards", withExtension: "jpg"))
+        let source = try XCTUnwrap(CGImageSourceCreateWithURL(url as CFURL, nil))
+        let image = try XCTUnwrap(CGImageSourceCreateImageAtIndex(source, 0, nil))
+        let result = try await TableScanner().scan(image: image)
+        let cards = result.holeCards + result.board + result.unassignedCards
+        let accepted = cards.filter { $0.issue == nil }.compactMap { $0.card?.code }.sorted()
+        XCTAssertNotNil(ModelCards.bundled)
+        XCTAssertEqual(accepted, ["2h", "3h", "4h", "As"])
     }
 
     private func detection(

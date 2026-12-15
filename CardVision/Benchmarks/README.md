@@ -63,6 +63,34 @@ confidence tensor pads the 52 card classes to 80 columns with zeroes; the
 52-column NMS pipeline gave incorrect predictions in a parity check. The ONNX
 contract is unchanged.
 
+### Bundled checkpoint
+
+The app ships epoch **12** of the 35-epoch ImageNet-initialized run above
+(seed 52, default batch 12, RF100 train only). The learning-rate schedule was
+configured for all 35 epochs; capture the checkpoint after the epoch 12 log
+line rather than setting `--epochs 12`. Validation selected acceptance
+threshold **0.80**. Core ML NMS keeps proposals at scores of at least 0.10;
+proposals below 0.80 are returned as uncertain, not accepted cards.
+
+- Core ML: `Sources/CardVision/Resources/CardDetector.mlpackage` (18 MB).
+- PyTorch checkpoint: `.benchmark-data/ssdlite-candidate-b.pt` (local,
+  SHA-256 `a9b2556313208ed4e962e88c3f3b4dab4eb8ce3a192d103258edc1fa26fc4ee7`).
+- Browser export: `.benchmark-data/ssdlite-candidate-b.onnx` (local,
+  SHA-256 `afcfbdbb50750359fc658b3e81001686164d35a29998b159a6a1b7aea85c62e4`).
+  Use the same NMS and 0.80 acceptance threshold as a starting point. The
+  browser must validate its own preprocessing and postprocessing; ONNX was
+  checked for format validity, not evaluated in a browser.
+
+The project owner approved the ImageNet initialization for this personal
+app. Third parties should verify the upstream weight terms before reuse;
+the BSD-3-Clause code license alone does not establish those rights. RF100
+photos and labels are CC BY 4.0, with source and revision above. The
+redistributed regression fixture `Tests/CardVisionTests/Fixtures/RF100-four-cards.jpg`
+is the unmodified
+[RF100 validation image IMG_20220316_135543](https://huggingface.co/datasets/LibreYOLO/poker-cards-cxcvz/blob/34c99d732c18ce7e8dc68fb25e306d1e8c52984e/valid/images/IMG_20220316_135543_jpg.rf.363a14ebd8e7351a42cf08f8dc4ccd56.jpg),
+credited to the RF100 poker-cards-cxcvz dataset contributors via LibreYOLO,
+licensed [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/).
+
 ## Pretrained Ultralytics comparisons (evaluation only)
 
 The pinned uploads below are tagged MIT by their uploaders, but use Ultralytics
