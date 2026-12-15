@@ -201,6 +201,9 @@ export function Setup({
   const [tab, setTab] = useState(context ? 'betting' : player !== undefined ? "players" : "table");
   const [error, setError] = useState("");
   const formRef = useRef<HTMLFormElement>(null);
+  function changePositions(dealer: number, players = draft.players) {
+    if (validateForm()) setDraft(repositionTable(draft,dealer,players));
+  }
   function validateForm() {
     const invalid=Array.from(formRef.current!.elements).find(el=>(el instanceof HTMLInputElement || el instanceof HTMLSelectElement) && !el.checkValidity()) as HTMLInputElement | undefined;
     if(!invalid) return true;
@@ -343,7 +346,7 @@ export function Setup({
                 aria-label="Remove one player"
                 disabled={draft.players.length === 1}
                 onClick={() =>
-                  setDraft(repositionTable(draft, Math.min(draft.dealer, draft.players.length - 1), draft.players.slice(0, -1)))
+                  changePositions(Math.min(draft.dealer, draft.players.length - 1), draft.players.slice(0, -1))
                 }
               >
                 <Minus size={16} />
@@ -354,7 +357,7 @@ export function Setup({
                 aria-label="Add one player"
                 disabled={draft.players.length === 9}
                 onClick={() =>
-                  setDraft(repositionTable(draft, draft.dealer, [...draft.players, newPlayer(draft.players.length + 1)]))
+                  changePositions(draft.dealer, [...draft.players, newPlayer(draft.players.length + 1)])
                 }
               >
                 <Plus size={16} />
@@ -366,7 +369,7 @@ export function Setup({
             <select
               value={draft.dealer}
               onChange={(e) =>
-                setDraft(repositionTable(draft, Number(e.target.value)))
+                changePositions(Number(e.target.value))
               }
             >
               <option value={0}>You · dealer</option>
