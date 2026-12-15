@@ -209,7 +209,18 @@ final class AdvisorTests: XCTestCase {
         XCTAssertEqual(Position.position(seatsAfterButton: 0, players: 6), .button)
         XCTAssertEqual(Position.position(seatsAfterButton: 1, players: 6), .smallBlind)
         XCTAssertEqual(Position.position(seatsAfterButton: 3, players: 6), .lojack)
-        XCTAssertEqual(Position.position(seatsAfterButton: 0, players: 2), .smallBlind)
+        XCTAssertEqual(Position.position(seatsAfterButton: 0, players: 2), .button)
+        XCTAssertEqual(Position.position(seatsAfterButton: 1, players: 2), .bigBlind)
+        for n in 2...9 {
+            XCTAssertEqual((0..<n).map { Position.position(seatsAfterButton: $0, players: n) }.sorted { $0.postflopOrder < $1.postflopOrder },
+                           Position.positions(forPlayers: n).sorted { $0.postflopOrder < $1.postflopOrder })
+        }
+        let ten = (0..<10).map { Position.position(seatsAfterButton: $0, players: 10) }
+        XCTAssertEqual(ten.filter { $0 == .button }.count, 1)
+        XCTAssertEqual(ten[9], .cutoff)
+        let headsUp = GameState(hero: HoleCards("AsKs")!, board: Card.parseList("2c7d9h")!, heroPosition: .button,
+                                opponents: [Opponent(position: .bigBlind)], pot: 4, toCall: 0, heroStack: 100, bigBlind: 2)
+        XCTAssertTrue(headsUp.heroHasPosition)
     }
 
     func testAdviceIsFast() throws {
