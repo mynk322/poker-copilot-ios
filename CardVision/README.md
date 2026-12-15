@@ -69,3 +69,15 @@ swift run -c release CardVisionEval .benchmark-data/rf100/valid/benchmark.json \
 ```
 
 The threshold shown is an example, not a recommendation. After choosing it on validation, run the same evaluator with the test manifest and the fixed threshold. The optional detector is benchmark-only; no model is bundled and no model-backed accuracy improvement has been established.
+
+### Detector experiments
+
+| RF100 validation (193 photos, 822 labels) | Card precision | Card recall | Localization recall | False-card rate | Scan p50 / p95 |
+| --- | --- | --- | --- | --- | --- |
+| Vision baseline | 46.3% (25/54) | 3.0% (25/822) | 37.7% (310/822) | 53.7% (29/54) | 1,885 / 3,767 ms |
+| Pretrained YOLO11n, threshold 0.50 | 0/254 | 0/822 | 0/822 | 66.5% (169/254) | 49 / 406 ms |
+| Pretrained YOLOv8n, threshold 0.50 | 0/225 | 0/822 | 0/822 | 74.2% (167/225) | 49 / 401 ms |
+
+Inspecting a validation image showed that the pretrained models produce corner boxes, not the full-card boxes used in RF100. A manual spot check also found apparent RF100 suit-label errors: several photographed spades are annotated as hearts. Neither exported YOLO model qualified for the held-out test. The figures do not measure in-hand player counts: the Commons photos are sparse and can include spectators, staff and other tables. We did not find a sufficiently representative public real-table set with verified counts to tune or validate player-count changes.
+
+See [the detector experiment instructions](Benchmarks/README.md) for the exact checkpoints, license caveats and Core ML/ONNX export commands.

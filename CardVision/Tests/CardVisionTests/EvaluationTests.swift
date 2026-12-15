@@ -5,6 +5,13 @@ import XCTest
 @testable import CardVisionEval
 
 final class EvaluationTests: XCTestCase {
+    func testModelCardLabelsAcceptBothExportConventions() {
+        XCTAssertEqual(ModelCards.card(for: "10D")?.code, "Td")
+        XCTAssertEqual(ModelCards.card(for: "As")?.code, "As")
+        XCTAssertNil(ModelCards.card(for: "59"))
+        XCTAssertNil(ModelCards.card(for: "UNKNOWN"))
+    }
+
     func testIdentityOnlyLabelsDoNotRequireBoxesOrCountRepeatedCorners() throws {
         let photo = try JSONDecoder().decode(Photo.self, from: Data("""
             {"image":"photo.jpg","cardIdentities":["Kh","Kh","Ah"]}
