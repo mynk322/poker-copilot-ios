@@ -8,18 +8,12 @@ import UIKit
 extension TableScanner {
     @MainActor
     public func scan(image: UIImage) async throws -> ScanResult {
-        let pixels: CGImage
+        let orientation = image.imageOrientation.exifOrientation
         if let cgImage = image.cgImage {
-            pixels = cgImage
-        } else if let ciImage = image.ciImage,
-                  let rendered = await Task.detached(operation: {
-                      CIContext().createCGImage(ciImage, from: ciImage.extent)
-                  }).value {
-            pixels = rendered
-        } else {
-            throw ScanError.invalidImage
+            return try await scan(image: cgImage, orientation: orientation)
         }
-        return try await scan(image: pixels, orientation: image.imageOrientation.exifOrientation)
+        guard let ciImage = image.ciImage else { throw ScanError.invalidImage }
+        return try await scan(ciImage: ciImage, orientation: orientation)
     }
 }
 

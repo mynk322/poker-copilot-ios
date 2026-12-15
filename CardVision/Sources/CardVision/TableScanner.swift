@@ -9,14 +9,13 @@ public struct TableScanner: Sendable {
     public func scan(
         image: CGImage, orientation: CGImagePropertyOrientation = .up
     ) async throws -> ScanResult {
+        try await scan(ciImage: CIImage(cgImage: image), orientation: orientation)
+    }
+
+    func scan(ciImage: CIImage, orientation: CGImagePropertyOrientation) async throws -> ScanResult {
         try await Self.background {
             let context = CIContext(options: [.cacheIntermediates: false])
-            let upright = CIImage(cgImage: image).oriented(orientation)
-            let ratio = min(1, CGFloat(Self.maximumImageSize) / max(upright.extent.width, upright.extent.height))
-            let resized = upright.transformed(by: CGAffineTransform(scaleX: ratio, y: ratio))
-            guard let prepared = context.createCGImage(resized, from: resized.extent.integral) else {
-                throw ScanError.imagePreparationFailed
-            }
+            let prepared = try Self.prepare(ciImage, orientation: orientation, context: context)
             return try Self.analyze(prepared, context: context)
         }
     }
@@ -36,6 +35,24 @@ public struct TableScanner: Sendable {
     }
 
     private static let maximumImageSize = 1600
+
+    static func prepare(
+        _ image: CIImage, orientation: CGImagePropertyOrientation, context: CIContext
+    ) throws -> CGImage {
+        guard !image.extent.isEmpty, !image.extent.isInfinite else { throw ScanError.invalidImage }
+        let upright = image.oriented(orientation)
+        let extent = upright.extent
+        let limit = CGFloat(maximumImageSize)
+        let ratio = min(1, limit / max(extent.width, extent.height))
+        let resized = upright.transformed(by: CGAffineTransform(translationX: -extent.minX, y: -extent.minY))
+            .transformed(by: CGAffineTransform(scaleX: ratio, y: ratio))
+        let bounds = CGRect(x: 0, y: 0, width: min(limit, ceil(extent.width * ratio)),
+                            height: min(limit, ceil(extent.height * ratio)))
+        guard let rendered = context.createCGImage(resized, from: bounds) else {
+            throw ScanError.imagePreparationFailed
+        }
+        return rendered
+    }
 
     private static func background(
         _ operation: @escaping @Sendable () throws -> ScanResult
