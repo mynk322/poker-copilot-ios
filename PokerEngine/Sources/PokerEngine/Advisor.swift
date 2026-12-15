@@ -260,7 +260,11 @@ public enum Advisor {
         var range: HandRange
         switch opponent.preflopAction {
         case .threeBet: range = .top(p.threeBet)
-        case .raised: range = .top(p.pfr)
+        case .raised:
+            // Opens get wider toward the button, and widest heads-up.
+            var seat = opponent.position?.openRaiseFraction ?? 0.2
+            if state.opponents.count == 1 && opponent.position == .button && state.heroPosition == .bigBlind { seat = 0.8 }
+            range = .top(min(1, p.pfr * min(seat, 0.8) / 0.2))
         case .called, .limped:
             range = .top(p.vpip)
             // Aggressive players usually raise their best hands rather than just call.
@@ -272,13 +276,21 @@ public enum Advisor {
         }
         guard state.board.count >= 3 else { return range }
 
+        let reachedRange = range
         // Players who reached later streets have usually continued against some aggression.
         if state.board.count >= 4 && !p.callsTooMuch {
             range = narrowed(range, board: state.board, hero: state.hero, dead: state.deadCards, keep: state.board.count == 4 ? 0.85 : 0.75)
         }
+        // River bets are polarized: add missed draws and air (from everything they could hold) as bluffs,
+        // more often for aggressive players.
+        let bluffShare = state.board.count == 5 ? min(0.4, 0.1 + p.postflopBetFrequency * 0.4) : 0
+        func withBluffs(_ value: HandRange, share: Double) -> HandRange {
+            guard share > 0 else { return value }
+            return adding(bluffs: reachedRange, share: share, to: value, board: state.board, hero: state.hero, dead: state.deadCards)
+        }
         switch opponent.streetAction {
-        case .bet: range = narrowed(range, board: state.board, hero: state.hero, dead: state.deadCards, keep: p.postflopBetFrequency)
-        case .raised: range = narrowed(range, board: state.board, hero: state.hero, dead: state.deadCards, keep: p.postflopBetFrequency * 0.5)
+        case .bet: range = withBluffs(narrowed(range, board: state.board, hero: state.hero, dead: state.deadCards, keep: p.postflopBetFrequency), share: bluffShare)
+        case .raised: range = withBluffs(narrowed(range, board: state.board, hero: state.hero, dead: state.deadCards, keep: p.postflopBetFrequency * 0.5), share: bluffShare * 0.5)
         case .called: range = narrowed(range, board: state.board, hero: state.hero, dead: state.deadCards, keep: p.continueFrequency)
         case .none, .checked: break
         }
@@ -310,6 +322,24 @@ public enum Advisor {
             if score > cutoff { result.setWeight(c.weight, for: c.hand) }
         }
         return result.isEmpty ? range : result
+    }
+
+    /// Adds the weakest hands of `source` to `value` until bluffs make up `share` of the combined weight.
+    static func adding(bluffs source: HandRange, share: Double, to value: HandRange, board: [Card], hero: HoleCards, dead deadCards: [Card]) -> HandRange {
+        let dead = CardSet(board + hero.cards + deadCards)
+        let boardSet = CardSet(board)
+        let valueWeight = value.combos(excluding: dead).reduce(0) { $0 + $1.weight }
+        var budget = valueWeight * share / max(0.01, 1 - share)
+        let candidates = source.combos(excluding: dead)
+            .filter { value.weight(of: $0.hand) == 0 }
+            .map { ($0, HandEvaluator.evaluate(boardSet.union(CardSet($0.hand.cards))).rawValue) }
+            .sorted { $0.1 < $1.1 }
+        var result = value
+        for (c, _) in candidates where budget > 0 {
+            result.setWeight(c.weight, for: c.hand)
+            budget -= c.weight
+        }
+        return result
     }
 
     // MARK: - Decisions
@@ -446,18 +476,29 @@ public enum Advisor {
         let stackBB = (s.heroStack + s.heroCommitted) / c.bb
         let isPair = handClass.kind == .pair
         let isSuitedConnector = handClass.kind == .suited && handClass.high.rawValue - handClass.low.rawValue <= 2
+        // Showdown-equity rank undervalues suited and connected hands, which make strong hands more often.
+        let playable = handClass.kind == .suited ? pct * (isSuitedConnector ? 0.6 : 0.85) : pct
+        let required = c.requiredEquity ?? 0
+        let e = c.equity.equity
+        let committing = s.toCall >= s.heroStack * 0.5
 
         if let aggressor = threeBettor, s.toCall > 0 {
             // Facing a 3-bet or more.
+            let reraisers = s.opponents.filter { $0.preflopAction == .threeBet }.count
             let premium = 0.026 + aggressor.profile.threeBet * 0.1
-            if pct <= premium {
+            // A cold 4-bet behind a 3-bet shows a much stronger range than either alone.
+            let need = required + (reraisers > 1 ? 0.05 : 0)
+            if pct <= premium && e >= 0.58 {
                 return c.raise(to: c.currentBet * 2.3, margin: premium - pct + 0.1,
-                               reasons: ["\(name) is a premium hand: re-raise for value.", "Ready to get all-in if they push."])
+                               reasons: ["\(name) is well ahead of their re-raising range: re-raise for value.", "Ready to get all-in if they push."])
             }
-            if pct <= 0.065 + aggressor.profile.threeBet * 0.15, s.toCall <= s.heroStack * 0.25 {
-                return c.call(margin: 0.05, reasons: ["\(name) is strong enough to call the re-raise but not to build a bigger pot."])
+            if committing && e >= need {
+                return c.call(margin: e - need, reasons: ["The call commits most of your stack, so pot odds decide: you need \(percent(required)) and have \(percent(e))."])
             }
-            if isPair, s.toCall * 20 <= s.heroStack {
+            if pct <= 0.065 + aggressor.profile.threeBet * 0.15, s.toCall <= s.heroStack * 0.25, e >= need {
+                return c.call(margin: e - need, reasons: ["\(name) is strong enough to call the re-raise but not to build a bigger pot."])
+            }
+            if isPair, reraisers == 1, s.toCall * 20 <= s.heroStack {
                 return c.call(margin: 0.02, reasons: ["Calling to hit a set: stacks are deep enough (20x the call) to get paid."])
             }
             return c.checkOrFold(margin: pct - premium, reasons: ["\(name) is too weak against a re-raise range (\(c.ranges[s.opponents.firstIndex(of: aggressor)!].summary))."])
@@ -473,13 +514,18 @@ public enum Advisor {
                 return c.raise(to: c.currentBet * multiplier + Double(callers) * c.currentBet, margin: valueCut - pct + 0.1,
                                reasons: ["\(name) is ahead of their raising range (\(range.summary)): 3-bet for value."])
             }
-            let required = c.requiredEquity ?? 0
             let defendWidth = s.heroPosition == .bigBlind ? 0.42 : (s.heroHasPosition ? 0.22 : 0.15)
             var callCut = min(defendWidth, max(0.08, raiser.profile.pfr * 1.4))
             if s.toCall > s.heroStack * 0.1 { callCut *= 0.6 }
-            if pct <= callCut && c.equity.equity + 0.04 >= required {
-                return c.call(margin: min(callCut - pct, c.equity.equity - required + 0.04),
+            if playable <= callCut && e + 0.04 >= required {
+                return c.call(margin: min(callCut - playable, e - required + 0.04),
                               reasons: ["\(name) plays well against this raise.", "Pot odds need \(percent(required)); you have \(percent(c.equity.equity))."])
+            }
+            if committing && e >= required {
+                return c.call(margin: e - required, reasons: ["The call commits most of your stack, so pot odds decide: you need \(percent(required)) and have \(percent(e))."])
+            }
+            if s.heroPosition == .bigBlind && s.toCall <= s.heroStack * 0.1 && e >= required + 0.06 {
+                return c.call(margin: e - required - 0.06, reasons: ["Defend your big blind: you need \(percent(required)) and have \(percent(e)), closing the action."])
             }
             if isPair && s.toCall * 15 <= s.heroStack {
                 return c.call(margin: 0.03, reasons: ["Set mining: a cheap call (under 1/15 of your stack) to hit three of a kind."])
@@ -499,12 +545,13 @@ public enum Advisor {
             }
             return Decision(action: .check, margin: pct - 0.15, reasons: ["Check your option and see a free flop."])
         }
-        var openCut = s.heroPosition.openRaiseFraction - 0.03 * Double(limpers)
+        let headsUpButton = s.heroPosition == .button && s.opponents.count == 1 && s.opponents[0].position == .bigBlind
+        var openCut = (headsUpButton ? 0.8 : s.heroPosition.openRaiseFraction) - 0.03 * Double(limpers)
         if stackBB < 25 { openCut *= 0.8 }
         openCut = max(0.06, openCut)
-        if pct <= openCut {
+        if playable <= openCut {
             let size = limpers == 0 ? (s.heroPosition == .smallBlind ? 3.0 : 2.5) : 3.0 + Double(limpers)
-            return c.raise(to: c.bb * size, margin: openCut - pct,
+            return c.raise(to: c.bb * size, margin: openCut - playable,
                            reasons: [limpers == 0 ? "\(name) is in your opening range from \(s.heroPosition.phrase)." : "\(name) is strong enough to raise over \(limpers) limper\(limpers == 1 ? "" : "s")."])
         }
         if limpers >= 2 && (isPair || isSuitedConnector) && pct <= 0.55 {
@@ -513,7 +560,7 @@ public enum Advisor {
         if s.heroPosition == .smallBlind && limpers >= 1 && pct <= 0.5 {
             return c.call(margin: 0.02, reasons: ["Complete the small blind: you're getting a good price."])
         }
-        return c.checkOrFold(margin: pct - openCut, reasons: ["\(name) is outside a profitable range from \(s.heroPosition.phrase)."])
+        return c.checkOrFold(margin: playable - openCut, reasons: ["\(name) is outside a profitable range from \(s.heroPosition.phrase)."])
     }
 
     static func postflop(_ c: inout Context) -> Decision {
@@ -539,7 +586,7 @@ public enum Advisor {
                 reasons.append("You're well ahead of their betting range: raise for value.")
                 return c.raise(to: target, margin: e - raiseThreshold + 0.1, reasons: reasons)
             }
-            if c.street == .flop && n == 1 && outs >= 12 && foldsOften && s.heroStack > s.toCall * 3 {
+            if c.street == .flop && n == 1 && outs >= 12 && e >= 0.4 && foldsOften && s.heroStack > s.toCall * 3 {
                 reasons.append("Big draw (\(outs) outs): raising wins the pot now or builds it for when you hit.")
                 return c.raise(to: c.currentBet + (s.pot + s.toCall) * 0.8, margin: 0.05, reasons: reasons)
             }
@@ -555,12 +602,21 @@ public enum Advisor {
         var valueThreshold = 0.6 * pow(2.0 / Double(n + 1), 0.6)
         if stations { valueThreshold -= 0.05 }
         if e >= valueThreshold {
-            var fraction = texture.isWet ? 0.7 : 0.45
-            if c.street == .river { fraction = 0.65 }
-            if stations { fraction += 0.15 }
-            if n >= 3 { fraction += 0.1 }
-            if e > 0.85 && texture.isWet { fraction = max(fraction, 0.75) }
-            reasons.append(texture.isWet ? "Wet board (\(texture.description)): bet big to charge draws." : "Bet for value; worse hands will call.")
+            // Size with the edge: bigger when far ahead, smaller multiway; river bets size for worse hands calling.
+            let edge = min(1, max(0, (e - valueThreshold) / max(0.05, 1 - valueThreshold)))
+            var fraction: Double
+            if c.street == .river {
+                fraction = 0.4 + 0.35 * edge
+            } else {
+                fraction = (texture.isWet ? 0.55 : 0.33) + (texture.isWet ? 0.2 : 0.25) * edge
+            }
+            fraction += stations ? (c.street == .river ? 0.1 : 0.15) : 0
+            if n >= 3 && !stations { fraction -= 0.08 }
+            if c.street == .river {
+                reasons.append("Bet for value: worse hands can call.")
+            } else {
+                reasons.append(texture.isWet ? "Wet board (\(texture.description)): bet to charge draws." : "Bet for value; worse hands will call.")
+            }
             return c.bet(s.pot * fraction, margin: e - valueThreshold + 0.05, reasons: reasons)
         }
         if drawingStreet && outs >= 8 && n <= 2 && foldsOften {
