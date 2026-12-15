@@ -2,6 +2,7 @@ import PokerEngine
 import SwiftUI
 
 struct EngineAdvicePanel: View {
+    var onSetup: () -> Void = {}
     @EnvironmentObject private var store: TableStore
     @State private var recommendation: Recommendation?
     @State private var loading = false
@@ -21,6 +22,11 @@ struct EngineAdvicePanel: View {
             } else if store.table.activeOpponents == 0 {
                 Text("Everyone has folded.").font(.system(size: 28, design: .serif)).foregroundStyle(.white)
                 Text("No decision left to make. Save this hand, or start a new one.").font(.system(size: 13)).foregroundStyle(.white.opacity(0.75))
+            } else if store.table.needsPot {
+                Text("What’s in the pot?").font(.system(size: 28, design: .serif)).foregroundStyle(.white)
+                Text("Enter the total pot, including earlier streets and the bet you face, before getting advice.").font(.system(size: 13)).foregroundStyle(.white.opacity(0.75))
+                Button("Set pot", action: onSetup).font(.system(size: 14, weight: .semibold)).foregroundStyle(Palette.green)
+                    .padding(.horizontal, 18).padding(.vertical, 11).background(.white, in: Capsule())
             } else if loading {
                 HStack(spacing: 14) { ProgressView().tint(.white); Text("Finding your next move…").font(.system(size: 20, design: .serif)).foregroundStyle(.white) }.padding(.vertical, 18)
             } else if let advice = recommendation {

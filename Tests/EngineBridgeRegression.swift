@@ -79,6 +79,10 @@ struct EngineBridgeRegression {
         table.pot = 0
         let foldedBlind = table.engineState!
         precondition(foldedBlind.pot == 3 && foldedBlind.opponents.count == 1, "A folded blind stays in the pot, not in the equity calculation")
+        table.street = .flop
+        precondition(table.needsPot && table.engineState == nil, "Postflop advice must ask for the pot instead of recommending from zero")
+        table.pot = 20
+        precondition(!table.needsPot && table.engineState != nil, "Entering the pot must restore postflop advice")
         print("Engine bridge passed: card codes, future-card isolation, styles/actions, folds, position, amounts, and advice")
     }
 }

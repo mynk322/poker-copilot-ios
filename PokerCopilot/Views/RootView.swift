@@ -73,7 +73,7 @@ struct TableView: View {
                     }
                     heroPanel
                     amountsPanel
-                    EngineAdvicePanel().id("advice")
+                    EngineAdvicePanel(onSetup: { sheet = .setup }).id("advice")
                     HStack {
                         Button { store.saveHand(); savedNotice = true } label: { Label("Save hand", systemImage: "bookmark").font(.system(size: 13, weight: .semibold)) }
                             .disabled(!store.table.hasCompleteCards)
@@ -81,7 +81,7 @@ struct TableView: View {
                         Button("New hand", role: .destructive) { resetConfirmation = true }.font(.system(size: 13, weight: .semibold)).foregroundStyle(Palette.muted)
                     }.padding(.horizontal, 6)
                     Text("A study companion, not a guarantee. Use only where permitted.").font(.system(size: 11)).foregroundStyle(Palette.muted).multilineTextAlignment(.center)
-                }.padding(.horizontal, 22).padding(.top, 10).padding(.bottom, 26)
+                }.padding(.horizontal, 22).padding(.top, 10).padding(.bottom, 110)
                 .frame(maxWidth: 600)
                 .frame(maxWidth: .infinity)
             }
