@@ -99,7 +99,6 @@ final class TableStore: ObservableObject {
     }
     func setStreet(_ street: Street) {
         table.street = street
-        for index in street.cardCount..<5 { table.board[index] = nil }
     }
     func newHand() {
         table.hero = [nil, nil]
