@@ -6,8 +6,8 @@ struct WhatIfExplorerView: View {
 
     var body: some View {
         Group {
-            if let original = table.engineState {
-                WhatIfComparison(table: table, original: original)
+            if let decision = table.engineDecision {
+                WhatIfComparison(table: table, original: decision.game, foldedInvestment: decision.foldedInvestment)
             } else {
                 ContentUnavailableView("No decision to explore", systemImage: "slider.horizontal.3",
                                        description: Text("A saved spot needs complete cards, an active opponent and a valid pot for a comparison."))
@@ -30,9 +30,9 @@ private struct WhatIfComparison: View {
     private enum Field { case pot, call, stack }
     private var opponents: [TablePlayer] { table.players.filter(\.isInHand) }
 
-    init(table: TableState, original: GameState) {
+    init(table: TableState, original: GameState, foldedInvestment: Double) {
         self.table = table
-        _scenario = State(initialValue: WhatIfScenario(original: original))
+        _scenario = State(initialValue: WhatIfScenario(original: original, foldedInvestment: foldedInvestment))
     }
 
     var body: some View {

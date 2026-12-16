@@ -18,19 +18,21 @@ enum WhatIfProfile: String, CaseIterable, Identifiable {
 
 struct WhatIfScenario {
     let original: GameState
+    let foldedInvestment: Double
     var profiles: [Int: WhatIfProfile] = [:]
     var pot: String
     var toCall: String
     var heroStack: String
 
-    init(original: GameState) {
+    init(original: GameState, foldedInvestment: Double) {
         self.original = original
+        self.foldedInvestment = foldedInvestment
         pot = Self.input(original.pot)
         toCall = Self.input(original.toCall)
         heroStack = Self.input(original.heroStack)
     }
 
-    mutating func reset() { self = Self(original: original) }
+    mutating func reset() { self = Self(original: original, foldedInvestment: foldedInvestment) }
 
     func game() throws -> GameState {
         let pot = try Self.amount(pot, original: original.pot)
@@ -63,10 +65,16 @@ struct WhatIfScenario {
             throw InputError.callBelowMinimum
         }
         if (pot != original.pot || toCall != original.toCall) &&
-            (pot <= 0 || pot + 1e-8 < max(normalized.pot, game.heroCommitted + toCall)) {
+            (pot <= 0 || pot + 1e-8 < max(minimumPot(for: game), game.heroCommitted + toCall + foldedInvestment)) {
             throw InputError.potTooSmall
         }
         return normalized
+    }
+
+    private func minimumPot(for game: GameState) -> Double {
+        var commitments = game
+        commitments.pot = 0
+        return commitments.normalized.pot + foldedInvestment
     }
 
     private static func input(_ amount: Double) -> String { NSDecimalNumber(value: amount).stringValue }

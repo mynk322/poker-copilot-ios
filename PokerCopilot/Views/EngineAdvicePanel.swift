@@ -146,7 +146,9 @@ struct EngineAdvicePanel: View {
 }
 
 extension TableState {
-    var engineState: GameState? {
+    var engineState: GameState? { engineDecision?.game }
+
+    var engineDecision: (game: GameState, foldedInvestment: Double)? {
         guard isReady, let hand = HoleCards(hero.compactMap { $0?.id }.joined()),
               let community = PokerEngine.Card.parseList(board.prefix(street.cardCount).compactMap { $0?.id }.joined()) else { return nil }
         let count = participatingSeats.count
@@ -170,11 +172,13 @@ extension TableState {
             return (isInHand: player.isInHand, opponent: opponent, minimumInvestment: minimumInvestment)
         }
         let minimumPot = investment + seats.reduce(0) { $0 + $1.minimumInvestment }
-        return GameState(hero: hand, board: community,
+        let foldedInvestment = seats.filter { !$0.isInHand }.reduce(0) { $0 + $1.minimumInvestment }
+        let game = GameState(hero: hand, board: community,
                          heroPosition: position,
                          opponents: seats.filter(\.isInHand).map(\.opponent), pot: max(pot, minimumPot), toCall: toCall,
                          heroCommitted: investment, heroStack: heroStack, bigBlind: bigBlind,
                          smallBlind: smallBlind, tableSize: count, heroIsPreflopAggressor: heroWasPreflopAggressor ?? false).normalized
+        return (game, foldedInvestment)
     }
 }
 

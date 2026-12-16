@@ -117,6 +117,7 @@ struct EngineBridgeRegression {
         print("Engine bridge passed: card codes, future-card isolation, styles/actions, folds, position, amounts, and advice")
 
         try await verifyWhatIf()
+        try verifyFoldedInvestment()
         print("What-if passed: opponent isolation, sizing, normalized baseline, reproducible EV, validation, and reset")
     }
 
@@ -128,8 +129,9 @@ struct EngineBridgeRegression {
             TablePlayer(name: "Caller", streetAction: "called", committed: 4)
         ]
         let hand = SavedHand(table: table)
-        let original = hand.table.engineState!
-        var scenario = WhatIfScenario(original: original)
+        let decision = hand.table.engineDecision!
+        let original = decision.game
+        var scenario = WhatIfScenario(original: original, foldedInvestment: decision.foldedInvestment)
         let unchanged = try scenario.game()
         precondition(unchanged == original)
         scenario.profiles[0] = .loose
@@ -165,5 +167,24 @@ struct EngineBridgeRegression {
         let checkedTo = table.engineState!
         let check = WhatIfResult(game: checkedTo, recommendation: try await Advisor.recommendAsync(checkedTo, options: options))
         precondition(check.recommendation.callEV == nil && check.continueEV == check.recommendation.equity.equity * checkedTo.pot)
+    }
+
+    private static func verifyFoldedInvestment() throws {
+        var table = TableState()
+        table.players = [
+            TablePlayer(name: "Active", committed: 8),
+            TablePlayer(name: "Folded", isInHand: false, committed: 10)
+        ]
+        let decision = table.engineDecision!
+        precondition(decision.game.opponents.count == 1, "Folded seats must stay out of equity")
+        var scenario = WhatIfScenario(original: decision.game, foldedInvestment: decision.foldedInvestment)
+        scenario.pot = "8"
+        precondition((try? scenario.game()) == nil, "Cannot drop the folded player's chips from the pot")
+        scenario.pot = "18"
+        let exact = try scenario.game()
+        precondition(exact.pot == 18, "The explorer should allow a pot equal to all recorded commitments")
+        scenario.reset()
+        scenario.pot = "17"
+        precondition((try? scenario.game()) == nil, "Reset must preserve the folded investment")
     }
 }
