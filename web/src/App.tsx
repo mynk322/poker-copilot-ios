@@ -59,6 +59,7 @@ type Sheet =
   | { type: "new" }
   | { type: "method" }
   | { type: "restore"; hand: SavedHand }
+  | { type: "spot"; table: TableState }
   | { type: "delete"; id:string }
   | null;
 const pageFromURL = (): Page => new URLSearchParams(location.search).get('spot') === '1' ? 'challenge' : ['table','saved','learn','trainer'].includes(location.hash.slice(1)) ? location.hash.slice(1) as Page : 'table';
@@ -587,8 +588,7 @@ export default function App() {
   }, [table, error, analysisEpoch, page]);
   const update = (t: TableState) => setTable(normalizedTable(t));
   const openSpotAdvisor = (t: TableState) => {
-    setTable(clone(t)); setContextDirty(false); setPage('table');
-    setToast('Shared spot loaded. Review the opponent assumptions in betting context.');
+    setSheet({ type: 'spot', table: t });
   };
   const changeStreet = (street: number) => {
     setTable(t => moveStreet(t, street));
@@ -1050,6 +1050,13 @@ export default function App() {
           </div>
         </Modal>
       )}
+      {sheet?.type === 'spot' && <Modal title="Open this spot at the table?" onClose={() => setSheet(null)}>
+        <p className="muted">This replaces your current table. Save any hand you want to keep before continuing. Your saved library is unchanged.</p>
+        <div className="modal-actions"><button className="secondary-button" onClick={() => setSheet(null)}>Keep current table</button><button className="primary-button" onClick={() => {
+          setTable(clone(sheet.table)); setContextDirty(false); setPage('table');
+          setToast('Shared spot loaded. Review the opponent assumptions in betting context.');
+        }}>Open spot <ArrowUpRight size={16}/></button></div>
+      </Modal>}
       {deleteHand && (
         <Modal title="Let this hand go?" onClose={() => setDeleteHand(null)}>
           <p className="muted">
