@@ -87,13 +87,44 @@ export interface SavedHand {
   date: string;
   table: TableState;
   note: string;
+  tags: string[];
+  advice?: HandAdvice;
+  actualAction?: ReviewAction;
+  actualAmount?: number;
+}
+export const REVIEW_ACTIONS = [
+  "Fold",
+  "Check",
+  "Call",
+  "Bet",
+  "Raise",
+  "All-in",
+] as const;
+export type ReviewAction = (typeof REVIEW_ACTIONS)[number];
+export interface HandAdvice {
+  action: ReviewAction;
+  amount: number;
+  reason: string;
+}
+export interface PokerSession {
+  id: string;
+  date: string;
+  name: string;
+  stakes: string;
+  currency: string;
+  // Integer minor units keep decimal journal arithmetic exact.
+  buyInCents: number;
+  cashOutCents: number;
+  handIDs: string[];
 }
 export const cardName = (card: Card | null) =>
   card
     ? `${({ A: "Ace", K: "King", Q: "Queen", J: "Jack", T: "Ten" } as Record<string, string>)[card[0]] || card[0]} of ${SUIT_NAMES[card[1]]}`
     : "Empty card";
 // LAN HTTP previews do not expose randomUUID; these are local identifiers, not secrets.
-export const localId = () => globalThis.crypto?.randomUUID?.() ?? `${Date.now().toString(36)}-${Math.random().toString(36).slice(2)}-${Math.random().toString(36).slice(2)}`;
+export const localId = () =>
+  globalThis.crypto?.randomUUID?.() ??
+  `${Date.now().toString(36)}-${Math.random().toString(36).slice(2)}-${Math.random().toString(36).slice(2)}`;
 export const newPlayer = (index: number): Player => ({
   id: localId(),
   name: `Player ${index}`,
@@ -146,25 +177,47 @@ export const position = (table: TableState) =>
 export function moveStreet(table: TableState, street: number): TableState {
   if (street === table.street) return table;
   return {
-    ...table, street, toCall: 0, committed: 0, minRaise: table.bigBlind,
-    players: table.players.map(p => ({ ...p, action: 'none', committed: 0 })),
-    example: false, bettingConfirmed: false,
+    ...table,
+    street,
+    toCall: 0,
+    committed: 0,
+    minRaise: table.bigBlind,
+    players: table.players.map((p) => ({ ...p, action: "none", committed: 0 })),
+    example: false,
+    bettingConfirmed: false,
   };
 }
 export function freshHand(table: TableState): TableState {
   return {
-    ...table, hero: [null, null], board: [null, null, null, null, null],
-    street: 0, pot: table.smallBlind + table.bigBlind, toCall: 0,
-    minRaise: table.bigBlind, committed: 0, aggressor: false,
-    example: false, bettingConfirmed: false,
-    players: table.players.map(p => ({...p, active: true, preflop: 'unknown', action: 'none', committed: 0, range: undefined})),
+    ...table,
+    hero: [null, null],
+    board: [null, null, null, null, null],
+    street: 0,
+    pot: table.smallBlind + table.bigBlind,
+    toCall: 0,
+    minRaise: table.bigBlind,
+    committed: 0,
+    aggressor: false,
+    example: false,
+    bettingConfirmed: false,
+    players: table.players.map((p) => ({
+      ...p,
+      active: true,
+      preflop: "unknown",
+      action: "none",
+      committed: 0,
+      range: undefined,
+    })),
   };
 }
 export function tableError(table: TableState) {
   if (table.hero.some((c) => !c))
     return "Add your two hole cards to see your next move.";
   if (table.board.slice(0, BOARD_COUNT[table.street]).some((c) => !c))
-    return `Add missing ${STREETS[table.street].toLowerCase()} board ${table.board.slice(0,BOARD_COUNT[table.street]).flatMap((c,i)=>c?[]:[`card ${i+1}`]).join(', ')}. Tap those empty community-card slots.`;
+    return `Add missing ${STREETS[table.street].toLowerCase()} board ${table.board
+      .slice(0, BOARD_COUNT[table.street])
+      .flatMap((c, i) => (c ? [] : [`card ${i + 1}`]))
+      .join(", ")}. Tap those empty community-card slots.`;
   const cards = [...table.hero, ...table.board].filter(Boolean);
   if (new Set(cards).size !== cards.length)
     return "A card can only appear once. Check your hand and board.";

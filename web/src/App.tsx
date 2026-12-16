@@ -7,7 +7,6 @@ import {
   Check,
   CheckCheck,
   CircleHelp,
-  Clock3,
   Copy,
   ExternalLink,
   Eye,
@@ -38,15 +37,16 @@ import {
   position,
   tableError,
 } from "./types";
-import type { Card, SavedHand, TableState } from "./types";
+import type { Card, PokerSession, SavedHand, TableState } from "./types";
 import { handName } from "./evaluator";
 import type { Analysis } from "./engine";
 import { normalizedTable } from "./betting";
 import { EditorBoundary, Modal, ModalOpener, PlayingCard } from "./components";
-import { visibleHandCards } from "./table-street";
 import { HandRankingsGuide } from "./HandRankings";
 import { PreflopChart } from "./PreflopChart";
-import { persist, readHands, readTable } from "./storage";
+import { persist, readHands, readSessions, readTable } from "./storage";
+import { SavedHands } from './SavedHands';
+import { pruneSessionLinks } from './journal';
 import { DailyTrainer, SharedChallenge, ShareSpot } from "./SpotTrainer";
 import { readSpot } from "./spots";
 
@@ -319,125 +319,6 @@ function Advice({
   );
 }
 
-function SavedHands({
-  hands,
-  onRestore,
-  onDelete,
-  onNote,
-  table,
-  goTable,
-}: {
-  hands: SavedHand[];
-  onRestore: (hand: SavedHand) => void;
-  onDelete: (id: string) => void;
-  onNote: (id: string, note: string) => void;
-  table: TableState;
-  goTable: () => void;
-}) {
-  const [search, setSearch] = useState("");
-  const filtered = hands.filter((h) =>
-    `${h.note} ${handName(visibleHandCards(h.table))} ${STREETS[h.table.street]}`
-      .toLowerCase()
-      .includes(search.toLowerCase()),
-  );
-  return (
-    <>
-      <div className="page-title">
-        <div>
-          <p className="eyebrow">Good decisions are worth revisiting.</p>
-          <h1>
-            Saved hands<span>.</span>
-          </h1>
-          <p className="page-subtitle">A little reflection. A lasting edge.</p>
-        </div>
-        <span className="count-badge">{hands.length} / 100 saved</span>
-      </div>
-      {!hands.length ? (
-        <div className="empty-state">
-          <Bookmark size={32} strokeWidth={1.3} />
-          <h2>Your story starts at the table.</h2>
-          <p>Save a hand to review your cards, setup, and thinking later.</p>
-          <button className="primary-button" onClick={goTable}>
-            Back to the table <ArrowRight size={16} />
-          </button>
-        </div>
-      ) : (
-        <>
-          <label className="search-field">
-            <span className="sr-only">Search saved hands</span>
-            <input
-              placeholder="Search notes, streets, or hand types…"
-              value={search}
-              onChange={(e) => setSearch(e.target.value)}
-            />
-            <span>{filtered.length} hands</span>
-          </label>
-          <div className="saved-grid">
-            {filtered.map((h) => (
-              <article className="saved-hand" key={h.id}>
-                <div className="panel-top">
-                  <span className="eyebrow">
-                    {STREETS[h.table.street]} · {h.table.players.length + 1}{" "}
-                    PLAYERS
-                  </span>
-                  <button
-                    className="icon-button"
-                    onClick={() => onDelete(h.id)}
-                    aria-label={`Delete hand saved ${new Date(h.date).toLocaleString()}`}
-                  >
-                    <Trash2 size={16} />
-                  </button>
-                </div>
-                <div className="saved-cards">
-                  {h.table.hero.map((c, i) => (
-                    <PlayingCard card={c} small key={i} />
-                  ))}
-                  <span className="saved-separator" />
-                  {h.table.board.slice(0, BOARD_COUNT[h.table.street]).filter(Boolean).map((c, i) => (
-                    <PlayingCard card={c} small key={i} />
-                  ))}
-                </div>
-                <h3>
-                  {handName(visibleHandCards(h.table))}
-                </h3>
-                <p className="saved-meta">
-                  <Clock3 size={12} />{" "}
-                  {new Date(h.date).toLocaleDateString(undefined, {
-                    month: "short",
-                    day: "numeric",
-                  })}{" "}
-                  · Pot {money(h.table, h.table.pot)}
-                </p>
-                <label className="sr-only" htmlFor={`note-${h.id}`}>
-                  Study note
-                </label>
-                <textarea
-                  id={`note-${h.id}`}
-                  maxLength={400}
-                  placeholder="What did you learn from this hand?"
-                  value={h.note}
-                  onChange={(e) => onNote(h.id, e.target.value)}
-                />
-                <button className="restore-button" onClick={() => onRestore(h)}>
-                  Review at the table <ArrowUpRight size={16} />
-                </button>
-              </article>
-            ))}
-          </div>
-          {!filtered.length && (
-            <p className="muted">No hands match that search.</p>
-          )}
-        </>
-      )}
-      <p className="local-footnote">
-        <ShieldCheck size={14} /> Saved only in this browser. Clearing site data
-        removes your library.
-        {table.example ? " Example hands can be saved too." : ""}
-      </p>
-    </>
-  );
-}
-
 const lessons = [
   {
     n: "01",
@@ -504,6 +385,7 @@ function Playbook() {
 export default function App() {
   const [table, setTable] = useState(()=>normalizedTable(readTable()));
   const [hands, setHands] = useState(readHands);
+  const [sessions, setSessions] = useState(readSessions);
   const [page, setPageState] = useState<Page>(pageFromURL);
   const [sharedSpot, setSharedSpot] = useState(() => readSpot(location.search));
   const [sheet, setSheetState] = useState<Sheet>(null);
@@ -549,14 +431,22 @@ export default function App() {
   useEffect(() => {
     const sync = (e: StorageEvent) => {
       if (e.key === "river.web.hands.v1" || e.key === null) setHands(readHands());
+      if (e.key === "river.web.sessions.v1" || e.key === null) setSessions(readSessions());
     };
     window.addEventListener("storage", sync);
     return () => window.removeEventListener("storage", sync);
   }, []);
   const changeHands = (edit: (latest: SavedHand[]) => SavedHand[]) => {
     const next = edit(readHands(hands));
-    if (!persist("hands", next)) setStorageError(true);
+    if (!persist("hands", next)) { setStorageError(true); return false; }
     setHands(next);
+    return true;
+  };
+  const changeSessions = (edit: (latest: PokerSession[]) => PokerSession[]) => {
+    const next = pruneSessionLinks(edit(readSessions(sessions)), readHands(hands));
+    if (!persist('sessions', next)) { setStorageError(true); return false; }
+    setSessions(next);
+    return true;
   };
   useEffect(() => {
     if (!toast) return;
@@ -610,18 +500,20 @@ export default function App() {
       setToast("Your library is full (100 hands). Delete a hand before saving another; no hands were removed.");
       return;
     }
-    changeHands((h) =>
+    const saved = changeHands((h) =>
       [
         {
           id: localId(),
           date: new Date().toISOString(),
           table: clone(table),
           note: "",
+          tags: [],
+          advice: result && !loading && !provisional ? { action: result.action, amount: result.amount, reason: result.reason } : undefined,
         },
         ...h,
       ],
     );
-    setToast("Hand saved. Find it in your library.");
+    setToast(saved ? "Hand saved. Find it in your library." : "Hand could not be saved. Check browser storage.");
   };
   const clear = () => {
     setTable((t) => normalizedTable(freshHand(t)));
@@ -871,13 +763,17 @@ export default function App() {
         ) : page === 'trainer' ? <DailyTrainer onAdvisor={openSpotAdvisor}/> : page === 'challenge' && sharedSpot ? <SharedChallenge key={location.search} spot={sharedSpot} onAdvisor={openSpotAdvisor} onTrain={() => setPage('trainer')}/> : page === "saved" ? (
           <SavedHands
             hands={hands}
-            table={table}
+            sessions={sessions}
+            currency={table.currency}
             goTable={() => setPage("table")}
             onRestore={setConfirmHand}
             onDelete={setDeleteHand}
             onNote={(id, note) =>
               changeHands((h) => h.map((x) => (x.id === id ? { ...x, note } : x)))
             }
+            onReview={(id, patch) => changeHands(h => h.map(x => x.id === id ? { ...x, ...patch } : x))}
+            onSession={session => changeSessions(s => [session, ...s.filter(x => x.id !== session.id)])}
+            onDeleteSession={id => changeSessions(s => s.filter(x => x.id !== id))}
           />
         ) : (
           <Playbook />
@@ -1066,7 +962,7 @@ export default function App() {
       {deleteHand && (
         <Modal title="Let this hand go?" onClose={() => setDeleteHand(null)}>
           <p className="muted">
-            The hand and its study note will be removed from your saved library.
+            The hand, its tags, study note, and session links will be removed. Your sessions and P&amp;L are kept.
           </p>
           <div className="modal-actions">
             <button
@@ -1078,9 +974,11 @@ export default function App() {
             <button
               className="primary-button"
               onClick={() => {
-                changeHands((h) => h.filter((x) => x.id !== deleteHand));
-                setDeleteHand(null);
-                setToast("Hand removed from your library.");
+                if (changeHands((h) => h.filter((x) => x.id !== deleteHand))) {
+                  changeSessions(s => s.map(x => ({ ...x, handIDs: x.handIDs.filter(id => id !== deleteHand) })));
+                  setDeleteHand(null);
+                  setToast("Hand removed from your library and session links.");
+                }
               }}
             >
               Delete hand <Trash2 size={16} />
