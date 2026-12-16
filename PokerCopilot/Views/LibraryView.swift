@@ -349,6 +349,7 @@ struct LearnView: View {
                 VStack(alignment: .leading, spacing: 22) {
                     Eyebrow(text: "A little knowledge. A better decision.")
                     Text("Know your edge.").font(.system(size: 34, design: .serif))
+                    DailyTrainerCard()
                     PaperPanel {
                         VStack(alignment: .leading, spacing: 12) {
                             Label("Pot odds, simply", systemImage: "chart.pie").font(.headline).foregroundStyle(Palette.green)
