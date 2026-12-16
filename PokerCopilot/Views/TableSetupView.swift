@@ -20,10 +20,9 @@ struct TableSetupView: View {
                         ForEach(1..<playerCount, id: \.self) { index in Text(draft.players.indices.contains(index - 1) ? draft.players[index - 1].name : "Player \(index)").tag(index) }
                     }
                     Picker("Currency", selection: $draft.currency) {
-                        Text("US Dollar · USD").tag("USD")
-                        Text("Indian Rupee · INR").tag("INR")
-                        Text("Euro · EUR").tag("EUR")
-                        Text("British Pound · GBP").tag("GBP")
+                        ForEach(TableState.supportedCurrencies, id: \.self) { currency in
+                            Text("\(Locale.current.localizedString(forCurrencyCode: currency) ?? currency) · \(currency)").tag(currency)
+                        }
                     }
                 } header: { Text("The table") } footer: { Text("Player count includes you. Tap a seat on the table to set experience, stack, or folded status.") }
                 Section("Stakes") {

@@ -43,6 +43,11 @@ struct EngineBridgeRegression {
         table.heroCommitted = 0
         let opening = table.engineState!
         precondition(opening.toCall == table.bigBlind - table.smallBlind && opening.heroCommitted == table.smallBlind, "Infer blind posting and call, never an illegal free check")
+        let sharedOpening = SavedHand(table: table).decisionSnapshot
+        let openingParams = URLComponents(url: sharedOpening.replayURL!, resolvingAgainstBaseURL: false)!.queryItems!
+        precondition(sharedOpening.table.toCall == opening.toCall && sharedOpening.table.pot == opening.pot)
+        precondition(openingParams.first { $0.name == "call" }!.value == String(opening.toCall), "Shared URLs must use the inferred blind call, not the zero input")
+        precondition(table.toCall == 0, "Presentation must not mutate saved inputs")
         table.smallBlind = 0.3
         table.bigBlind = 0.9
         table.toCall = 0.6

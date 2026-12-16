@@ -1,0 +1,223 @@
+import SwiftUI
+import UIKit
+
+struct SavedHandRow: View {
+    let hand: SavedHand
+    var body: some View {
+        HStack(spacing: 14) {
+            HStack(spacing: 4) {
+                ForEach(Array(hand.table.hero.enumerated()), id: \.offset) { _, card in PlayingCardView(card: card, width: 32) }
+            }
+            VStack(alignment: .leading, spacing: 6) {
+                Text("\(hand.table.street.title) · \(hand.table.money(hand.table.pot)) pot")
+                    .font(.system(size: 15, weight: .semibold)).foregroundStyle(Palette.ink)
+                Text(hand.actualAction == nil ? "Record your play & review" : "You: \(hand.actualTitle)")
+                    .font(.caption).foregroundStyle(Palette.muted)
+                Text(hand.date, format: .dateTime.month(.abbreviated).day()).font(.caption2).foregroundStyle(Palette.muted)
+            }
+        }.padding(.vertical, 6)
+    }
+}
+
+struct SessionLibraryView: View {
+    @EnvironmentObject private var store: TableStore
+    var onNew: () -> Void
+    private var currencies: [String] { Array(Set(store.sessions.map(\.currency))).sorted() }
+    var body: some View {
+        List {
+            Section {
+                VStack(alignment: .leading, spacing: 12) {
+                    Eyebrow(text: "Your game, over time")
+                    Text("Keep the lesson.\nNot just the result.").font(.system(size: 29, design: .serif)).foregroundStyle(Palette.ink)
+                    if store.sessions.isEmpty {
+                        Text("Log your buy-in and cash-out. Link the hands that stayed with you and leave with one thing to work on.")
+                            .font(.subheadline).foregroundStyle(Palette.muted)
+                    } else {
+                        ForEach(currencies, id: \.self) { currency in
+                            let sessions = store.sessions.filter { $0.currency == currency }
+                            let net = sessions.reduce(Decimal.zero) { $0 + $1.net }
+                            HStack {
+                                Text("\(currency) net · \(sessions.count) session\(sessions.count == 1 ? "" : "s")").font(.caption)
+                                Spacer()
+                                Text(sessions[0].money(net, signed: true)).font(.system(.title2, design: .rounded, weight: .medium))
+                            }.foregroundStyle(net < 0 ? Palette.red : Palette.green)
+                        }
+                    }
+                    PrimaryButton(title: "Log a session", icon: "plus", action: onNew)
+                }.padding(.vertical, 8)
+            }.listRowBackground(Color.clear).listRowSeparator(.hidden)
+            Section("Session journal") {
+                if store.sessions.isEmpty {
+                    Label("Your next session starts a story.", systemImage: "chart.xyaxis.line")
+                        .font(.subheadline).foregroundStyle(Palette.muted).padding(.vertical, 14)
+                }
+                ForEach(store.sessions.sorted { $0.date > $1.date }) { session in
+                    NavigationLink { SessionDetailView(sessionID: session.id) } label: {
+                        VStack(alignment: .leading, spacing: 10) {
+                            HStack(alignment: .firstTextBaseline) {
+                                Text(session.title).font(.headline).foregroundStyle(Palette.ink)
+                                Spacer()
+                                Text(session.money(session.net, signed: true)).font(.system(.headline, design: .rounded))
+                                    .foregroundStyle(session.net < 0 ? Palette.red : Palette.green)
+                            }
+                            Text("\(session.stakes) · \(session.currency) · \(session.handIDs.count) linked hand\(session.handIDs.count == 1 ? "" : "s")").font(.caption).foregroundStyle(Palette.muted)
+                            Text(session.date, format: .dateTime.month(.abbreviated).day().year()).font(.caption2).foregroundStyle(Palette.muted)
+                        }.padding(.vertical, 9)
+                    }.listRowBackground(Color.white)
+                }
+            }
+        }.scrollContentBackground(.hidden).contentMargins(.bottom, 100, for: .scrollContent)
+    }
+}
+
+struct SessionEditorView: View {
+    @EnvironmentObject private var store: TableStore
+    @Environment(\.dismiss) private var dismiss
+    @State private var draft: PokerSession
+    @State private var buyIn: String
+    @State private var cashOut: String
+    private let isNew: Bool
+
+    init(session: PokerSession, isNew: Bool = true) {
+        _draft = State(initialValue: session)
+        _buyIn = State(initialValue: NSDecimalNumber(decimal: session.buyIn).stringValue)
+        _cashOut = State(initialValue: NSDecimalNumber(decimal: session.cashOut).stringValue)
+        self.isNew = isNew
+    }
+    private var valid: Bool {
+        guard let buy = MoneyEntry.parse(buyIn), buy > 0, MoneyEntry.parse(cashOut) != nil else { return false }
+        return !draft.stakes.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+    }
+    private var selectedHandCount: Int {
+        store.saved.filter { $0.table.currency == draft.currency && draft.handIDs.contains($0.id) }.count
+    }
+    var body: some View {
+        NavigationStack {
+            Form {
+                Section("At the table") {
+                    TextField("Session name (optional)", text: $draft.name)
+                    DatePicker("Date", selection: $draft.date, in: ...Date(), displayedComponents: .date)
+                    TextField("Stakes, e.g. 1 / 2 NLH", text: $draft.stakes)
+                    Picker("Currency", selection: $draft.currency) {
+                        ForEach(Array(Set(TableState.supportedCurrencies + [draft.currency])).sorted(), id: \.self) { Text($0).tag($0) }
+                    }
+                }
+                Section {
+                    moneyField("Total buy-in", text: $buyIn)
+                    moneyField("Cash-out", text: $cashOut)
+                    if let buy = MoneyEntry.parse(buyIn), let cash = MoneyEntry.parse(cashOut) {
+                        HStack {
+                            Text("Net P&L")
+                            Spacer()
+                            Text(draft.money(cash - buy, signed: true)).fontWeight(.semibold)
+                                .foregroundStyle(cash < buy ? Palette.red : Palette.green)
+                        }
+                    }
+                } header: { Text("The result · \(draft.currency)") } footer: {
+                    Text("Include all rebuys in your buy-in. Enter 0 cash-out if you lost the buy-in. Use up to two decimal places.")
+                }
+                Section {
+                    let hands = store.saved.filter { $0.table.currency == draft.currency }
+                    if hands.isEmpty {
+                        Text("Save a hand in \(draft.currency) from the Table tab, then link it here.").foregroundStyle(Palette.muted)
+                    }
+                    ForEach(hands) { hand in
+                        Toggle(isOn: Binding(get: { draft.handIDs.contains(hand.id) }, set: { selected in
+                            draft.handIDs.removeAll { $0 == hand.id }
+                            if selected { draft.handIDs.append(hand.id) }
+                        })) { SavedHandRow(hand: hand) }
+                        .tint(Palette.green)
+                    }
+                } header: { Text("Link hands · \(selectedHandCount) selected") } footer: {
+                    Text("Link the decisions worth studying. Record your actual action on each hand to unlock a leak review. Only hands in the session’s currency are shown.")
+                }
+                if !valid { Text("Enter a buy-in above zero, a non-negative cash-out, and your stakes.").font(.caption).foregroundStyle(Palette.red) }
+            }.scrollContentBackground(.hidden).background(Palette.canvas)
+                .navigationTitle(isNew ? "Log session" : "Edit session").navigationBarTitleDisplayMode(.inline)
+                .toolbar {
+                    ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } }
+                    ToolbarItem(placement: .confirmationAction) {
+                        Button("Save") {
+                            guard let buy = MoneyEntry.parse(buyIn), let cash = MoneyEntry.parse(cashOut) else { return }
+                            draft.buyIn = buy; draft.cashOut = cash
+                            store.saveSession(draft)
+                            dismiss()
+                        }.fontWeight(.semibold).disabled(!valid)
+                    }
+                    ToolbarItemGroup(placement: .keyboard) { Spacer(); Button("Done") { hideKeyboard() } }
+                }
+        }
+    }
+    private func moneyField(_ title: String, text: Binding<String>) -> some View {
+        HStack {
+            Text(title)
+            TextField(title, text: text).keyboardType(.decimalPad).multilineTextAlignment(.trailing)
+                .accessibilityLabel(title)
+        }
+    }
+    private func hideKeyboard() { UIApplication.shared.sendAction(#selector(UIResponder.resignFirstResponder), to: nil, from: nil, for: nil) }
+}
+
+struct SessionDetailView: View {
+    @EnvironmentObject private var store: TableStore
+    @Environment(\.dismiss) private var dismiss
+    let sessionID: UUID
+    @State private var editing: PokerSession?
+    @State private var deleting = false
+    var body: some View {
+        Group {
+            if let session = store.sessions.first(where: { $0.id == sessionID }) {
+                let hands = store.saved.filter { session.handIDs.contains($0.id) }
+                let takeaway = LeakTakeaway.summarize(hands)
+                ScrollView {
+                    VStack(alignment: .leading, spacing: 22) {
+                        VStack(alignment: .leading, spacing: 12) {
+                            Eyebrow(text: "\(session.stakes) · \(session.currency)")
+                            Text(session.money(session.net, signed: true)).font(.system(size: 46, weight: .medium, design: .rounded))
+                                .foregroundStyle(session.net < 0 ? Palette.red : Palette.green).minimumScaleFactor(0.5).lineLimit(1)
+                            Text("Net P&L · \(session.date.formatted(date: .abbreviated, time: .omitted))").font(.subheadline).foregroundStyle(Palette.muted)
+                            HStack {
+                                resultAmount("BUY-IN", session.money(session.buyIn))
+                                Spacer()
+                                resultAmount("CASH-OUT", session.money(session.cashOut))
+                            }.padding(.top, 8)
+                        }
+                        VStack(alignment: .leading, spacing: 12) {
+                            Label("TOP STUDY FOCUS", systemImage: "sparkle").font(.system(size: 10, weight: .bold)).tracking(1.5).foregroundStyle(Palette.gold)
+                            Text(takeaway.title).font(.system(size: 28, design: .serif))
+                            Text(takeaway.detail).font(.subheadline).lineSpacing(4)
+                            Text("\(takeaway.reviewedCount) reviewed · \(takeaway.differenceCount) action difference\(takeaway.differenceCount == 1 ? "" : "s")")
+                                .font(.caption).foregroundStyle(.white.opacity(0.7))
+                            Text("Study prompts, not proven mistakes or lost-profit estimates. River uses heuristic advice, not a solver.").font(.caption2).foregroundStyle(.white.opacity(0.65))
+                        }.foregroundStyle(.white).padding(22).frame(maxWidth: .infinity, alignment: .leading)
+                            .background(Palette.green, in: RoundedRectangle(cornerRadius: 22))
+                        HStack {
+                            Eyebrow(text: "Hands to learn from")
+                            Spacer()
+                            Button("Link hands") { editing = session }.font(.subheadline.weight(.semibold))
+                        }
+                        if hands.isEmpty { Text("Link a saved hand to turn this result into a useful review.").foregroundStyle(Palette.muted).font(.subheadline) }
+                        ForEach(hands) { hand in
+                            NavigationLink { SavedHandDetailView(handID: hand.id) } label: {
+                                PaperPanel { HStack { SavedHandRow(hand: hand); Spacer(); Image(systemName: "chevron.right").font(.caption) } }
+                            }.buttonStyle(.plain)
+                        }
+                    }.padding(22).padding(.bottom, 100)
+                }.background(Palette.canvas).navigationTitle(session.title).navigationBarTitleDisplayMode(.inline)
+                    .toolbar {
+                        Menu {
+                            Button("Edit session", systemImage: "pencil") { editing = session }
+                            Button("Delete session", systemImage: "trash", role: .destructive) { deleting = true }
+                        } label: { Image(systemName: "ellipsis.circle") }.accessibilityLabel("Session options")
+                    }
+                    .alert("Delete this session?", isPresented: $deleting) {
+                        Button("Delete", role: .destructive) { store.sessions.removeAll { $0.id == sessionID }; dismiss() }
+                        Button("Cancel", role: .cancel) {}
+                    } message: { Text("Your saved hands and their reviews will be kept.") }
+            } else { ContentUnavailableView("Session no longer available", systemImage: "chart.xyaxis.line") }
+        }.sheet(item: $editing) { SessionEditorView(session: $0, isNew: false) }
+    }
+    private func resultAmount(_ label: String, _ value: String) -> some View {
+        VStack(alignment: .leading, spacing: 6) { Eyebrow(text: label); Text(value).font(.system(.title3, design: .rounded)).foregroundStyle(Palette.ink) }
+    }
+}

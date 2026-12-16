@@ -1,0 +1,121 @@
+import Foundation
+
+enum ReviewAction: String, CaseIterable, Codable, Identifiable {
+    case fold, check, call, bet, raise, allIn
+    var id: String { rawValue }
+    var title: String { self == .allIn ? "All-in" : rawValue.capitalized }
+    var hasAmount: Bool { self != .fold && self != .check }
+}
+
+struct HandAdvice: Codable {
+    var action: ReviewAction
+    /// A raise is a total (raise-to), other amounts are incremental.
+    var amount: Double
+    var reason: String
+
+    func title(at table: TableState) -> String {
+        action.title + (action.hasAmount ? "\(action == .raise ? " to" : "") \(table.money(amount))" : "")
+    }
+}
+
+struct PokerSession: Codable, Identifiable {
+    var id = UUID()
+    var date = Date()
+    var name = ""
+    var stakes = "1 / 2 NLH"
+    var currency = "USD"
+    var buyIn: Decimal = 200
+    var cashOut: Decimal = 200
+    var handIDs: [UUID] = []
+    var net: Decimal { cashOut - buyIn }
+    var title: String { name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ? "Cash game" : name }
+    var isValid: Bool {
+        !buyIn.isNaN && !cashOut.isNaN && buyIn > 0 && cashOut >= 0 &&
+        buyIn <= MoneyEntry.maximum && cashOut <= MoneyEntry.maximum &&
+        !stakes.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+    }
+    func money(_ amount: Decimal, signed: Bool = false) -> String {
+        (signed && amount > 0 ? "+" : "") + amount.formatted(.currency(code: currency))
+    }
+}
+
+enum MoneyEntry {
+    static let maximum: Decimal = 1_000_000_000
+    /// No grouping/exponents/partial parses. Accept decimal keyboards in dot/comma locales.
+    static func parse(_ text: String) -> Decimal? {
+        let value = text.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard value.range(of: #"^[0-9]+([.,][0-9]{1,2})?$"#, options: .regularExpression) != nil,
+              let amount = Decimal(string: value.replacingOccurrences(of: ",", with: "."), locale: Locale(identifier: "en_US_POSIX")),
+              amount <= maximum else { return nil }
+        return amount
+    }
+}
+
+struct LeakTakeaway {
+    var title: String
+    var detail: String
+    var reviewedCount: Int
+    var differenceCount: Int
+
+    static func summarize(_ hands: [SavedHand]) -> LeakTakeaway {
+        let reviewed = hands.filter { $0.advice != nil && $0.actualAction != nil }
+        let differences = reviewed.filter { $0.actualAction != $0.advice?.action }
+        guard !reviewed.isEmpty else {
+            return .init(title: "Turn a hand into a habit.", detail: "Link a hand and record your actual play to find your next study focus.", reviewedCount: 0, differenceCount: 0)
+        }
+        guard !differences.isEmpty else {
+            return .init(title: "Your actions are in sync.", detail: "Your recorded actions match River’s suggestions. Revisit sizing and opponent reads next; matching advice does not guarantee a win.", reviewedCount: reviewed.count, differenceCount: 0)
+        }
+        // Deterministic ties: prioritize the most frequent action mismatch, then action order.
+        let action = ReviewAction.allCases.max { lhs, rhs in
+            differences.filter { $0.advice?.action == lhs }.count < differences.filter { $0.advice?.action == rhs }.count
+        }!
+        let focuses: [ReviewAction: (String, String)] = [
+            .fold: ("Find the fold.", "You continued where River suggested folding. Review pot odds and the range you put your opponent on before paying off."),
+            .check: ("Leave room to check.", "You chose a different action where River suggested checking. Review whether betting builds value or only folds out weaker hands."),
+            .call: ("Give the call another look.", "You took a different line where River suggested calling. Compare your pot odds with the hands your opponent can have."),
+            .bet: ("Look for missed value.", "River suggested betting in spots you played differently. Study which worse hands can call, and which draws need to pay."),
+            .raise: ("Revisit your raise spots.", "River suggested raising in spots you played differently. Review value targets, fold equity, and raise sizing."),
+            .allIn: ("Review stack commitment.", "River suggested an all-in in spots you played differently. Check effective stacks and pot commitment.")
+        ]
+        let focus = focuses[action]!
+        return .init(title: focus.0, detail: focus.1, reviewedCount: reviewed.count, differenceCount: differences.count)
+    }
+}
+
+extension SavedHand {
+    var actualTitle: String {
+        guard let action = actualAction else { return "Not recorded" }
+        return action.title + (action.hasAmount ? actualAmount.map { "\(action == .raise ? " to" : "") \(table.money($0))" } ?? "" : "")
+    }
+
+    /// Public spot data only: no local session results, dates, IDs, or player names.
+    var replayURL: URL? {
+        guard table.hasCompleteCards, !table.needsPot else { return nil }
+        struct SharedOpponent: Encodable {
+            var style: String
+            var stack: Double
+            var isInHand: Bool
+            var preflopAction: String?
+            var streetAction: String?
+            var committed: Double?
+        }
+        let opponents = table.players.map { SharedOpponent(style: $0.style.rawValue, stack: $0.stack, isInHand: $0.isInHand, preflopAction: $0.preflopAction, streetAction: $0.streetAction, committed: $0.committed) }
+        guard let data = try? JSONEncoder().encode(opponents), let json = String(data: data, encoding: .utf8) else { return nil }
+        var components = URLComponents(string: "https://river-poker--r0m9gmkz.preview.devinapps.com")!
+        components.queryItems = [
+            .init(name: "spot", value: "1"),
+            .init(name: "hero", value: table.hero.compactMap { $0?.id }.joined()),
+            .init(name: "board", value: table.board.prefix(table.street.cardCount).compactMap { $0?.id }.joined()),
+            .init(name: "pot", value: String(table.pot)), .init(name: "call", value: String(table.toCall)),
+            .init(name: "stack", value: String(table.heroStack)), .init(name: "players", value: String(table.players.count + 1)),
+            .init(name: "street", value: table.street.title.lowercased()),
+            .init(name: "sb", value: String(table.smallBlind)), .init(name: "bb", value: String(table.bigBlind)),
+            .init(name: "currency", value: table.currency), .init(name: "dealer", value: String(table.dealerSeat)),
+            .init(name: "aggressor", value: String(table.heroWasPreflopAggressor ?? false)),
+            .init(name: "opponents", value: json)
+        ]
+        if let committed = table.heroCommitted { components.queryItems?.append(.init(name: "committed", value: String(committed))) }
+        return components.url
+    }
+}

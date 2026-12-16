@@ -2,38 +2,39 @@ import SwiftUI
 
 struct LibraryView: View {
     @EnvironmentObject private var store: TableStore
-    @State private var restore: SavedHand?
+    @State private var showingSessions = false
+    @State private var newSession: PokerSession?
     var body: some View {
         NavigationStack {
-            Group {
-                if store.saved.isEmpty {
-                    ContentUnavailableView("Worth another look", systemImage: "bookmark", description: Text("Save a hand from your table to build a personal library. Your cards, bets, and player profiles stay together."))
+            VStack(spacing: 0) {
+                Picker("Library", selection: $showingSessions) {
+                    Text("Hands").tag(false)
+                    Text("Sessions").tag(true)
+                }.pickerStyle(.segmented).padding(.horizontal, 22).padding(.vertical, 12)
+                if showingSessions {
+                    SessionLibraryView { newSession = PokerSession(currency: store.table.currency) }
+                } else if store.saved.isEmpty {
+                    ContentUnavailableView("Worth another look", systemImage: "bookmark", description: Text("Save a hand from your table, then review your play or share the spot with a friend."))
                 } else {
                     List {
                         Section {
                             Text("Your decisions. A little clearer each time.").font(.system(size: 23, design: .serif)).listRowBackground(Color.clear).listRowSeparator(.hidden)
                         }
                         ForEach(store.saved) { hand in
-                            Button { restore = hand } label: {
-                                HStack(spacing: 14) {
-                                    HStack(spacing: 4) {
-                                        ForEach(0..<2) { index in PlayingCardView(card: hand.table.hero[index], width: 34) }
-                                    }
-                                    VStack(alignment: .leading, spacing: 6) {
-                                        Text("\(hand.table.street.title) · \(hand.table.money(hand.table.pot)) pot").font(.system(size: 15, weight: .semibold)).foregroundStyle(Palette.ink)
-                                        Text(hand.date, format: .dateTime.month(.abbreviated).day().hour().minute()).font(.caption).foregroundStyle(Palette.muted)
-                                    }
-                                    Spacer()
-                                    Image(systemName: "arrow.up.left").font(.caption).foregroundStyle(Palette.muted)
-                                }.padding(.vertical, 7)
-                            }.listRowBackground(Color.white)
-                        }.onDelete { store.saved.remove(atOffsets: $0) }
-                    }.scrollContentBackground(.hidden)
+                            NavigationLink { SavedHandDetailView(handID: hand.id) } label: { SavedHandRow(hand: hand) }
+                                .listRowBackground(Color.white)
+                        }.onDelete { store.deleteHands(at: $0) }
+                    }.scrollContentBackground(.hidden).contentMargins(.bottom, 100, for: .scrollContent)
                 }
             }.background(Palette.canvas).navigationTitle("Saved hands")
-                .confirmationDialog("Restore this hand?", isPresented: Binding(get: { restore != nil }, set: { if !$0 { restore = nil } }), titleVisibility: .visible) {
-                    Button("Restore to table") { if let restore { store.table = restore.table }; restore = nil }
-                } message: { Text("This replaces your current unsaved table. Saved hands are kept.") }
+                .toolbar {
+                    ToolbarItem(placement: .topBarTrailing) {
+                        Button { newSession = PokerSession(currency: store.table.currency); showingSessions = true } label: {
+                            Label("Log session", systemImage: "plus")
+                        }
+                    }
+                }
+                .sheet(item: $newSession) { SessionEditorView(session: $0) }
         }
     }
 }
