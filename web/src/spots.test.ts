@@ -129,6 +129,10 @@ test('all-in choices distinguish calling from raising and disallow impossible ra
   t.stack = 8;
   assert.equal(recommendedChoice(t, { ...a, action: 'All-in', amount: 8 }), 'Call');
   assert.equal(compareChoices(t, a)[2].available, false);
+  t.toCall = 0; t.players[0].committed = 8;
+  assert.equal(recommendedChoice(t, { ...a, action: 'All-in', amount: 8 }), 'Call');
+  assert.equal(compareChoices(t, a)[1].amount, 8);
+  assert.equal(compareChoices(t, a)[2].available, false);
   t.stack = 100;
   assert.equal(recommendedChoice(t, { ...a, action: 'All-in', amount: 100 }), 'Raise');
 });

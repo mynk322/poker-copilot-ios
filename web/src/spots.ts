@@ -122,6 +122,7 @@ export function assumeMissingRiverBettingRanges(table: TableState): TableState {
   return { ...table, players: table.players.map(p => bettors.has(p) && !p.range?.trim() ? { ...p, range: '*' } : p) };
 }
 export function recommendedChoice(table: TableState, a: Analysis): Choice {
+  table = normalizedTable(table);
   return a.action === 'Fold' ? 'Fold' : ['Raise', 'Bet'].includes(a.action) ||
     (a.action === 'All-in' && a.amount > Math.min(table.toCall, table.stack)) ? 'Raise' : 'Call';
 }
