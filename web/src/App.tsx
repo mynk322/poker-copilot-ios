@@ -44,6 +44,7 @@ import type { Analysis } from "./engine";
 import { normalizedTable } from "./betting";
 import { EditorBoundary, Modal, PlayingCard } from "./components";
 import { HandRankingsGuide } from "./HandRankings";
+import { PreflopChart } from "./PreflopChart";
 import { persist, readHands, readTable } from "./storage";
 import { DailyTrainer, SharedChallenge, ShareSpot } from "./SpotTrainer";
 import { readSpot } from "./spots";
@@ -481,6 +482,7 @@ function Playbook() {
         </div>
         <BookOpen className="page-illustration" size={60} strokeWidth={0.7} />
       </div>
+      <PreflopChart />
       <div className="lesson-grid">
         {lessons.map((l) => (
           <article className="lesson" key={l.n}>

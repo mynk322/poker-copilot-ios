@@ -35,6 +35,12 @@ The static production server listens on `0.0.0.0:4173`. Set `PORT` to choose ano
 
 ## Assumptions and limits
 
+### Preflop lab & position coach
+
+Open **Playbook → A stronger starting point** for a 13×13 starting-hand matrix. Choose Heads-Up, 6-Max or 9-Max, then a position and Open Raise or Facing an Open. Facing an Open also lets you choose an earlier opener. Tap any hand for its action, category, combination count and position tip; keyboard users can enter the chart once and use arrow keys, Home and End (Ctrl for the whole matrix). Raise is emerald, Call gold, and Fold ivory; accessible labels name each action.
+
+These authored, pure-action study presets assume 100 BB cash play, no rake/ante/limpers, and a single 2.5 BB open with no callers when defending. They are not solver outputs and do not change the table advisor. SB defense is simplified to 3-bet or fold. The BB has no first-in opening range (a walk), and UTG cannot face an earlier open; these unavailable seats are disabled. Heads-up uses SB/Button first in and BB facing SB. Nine-max displays six reference seats, omitting UTG+1, UTG+2 and LJ. Range percentages weight pairs/suited/offsuit classes by their 6/4/12 actual combinations. The chart does not model mixed strategies, different stacks, squeezes or ICM.
+
 ### Daily trainer and shared challenges
 
 Open **Daily trainer** for five locally analyzed, deterministic hands each local calendar day. Pick Fold, Call (Check when free), or Raise (Bet when unopened) before seeing River’s heuristic recommendation, explanation and EV comparison. Progress and lifetime accuracy save after every choice in `river.web.trainer.v1`; a completed five-hand drill earns a streak day. Refresh resumes a partial drill, and completed drills can be reviewed without adding attempts. Streaks tolerate an unfinished current day, but reset after a missed day. Storage is browser/origin-local and failures are surfaced.
