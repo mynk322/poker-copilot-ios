@@ -39,10 +39,15 @@ struct SavedHandFilter {
         // Future board cards are deliberately excluded when studying an earlier street.
         let cards = hand.table.hero.compactMap { $0 } + hand.table.board.prefix(hand.table.street.cardCount).compactMap { $0 }
         let cardText = cards.map { "\($0.id) \($0.spoken)" }.joined(separator: " ")
-        let haystack = HandTags.key(([hand.table.heroPosition, hand.table.street.title, hand.startingHandType, cardText] + hand.tags).joined(separator: " "))
+        let metadata = HandTags.key(([hand.table.heroPosition, hand.table.street.title, hand.startingHandType] + hand.tags).joined(separator: " "))
+        let haystack = metadata + " " + HandTags.key(cardText)
+        let queryText = HandTags.key(query).trimmingCharacters(in: .whitespacesAndNewlines)
+        if !queryText.isEmpty, hand.tags.contains(where: { HandTags.key($0).contains(queryText) }) { return true }
         let visibleCodes = Set(cards.map { HandTags.key($0.id) })
         return Self.searchTerms(query).allSatisfy { term in
-            if let codes = Self.cardCodes(term) { return codes.allSatisfy { visibleCodes.contains($0) } }
+            if let codes = Self.cardCodes(term) {
+                return codes.allSatisfy { visibleCodes.contains($0) } || metadata.contains(term)
+            }
             return haystack.contains(term)
         }
     }

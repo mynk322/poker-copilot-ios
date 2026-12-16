@@ -51,6 +51,10 @@ struct SavedHandInsightsRegression {
         precondition(!SavedHandFilter(query: "as", tag: "Bluff", position: "BB").matches(original))
         precondition(!SavedHandFilter(street: .river).matches(original))
         precondition(!SavedHandFilter(query: "not found").matches(original))
+        mixed.tags = ["As played", "Ace of spades"]
+        precondition(SavedHandFilter(query: "As played").matches(mixed))
+        precondition(SavedHandFilter(query: "As played flop").matches(mixed), "Card-like words must still search custom tags")
+        precondition(SavedHandFilter(query: "Ace of spades").matches(mixed), "Explicit custom tag names remain searchable")
         var numberedTag = original
         numberedTag.tags = ["Session 9"]
         precondition(!SavedHandFilter(query: "Session 10").matches(numberedTag), "Numeric tag text must never be rewritten as a card rank")
