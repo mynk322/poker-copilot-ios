@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { ArrowRight, ArrowUpRight, Check, Copy, Download, Flame, LoaderCircle, Share2, Sparkles, Target, Trophy } from 'lucide-react';
 import type { TableState } from './types';
 import { BOARD_COUNT, STREETS, money } from './types';
@@ -59,11 +59,14 @@ function useSpotAnalysis(table: TableState) {
   return { data, error, retry: () => setRetry(v => v + 1) };
 }
 
-function Challenge({ table, choice, onChoose, onAdvisor, next, subtitle }: {
+function Challenge({ table: originalTable, choice, onChoose, onAdvisor, next, subtitle }: {
   table: TableState; choice?: Choice; onChoose: (choice: Choice, correct: boolean) => void;
   onAdvisor: (table: TableState) => void; next?: () => void; subtitle: string;
 }) {
+  const [uniform, setUniform] = useState(false);
+  const table = useMemo(() => uniform ? { ...originalTable, players: originalTable.players.map(p => ({ ...p, range: p.range?.trim() ? p.range : '*' })) } : originalTable, [originalTable, uniform]);
   const { data, error, retry } = useSpotAnalysis(table);
+  const needsRiverRanges = table.street === 3 && /River value\/bluff range needed/.test(error);
   const buttons = data?.choices || compareChoices(table, { equity: 0, callEV: 0, action: 'Call', amount: 0 } as Analysis);
   const selected = choice && data?.choices.find(c => c.choice === choice);
   const best = data && recommendedChoice(table, data.analysis);
@@ -78,9 +81,9 @@ function Challenge({ table, choice, onChoose, onAdvisor, next, subtitle }: {
         <div className="challenge-hero"><span className="eyebrow">YOUR HAND</span><div>{table.hero.map((c, i) => <PlayingCard key={i} card={c} />)}</div></div>
       </div>
       <div className="challenge-amounts"><div><span>TO CALL</span><strong>{money(table, table.toCall)}</strong></div><div><span>YOUR STACK</span><strong>{money(table, table.stack)}</strong></div><div><span>BLINDS</span><strong>{money(table, table.smallBlind)} / {money(table, table.bigBlind)}</strong></div></div>
-      <div className="challenge-pick"><p>{choice ? 'Your decision is in.' : 'Trust your read. What’s your move?'}</p><div className="choice-buttons">{buttons.map(c => <button key={c.choice} className={`${choice === c.choice ? 'selected' : ''} ${choice && best === c.choice ? 'recommended' : ''}`} disabled={!!choice || !data || !c.available} onClick={() => onChoose(c.choice, c.choice === best)}>{choice && best === c.choice && <Check size={16} />}{c.label}{c.amount > 0 && (choice || c.choice === 'Call') && <small>{money(table, c.amount)}</small>}</button>)}</div>{!choice && <small>Choose first. River’s recommendation stays hidden until you do.</small>}</div>
+      <div className="challenge-pick"><p>{choice ? 'Your decision is in.' : 'Trust your read. What’s your move?'}</p><div className="choice-buttons">{buttons.map(c => <button key={c.choice} className={`${choice === c.choice ? 'selected' : ''} ${choice && best === c.choice ? 'recommended' : ''}`} disabled={!!choice || (!data && !needsRiverRanges) || !c.available} onClick={() => onChoose(c.choice, c.choice === best)}>{choice && best === c.choice && <Check size={16} />}{c.label}{c.amount > 0 && (choice || c.choice === 'Call') && <small>{money(table, c.amount)}</small>}</button>)}</div>{!choice && <small>Choose first. River’s recommendation stays hidden until you do.</small>}</div>
       {!data && !error && <p className="challenge-loading" role="status"><LoaderCircle className="spin" size={16} /> Dealing with the numbers…</p>}
-      {error && <div className="challenge-error" role="alert"><p>{error}</p><button className="text-button" onClick={retry}>Retry analysis</button><button className="text-button" onClick={() => onAdvisor(table)}>Review betting context <ArrowUpRight size={15}/></button></div>}
+      {error && <div className="challenge-error" role="alert"><p>{needsRiverRanges ? 'This river spot has no explicit betting ranges. Make your choice first, then use a uniform-range assumption or review the actual reads in the advisor.' : error}</p>{needsRiverRanges && choice ? <button className="secondary-button" onClick={() => setUniform(true)}>Use uniform ranges for missing reads</button> : !needsRiverRanges && <button className="text-button" onClick={retry}>Retry analysis</button>}<button className="text-button" onClick={() => onAdvisor(table)}>Review betting context <ArrowUpRight size={15}/></button></div>}
       <ShareSpot table={table} />
     </section>
     <aside className={`challenge-insight ${choice ? 'revealed' : ''}`} aria-live="polite">
