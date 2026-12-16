@@ -85,7 +85,7 @@ test('river range opt-in fills only missing bettor reads and preserves profile-d
   assert.deepEqual(assumed.players.slice(1), t.players.slice(1));
   assert.equal(t.players[0].range, undefined);
   assert.doesNotThrow(() => analyze(assumed, 20, seeded(5)));
-  t.players[0].action = 'unknown'; t.players[2].action = 'checked';
+  t.players[0].action = 'none'; t.players[2].action = 'checked';
   assert.equal(assumeMissingRiverBettingRanges(t).players[0].range, '*');
   assert.equal(assumeMissingRiverBettingRanges(t).players[1].range, undefined);
   t.toCall = 0;
