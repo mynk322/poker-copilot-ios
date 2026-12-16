@@ -39,6 +39,9 @@ torchvision's `IMAGENET1K_V1` weights; the torchvision code license
 Omit `--pretrained` to train from scratch and avoid that initialization. No
 Ultralytics code or weights are used in this pipeline.
 
+Training requires `--batch` of at least 2 and at least one full batch of
+training photos. The incomplete final batch is dropped.
+
 ```sh
 PYTORCH_ENABLE_MPS_FALLBACK=1 nohup python -u Benchmarks/ssdlite_rf100.py train \
   .benchmark-data/rf100 .benchmark-data/ssdlite-rf100.pt --pretrained </dev/null \
@@ -75,6 +78,10 @@ proposals below 0.80 are returned as uncertain, not accepted cards.
 - Core ML: `Sources/CardVision/Resources/CardDetector.mlpackage` (18 MB).
 - PyTorch checkpoint: `.benchmark-data/ssdlite-candidate-b.pt` (local,
   SHA-256 `a9b2556313208ed4e962e88c3f3b4dab4eb8ce3a192d103258edc1fa26fc4ee7`).
+  The exporter expects the locally trained checkpoint's state dict and
+  primitive metadata, loaded with `torch.load(..., weights_only=True)`.
+  Use trusted checkpoints only; do not disable restricted loading for
+  third-party files.
 - Browser export: `.benchmark-data/ssdlite-candidate-b.onnx` (local,
   SHA-256 `afcfbdbb50750359fc658b3e81001686164d35a29998b159a6a1b7aea85c62e4`).
   Use the same NMS and 0.80 acceptance threshold as a starting point. The
@@ -93,21 +100,11 @@ licensed [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/).
 
 ## Pretrained Ultralytics comparisons (evaluation only)
 
-The pinned uploads below are tagged MIT by their uploaders, but use Ultralytics
-YOLO weights and code. Ultralytics distributes its software/models under
+The historical comparison used pinned [YOLO11n](https://huggingface.co/shrimantasatpati/yolov11_playing_cards_detection/tree/7b8e6a71f0392544624dfc0b67730e679ece19ee)
+and [YOLOv8n](https://huggingface.co/qcxiong/playing-cards-yolov8/tree/6e1c24611af7a30516046b91e549766b6026f1a4)
+uploads tagged MIT by their uploaders. Ultralytics distributes its software/models under
 [AGPL-3.0 or an Enterprise license](https://www.ultralytics.com/license).
 Do not assume the MIT upload tags clear upstream obligations. Neither model
-is a shipping candidate.
-
-```sh
-python -m pip install ultralytics==8.3.229
-curl -fL -o .benchmark-data/yolo11n-cards.pt \
-  https://huggingface.co/shrimantasatpati/yolov11_playing_cards_detection/resolve/7b8e6a71f0392544624dfc0b67730e679ece19ee/detect/yolo11n_playing_cards/weights/best.pt
-curl -fL -o .benchmark-data/yolov8n-cards.pt \
-  https://huggingface.co/qcxiong/playing-cards-yolov8/resolve/6e1c24611af7a30516046b91e549766b6026f1a4/playing_cards_model_0_playing-cards-colab.pt
-for model in yolo11n-cards yolov8n-cards; do
-  yolo export model=".benchmark-data/$model.pt" format=coreml nms=True imgsz=640 conf=0.10 iou=0.50 device=cpu
-  swift run -c release CardVisionEval .benchmark-data/rf100/valid/benchmark.json \
-    ".benchmark-data/$model.mlpackage" 0.50
-done
-```
+is a shipping candidate. Do not pass these third-party PyTorch checkpoints
+to the Ultralytics exporter: it can deserialize pickled Python objects.
+For evaluation, use a trusted Core ML export without loading those checkpoints.

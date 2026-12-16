@@ -193,6 +193,106 @@ final class AdvisorTests: XCTestCase {
         XCTAssertEqual(Advisor.format(12), "12")
     }
 
+    func testRaiseLevelComesFromTheRaiseFaced() {
+        // Hero bet 20 and was raised to 30 by a player with chips behind, so the last raise was 10.
+        let villain = Opponent(position: .bigBlind, streetAction: .raised, stack: 10, committed: 30)
+        let state = GameState(hero: HoleCards("AsKd")!, board: Card.parseList("Kc8c8hQsJs")!, heroPosition: .button,
+            opponents: [villain], pot: 50, toCall: 10, heroCommitted: 20, heroStack: 200, bigBlind: 2, tableSize: 2)
+        XCTAssertEqual(state.minimumRaiseTo, 40)
+        XCTAssertEqual(state.maximumRaiseTo, 40)
+        let unentered = GameState(hero: HoleCards("AsKd")!, board: Card.parseList("Kc8c8hQsJs")!, heroPosition: .button,
+            opponents: [Opponent(position: .bigBlind, streetAction: .raised, stack: 10)],
+            pot: 50, toCall: 10, heroCommitted: 20, heroStack: 200, bigBlind: 2, tableSize: 2)
+        XCTAssertEqual(unentered.minimumRaiseTo, 40, "a lone raiser's raise was over the hero's bet")
+        XCTAssertEqual(unentered.maximumRaiseTo, 40)
+
+        // A short all-in between the bet and the raise still leaves a raise of at least the last full raise.
+        let shortJam = Opponent(streetAction: .raised, stack: 0, committed: 14)
+        let raiser = Opponent(streetAction: .raised, committed: 30)
+        let multiway = GameState(hero: HoleCards("AsKd")!, board: Card.parseList("Kc8c2h")!, heroPosition: .button,
+            opponents: [shortJam, raiser], pot: 80, toCall: 20, heroCommitted: 10, heroStack: 200, bigBlind: 2)
+        XCTAssertEqual(multiway.minimumRaiseTo, 46)
+
+        // A caller at the top level made no raise, so the bet before the short all-in sets the size.
+        let caller = Opponent(streetAction: .called, committed: 14)
+        let called = GameState(hero: HoleCards("AsKd")!, board: Card.parseList("Kc8c2h")!, heroPosition: .button,
+            opponents: [shortJam, caller], pot: 60, toCall: 4, heroCommitted: 10, heroStack: 200, bigBlind: 2)
+        XCTAssertEqual(called.minimumRaiseTo, 24)
+    }
+
+    func testUnenteredRaiseBeforeAShortAllInKeepsAFullRaise() {
+        // Hero bet 10, a raise to 30 had no amount entered, a caller put in 30 and a short all-in made it 32.
+        let state = GameState(hero: HoleCards("AsKd")!, board: Card.parseList("Kc8c2h")!, heroPosition: .button,
+            opponents: [Opponent(streetAction: .raised), Opponent(streetAction: .called, committed: 30),
+                        Opponent(streetAction: .raised, stack: 0, committed: 32)],
+            pot: 120, toCall: 22, heroCommitted: 10, heroStack: 200, bigBlind: 2)
+        XCTAssertEqual(state.minimumRaiseTo, 52, "the last full raise was 20")
+    }
+
+    func testRaiseLevelSurvivesCentRounding() {
+        // 0.2 + 0.1 is 0.30000000000000004: the raise to 0.3 and the call of it are still the current bet.
+        let state = GameState(hero: HoleCards("AsKd")!, board: Card.parseList("Kc8c2h")!, heroPosition: .button,
+            opponents: [Opponent(streetAction: .raised, committed: 0.3), Opponent(streetAction: .called, committed: 0.3)],
+            pot: 1.2, toCall: 0.1, heroCommitted: 0.2, heroStack: 20, bigBlind: 0.1)
+        XCTAssertEqual(state.minimumRaiseTo, 0.4, accuracy: 1e-9, "the last raise was 0.1")
+    }
+
+    func testPreflopReraiseCountsTheBigBlindStep() {
+        // Hero opened to 6 over the 2 blind, an all-in re-raised to 10 and a caller matched: the last raise was 4.
+        let state = GameState(hero: HoleCards("AsKd")!, heroPosition: .utg,
+            opponents: [Opponent(position: .button, preflopAction: .threeBet, stack: 0, committed: 10),
+                        Opponent(position: .cutoff, preflopAction: .called, committed: 10)],
+            pot: 29, toCall: 4, heroCommitted: 6, heroStack: 200, bigBlind: 2)
+        XCTAssertEqual(state.minimumRaiseTo, 14)
+    }
+
+    func testShortCallDoesNotSplitTheOpeningRaise() {
+        // At 1/2 the big blind posted 1 all-in, the open was to 6 and a short call for 5 came after it.
+        let state = GameState(hero: HoleCards("AsAh")!, heroPosition: .button,
+            opponents: [Opponent(position: .bigBlind, stack: 0, committed: 1),
+                        Opponent(position: .utg, preflopAction: .raised, stack: 3, committed: 6),
+                        Opponent(position: .cutoff, preflopAction: .called, stack: 0, committed: 5)],
+            pot: 12, toCall: 6, heroStack: 200, bigBlind: 2)
+        XCTAssertEqual(state.minimumRaiseTo, 10, "the open was a raise of 4")
+    }
+
+    func testFullAllInCallStaysARaiseLevel() {
+        // Hero bet 10, an unentered raise to 30 was called all-in for 30, then a short shove made it 34.
+        let state = GameState(hero: HoleCards("AsKd")!, board: Card.parseList("Kc8c2h")!, heroPosition: .button,
+            opponents: [Opponent(streetAction: .raised), Opponent(streetAction: .called, stack: 0, committed: 30),
+                        Opponent(streetAction: .raised, stack: 0, committed: 34)],
+            pot: 140, toCall: 24, heroCommitted: 10, heroStack: 200, bigBlind: 2)
+        XCTAssertEqual(state.minimumRaiseTo, 54, "the last full raise was 20")
+    }
+
+    func testCallingAnAllInDoesNotSayRaise() throws {
+        let state = GameState(hero: HoleCards("AsTd")!, board: Card.parseList("Kh8cQdJs")!, heroPosition: .button,
+            opponents: [Opponent(streetAction: .bet, stack: 0, committed: 11)], pot: 32, toCall: 11,
+            heroStack: 200, bigBlind: 2)
+        let r = try Advisor.recommend(state)
+        XCTAssertEqual(r.action, .call)
+        XCTAssertFalse(r.reasons.contains { $0.contains("raise for value") }, "\(r.reasons)")
+        XCTAssertTrue(r.reasons.contains { $0.contains("Nobody left can call a raise") })
+    }
+
+    func testShortCallDoesNotSplitTheOpeningBet() {
+        // A bet of 10 and an all-in call for 4: the bet is the last full raise.
+        let state = GameState(hero: HoleCards("AsKd")!, board: Card.parseList("Kc8c2h")!, heroPosition: .button,
+            opponents: [Opponent(streetAction: .bet, committed: 10), Opponent(streetAction: .called, stack: 0, committed: 4)],
+            pot: 34, toCall: 10, heroStack: 200, bigBlind: 2)
+        XCTAssertEqual(state.minimumRaiseTo, 20)
+    }
+
+    func testShortAllInLimpDoesNotInflateThePot() {
+        // The button limped all-in for 0.5; with no amount entered the 3.50 pot must stand.
+        let state = GameState(hero: HoleCards("AsKd")!, heroPosition: .smallBlind,
+            opponents: [Opponent(position: .button, preflopAction: .limped, stack: 0),
+                        Opponent(position: .bigBlind, stack: 100, committed: 2)],
+            pot: 3.5, toCall: 1, heroCommitted: 1, heroStack: 200, bigBlind: 2, tableSize: 3)
+        XCTAssertEqual(state.normalized.pot, 3.5)
+        XCTAssertEqual(state.normalized.toCall, 1)
+    }
+
     func testShortBlindDoesNotInflateThePot() throws {
         let shortBB = Opponent(position: .bigBlind, stack: 0, committed: 0.4)
         let state = GameState(hero: HoleCards("7d2c")!, heroPosition: .button, opponents: [shortBB],
