@@ -1,3 +1,4 @@
+import Combine
 import Foundation
 
 // Run with the macOS Swift compiler; no test runner or third-party dependencies.
@@ -12,10 +13,15 @@ struct StateRegression {
         store.table.toCall = 8
         store.table.players[0].streetAction = "bet"
         store.table.players[0].committed = 28
+        precondition(defaults.data(forKey: "river.hands.v1") == nil && defaults.data(forKey: "river.sessions.v1") == nil)
+        var streetUpdates: [TableState] = []
+        let observation = store.$table.dropFirst().sink { streetUpdates.append($0) }
         store.setStreet(.flop)
         precondition(store.table.heroCommitted == 20, "Selecting the same street must retain its decision")
         store.setStreet(.turn)
         precondition(store.table.heroCommitted == nil && store.table.toCall == 0 && store.table.players[0].streetAction == nil && store.table.players[0].committed == nil, "A new street must not reuse previous street wagers or actions")
+        observation.cancel()
+        precondition(streetUpdates == [store.table], "Street changes must publish only the final decision")
         store.table.board[3] = PlayingCard(rank: "K", suit: "d")
         store.table.board[4] = PlayingCard(rank: "J", suit: "h")
         store.setStreet(.river)

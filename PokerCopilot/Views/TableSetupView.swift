@@ -55,8 +55,8 @@ struct TableSetupView: View {
     private func save() {
         guard isValid else { return }
         draft.isExample = false
+        draft.setPlayerCount(playerCount)
         store.table = draft
-        store.setPlayerCount(playerCount)
         dismiss()
     }
 }
@@ -128,11 +128,14 @@ struct PlayerEditorView: View {
                         Button("Save") {
                             guard store.table.players.indices.contains(index) else { dismiss(); return }
                             draft.name = draft.name.trimmingCharacters(in: .whitespacesAndNewlines)
-                            store.table.players[index] = draft
-                            store.table.isExample = false
+                            store.updateTable {
+                                $0.players[index] = draft
+                                $0.isExample = false
+                            }
                             dismiss()
                         }.disabled(draft.name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || ![draft.stack, draft.committed ?? 0].allSatisfy { $0.isFinite && $0 >= 0 && $0 <= 1_000_000_000 })
                     }
+                    ToolbarItemGroup(placement: .keyboard) { Spacer(); Button("Done") { UIApplication.shared.sendAction(#selector(UIResponder.resignFirstResponder), to: nil, from: nil, for: nil) } }
                 }
         }.onAppear { if store.table.players.indices.contains(index) { draft = store.table.players[index] } }
     }

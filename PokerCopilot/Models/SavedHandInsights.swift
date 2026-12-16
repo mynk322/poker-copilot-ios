@@ -33,9 +33,22 @@ struct SavedHandFilter {
     var isActive: Bool { count > 0 || !query.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }
 
     func matches(_ hand: SavedHand) -> Bool {
-        if let tag, !hand.tags.contains(where: { HandTags.key($0) == HandTags.key(tag) }) { return false }
-        if let position, hand.table.heroPosition != position { return false }
-        if let street, hand.table.street != street { return false }
+        predicate()(hand)
+    }
+
+    func predicate() -> (SavedHand) -> Bool {
+        let tagKey = tag.map(HandTags.key)
+        let trimmed = query.trimmingCharacters(in: .whitespacesAndNewlines)
+        let terms = trimmed.isEmpty ? [] : Self.searchTerms(trimmed).map { ($0, Self.cardCodes($0)) }
+        return { hand in
+            if let tagKey, !hand.tags.contains(where: { HandTags.key($0) == tagKey }) { return false }
+            if let position, hand.table.heroPosition != position { return false }
+            if let street, hand.table.street != street { return false }
+            return terms.isEmpty || Self.matchesSearch(terms, hand: hand)
+        }
+    }
+
+    private static func matchesSearch(_ terms: [(String, [String]?)], hand: SavedHand) -> Bool {
         // Future board cards are deliberately excluded when studying an earlier street.
         let cards = hand.table.hero.compactMap { $0 } + hand.table.board.prefix(hand.table.street.cardCount).compactMap { $0 }
         let cardText = cards.map { "\($0.id) \($0.spoken)" }.joined(separator: " ")
@@ -43,16 +56,21 @@ struct SavedHandFilter {
         let metadata = HandTags.key(metadataFields.joined(separator: " "))
         // Canonicalize tag card phrases exactly like queries, but never match a card
         // code inside an unrelated word (e.g. As inside Cash).
-        let metadataTerms = Set(metadataFields.flatMap(Self.searchTerms))
+        let hasCardTerms = terms.contains { $0.1 != nil }
+        let metadataTerms = hasCardTerms ? Set(metadataFields.flatMap(Self.searchTerms)) : []
         let haystack = metadata + " " + HandTags.key(cardText)
-        let visibleCodes = Set(cards.map { HandTags.key($0.id) })
-        return Self.searchTerms(query).allSatisfy { term in
-            if let codes = Self.cardCodes(term) {
+        let visibleCodes = hasCardTerms ? Set(cards.map { HandTags.key($0.id) }) : []
+        return terms.allSatisfy { term, codes in
+            if let codes {
                 return codes.allSatisfy { visibleCodes.contains($0) } || metadataTerms.contains(term)
             }
             return haystack.contains(term)
         }
     }
+
+    private static let spokenCardPattern = try! NSRegularExpression(pattern: #"\b(ace|king|queen|jack|ten|10|[2-9])\s+of\s+(spades|hearts|diamonds|clubs)\b"#)
+    private static let cardTermPattern = try! NSRegularExpression(pattern: #"^(?:(?:10|[akqjt2-9])[shdc])+$"#)
+    private static let cardCodePattern = try! NSRegularExpression(pattern: #"(?:10|[akqjt2-9])[shdc]"#)
 
     private static func searchTerms(_ text: String) -> [String] {
         var text = HandTags.key(text)
@@ -62,11 +80,9 @@ struct SavedHandFilter {
         // Keep a spoken card together: "Ace of spades" must not match Ah + 2s.
         let ranks = ["ace": "a", "king": "k", "queen": "q", "jack": "j", "ten": "t", "10": "t"]
         let suits = ["spades": "s", "hearts": "h", "diamonds": "d", "clubs": "c"]
-        let pattern = #"\b(ace|king|queen|jack|ten|10|[2-9])\s+of\s+(spades|hearts|diamonds|clubs)\b"#
-        let regex = try! NSRegularExpression(pattern: pattern)
         // Foundation regex ranges are UTF-16, not necessarily Swift Character boundaries.
         // Keep all regex slicing/replacement in NSString so pasted grapheme modifiers are safe.
-        for match in regex.matches(in: text, range: NSRange(location: 0, length: (text as NSString).length)).reversed() {
+        for match in spokenCardPattern.matches(in: text, range: NSRange(location: 0, length: (text as NSString).length)).reversed() {
             let source = text as NSString
             let rank = source.substring(with: match.range(at: 1))
             let suit = source.substring(with: match.range(at: 2))
@@ -80,9 +96,9 @@ struct SavedHandFilter {
 
     private static func cardCodes(_ term: String) -> [String]? {
         // Exact card tokens only; "Ts" must not match a word such as "hearts".
-        guard term.range(of: #"^(?:(?:10|[akqjt2-9])[shdc])+$"#, options: .regularExpression) != nil else { return nil }
-        let regex = try! NSRegularExpression(pattern: #"(?:10|[akqjt2-9])[shdc]"#)
-        return regex.matches(in: term, range: NSRange(location: 0, length: (term as NSString).length)).map {
+        let range = NSRange(location: 0, length: (term as NSString).length)
+        guard cardTermPattern.firstMatch(in: term, range: range) != nil else { return nil }
+        return cardCodePattern.matches(in: term, range: range).map {
             (term as NSString).substring(with: $0.range).replacingOccurrences(of: "10", with: "t")
         }
     }

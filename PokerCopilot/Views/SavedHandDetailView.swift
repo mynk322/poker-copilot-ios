@@ -3,6 +3,7 @@ import SwiftUI
 
 struct SavedHandDetailView: View {
     @EnvironmentObject private var store: TableStore
+    @Environment(\.showTable) private var showTable
     let handID: UUID
     @State private var loading = true
     @State private var error: String?
@@ -105,8 +106,12 @@ struct SavedHandDetailView: View {
             .sheet(item: $share) { HandActivitySheet(payload: $0) }
             .alert("Couldn’t create this card", isPresented: $shareError) { Button("OK", role: .cancel) {} } message: { Text("Try sharing this hand again.") }
             .confirmationDialog("Restore this hand?", isPresented: $restoring, titleVisibility: .visible) {
-                Button("Restore to table") { if let hand { store.table = hand.table } }
-            } message: { Text("This replaces your current unsaved table. Saved hands are kept. Switch to Table to continue.") }
+                Button("Restore to table") {
+                    guard let hand else { return }
+                    store.table = hand.table
+                    showTable()
+                }
+            } message: { Text("This replaces your current unsaved table. Saved hands are kept.") }
     }
     @MainActor private func loadAdvice() async {
         guard let hand, hand.advice == nil else { loading = false; return }
@@ -137,6 +142,7 @@ private struct ActualPlayEditor: View {
     let hand: SavedHand
     @State private var action: ReviewAction
     @State private var amount: String
+    @FocusState private var amountFocused: Bool
     init(hand: SavedHand) {
         self.hand = hand
         _action = State(initialValue: hand.actualAction ?? .check)
@@ -152,6 +158,7 @@ private struct ActualPlayEditor: View {
                     }
                     if action.hasAmount {
                         TextField(action == .raise ? "Total raise-to (optional)" : "Amount (optional)", text: $amount).keyboardType(.decimalPad)
+                            .focused($amountFocused)
                     }
                 }
                 Section {
@@ -160,7 +167,7 @@ private struct ActualPlayEditor: View {
                 }
             }.scrollContentBackground(.hidden).background(Palette.canvas)
                 .navigationTitle("Your play").navigationBarTitleDisplayMode(.inline)
-                .toolbar {
+            .toolbar {
                     ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } }
                     ToolbarItem(placement: .confirmationAction) {
                         Button("Save") {
@@ -170,6 +177,10 @@ private struct ActualPlayEditor: View {
                             store.updateHand(latest)
                             dismiss()
                         }.disabled(!valid)
+                    }
+                    ToolbarItemGroup(placement: .keyboard) {
+                        Spacer()
+                        Button("Done") { amountFocused = false }
                     }
                 }
         }

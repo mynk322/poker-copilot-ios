@@ -100,6 +100,33 @@ struct TableState: Codable, Hashable {
     func money(_ amount: Double) -> String {
         amount.formatted(.currency(code: currency).precision(.fractionLength(amount.rounded() == amount ? 0 : 2)))
     }
+
+    mutating func setStreet(_ street: Street) {
+        guard self.street != street else { return }
+        self.street = street
+        heroCommitted = nil
+        toCall = 0
+        for index in players.indices {
+            players[index].streetAction = nil
+            players[index].committed = nil
+        }
+    }
+
+    mutating func setBoard(_ cards: [PlayingCard?]) {
+        guard cards.count == 5 else { return }
+        board = cards
+        if let last = cards.lastIndex(where: { $0 != nil }) {
+            let required: Street = last == 4 ? .river : last == 3 ? .turn : .flop
+            if required.rawValue > street.rawValue { setStreet(required) }
+        }
+    }
+
+    mutating func setPlayerCount(_ total: Int) {
+        let opponents = max(1, min(8, total - 1))
+        while players.count < opponents { players.append(TablePlayer(name: "Player \(players.count + 1)", stack: heroStack)) }
+        players = Array(players.prefix(opponents))
+        dealerSeat = min(dealerSeat, opponents)
+    }
 }
 
 struct SavedHand: Codable, Identifiable {
@@ -130,9 +157,9 @@ struct SavedHand: Codable, Identifiable {
 
 @MainActor
 final class TableStore: ObservableObject {
-    @Published var table: TableState { didSet { persist() } }
-    @Published var saved: [SavedHand] { didSet { persist() } }
-    @Published var sessions: [PokerSession] { didSet { persist() } }
+    @Published var table: TableState { didSet { persist(table, key: "river.table.v1") } }
+    @Published var saved: [SavedHand] { didSet { persist(saved, key: "river.hands.v1") } }
+    @Published var sessions: [PokerSession] { didSet { persist(sessions, key: "river.sessions.v1") } }
     private let defaults: UserDefaults
 
     init(defaults: UserDefaults = .standard) {
@@ -141,51 +168,35 @@ final class TableStore: ObservableObject {
         saved = defaults.data(forKey: "river.hands.v1").flatMap { try? JSONDecoder().decode([SavedHand].self, from: $0) } ?? []
         sessions = defaults.data(forKey: "river.sessions.v1").flatMap { try? JSONDecoder().decode([PokerSession].self, from: $0) } ?? []
     }
-    func persist() {
-        if let data = try? JSONEncoder().encode(table) { defaults.set(data, forKey: "river.table.v1") }
-        if let data = try? JSONEncoder().encode(saved) { defaults.set(data, forKey: "river.hands.v1") }
-        if let data = try? JSONEncoder().encode(sessions) { defaults.set(data, forKey: "river.sessions.v1") }
+    private func persist(_ value: some Encodable, key: String) {
+        if let data = try? JSONEncoder().encode(value) { defaults.set(data, forKey: key) }
     }
-    func setStreet(_ street: Street) {
-        guard table.street != street else { return }
-        table.street = street
-        table.heroCommitted = nil
-        table.toCall = 0
-        for index in table.players.indices {
-            table.players[index].streetAction = nil
-            table.players[index].committed = nil
-        }
+    func updateTable(_ update: (inout TableState) -> Void) {
+        var draft = table
+        update(&draft)
+        if draft != table { table = draft }
     }
-    func setBoard(_ cards: [PlayingCard?]) {
-        guard cards.count == 5 else { return }
-        table.board = cards
-        if let last = cards.lastIndex(where: { $0 != nil }) {
-            let required: Street = last == 4 ? .river : last == 3 ? .turn : .flop
-            if required.rawValue > table.street.rawValue { setStreet(required) }
-        }
-    }
+    func setStreet(_ street: Street) { updateTable { $0.setStreet(street) } }
+    func setBoard(_ cards: [PlayingCard?]) { updateTable { $0.setBoard(cards) } }
+    func setPlayerCount(_ total: Int) { updateTable { $0.setPlayerCount(total) } }
     func newHand() {
-        table.hero = [nil, nil]
-        table.board = Array(repeating: nil, count: 5)
-        table.street = .preflop
-        table.pot = 0
-        table.toCall = 0
-        table.heroCommitted = nil
-        table.heroWasPreflopAggressor = nil
-        table.isExample = false
-        for index in table.players.indices {
-            table.players[index].isInHand = table.players[index].stack > 0
-            table.players[index].preflopAction = nil
-            table.players[index].streetAction = nil
-            table.players[index].committed = nil
+        updateTable { table in
+            table.hero = [nil, nil]
+            table.board = Array(repeating: nil, count: 5)
+            table.street = .preflop
+            table.pot = 0
+            table.toCall = 0
+            table.heroCommitted = nil
+            table.heroWasPreflopAggressor = nil
+            table.isExample = false
+            for index in table.players.indices {
+                table.players[index].isInHand = table.players[index].stack > 0
+                table.players[index].preflopAction = nil
+                table.players[index].streetAction = nil
+                table.players[index].committed = nil
+            }
+            table.dealerSeat = table.effectiveDealerSeat
         }
-        table.dealerSeat = table.effectiveDealerSeat
-    }
-    func setPlayerCount(_ total: Int) {
-        let opponents = max(1, min(8, total - 1))
-        while table.players.count < opponents { table.players.append(TablePlayer(name: "Player \(table.players.count + 1)", stack: table.heroStack)) }
-        table.players = Array(table.players.prefix(opponents))
-        table.dealerSeat = min(table.dealerSeat, opponents)
     }
     func saveHand() { saved.insert(SavedHand(table: table), at: 0) }
     func updateHand(_ hand: SavedHand) {
@@ -200,8 +211,11 @@ final class TableStore: ObservableObject {
         updateHand(hand)
     }
     func deleteHands(ids: Set<UUID>) {
+        guard !ids.isEmpty else { return }
         saved.removeAll { ids.contains($0.id) }
-        for index in sessions.indices { sessions[index].handIDs.removeAll { ids.contains($0) } }
+        var updated = sessions
+        for index in updated.indices { updated[index].handIDs.removeAll { ids.contains($0) } }
+        if !updated.map(\.handIDs).elementsEqual(sessions.map(\.handIDs)) { sessions = updated }
     }
     func deleteHands(at offsets: IndexSet) {
         let ids = Set(offsets.map { saved[$0].id })

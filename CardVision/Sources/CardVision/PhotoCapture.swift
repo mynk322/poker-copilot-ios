@@ -75,7 +75,7 @@ public struct TableCameraCapture: UIViewControllerRepresentable {
     public static var isAvailable: Bool { UIImagePickerController.isSourceTypeAvailable(.camera) }
 
     private let scanner: TableScanner
-    private let onResult: @MainActor (Result<ScanResult, Error>) -> Void
+    private let onCapture: @MainActor (Result<(scan: ScanResult, photo: UIImage), Error>) -> Void
     private let onCancel: @MainActor () -> Void
 
     public init(
@@ -83,8 +83,16 @@ public struct TableCameraCapture: UIViewControllerRepresentable {
         onResult: @escaping @MainActor (Result<ScanResult, Error>) -> Void,
         onCancel: @escaping @MainActor () -> Void
     ) {
+        self.init(scanner: scanner, onCapture: { onResult($0.map { $0.scan }) }, onCancel: onCancel)
+    }
+
+    public init(
+        scanner: TableScanner = TableScanner(),
+        onCapture: @escaping @MainActor (Result<(scan: ScanResult, photo: UIImage), Error>) -> Void,
+        onCancel: @escaping @MainActor () -> Void
+    ) {
         self.scanner = scanner
-        self.onResult = onResult
+        self.onCapture = onCapture
         self.onCancel = onCancel
     }
 
@@ -118,17 +126,17 @@ public struct TableCameraCapture: UIViewControllerRepresentable {
         ) {
             guard scan == nil else { return }
             guard let photo = info[.originalImage] as? UIImage else {
-                capture.onResult(.failure(ScanError.invalidImage))
+                capture.onCapture(.failure(ScanError.invalidImage))
                 return
             }
             scan = Task {
                 do {
                     let result = try await capture.scanner.scan(image: photo)
                     try Task.checkCancellation()
-                    capture.onResult(.success(result))
+                    capture.onCapture(.success((result, photo)))
                 } catch {
                     guard !Task.isCancelled else { return }
-                    capture.onResult(.failure(error))
+                    capture.onCapture(.failure(error))
                 }
             }
         }

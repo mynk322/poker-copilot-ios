@@ -30,6 +30,8 @@ struct SavedHandInsightsRegression {
         precondition(HandTags.available(in: store.saved).filter { HandTags.key($0) == "bluff" }.count == 1)
 
         var hiddenBoard = original
+        precondition([original].filter(SavedHandFilter(query: "  \n").predicate()).count == 1)
+        precondition([original].filter(SavedHandFilter(query: "As", street: .river).predicate()).isEmpty)
         hiddenBoard.table.board[3] = PlayingCard(rank: "K", suit: "d")
         precondition(!SavedHandFilter(query: "Kd").matches(hiddenBoard), "Search must not reveal future cards")
         for query in ["as qs", "A♠", "Ace of spades", "flop", "LJ", "missed value", "suited", "  BLUFF flop "] {
