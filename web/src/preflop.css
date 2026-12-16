@@ -4,7 +4,7 @@
 .range-section-heading h2 > span { color: var(--gold); }
 .range-section-heading > div > p:last-child { color: var(--text-muted); font-size: 12px; line-height: 1.7; }
 .range-study-badge { display: flex; align-items: center; gap: 8px; color: var(--accent); border: 1px solid #d8dfd1; border-radius: 20px; padding: 10px 13px; font-size: 8px; letter-spacing: 1.3px; white-space: nowrap; }
-.range-workbench { background: var(--surface); border: 1px solid var(--border); border-radius: 22px; overflow: hidden; }
+.range-workbench { background: var(--surface); border: 1px solid var(--border); border-radius: 22px; overflow: clip; }
 .range-controls { display: flex; gap: 30px; padding: 25px 28px 20px; background: #f0f1e8; border-bottom: 1px solid var(--border); }
 .range-control { border: 0; padding: 0; margin: 0; min-width: 0; }
 .range-control legend, .range-opener { font-size: 9px; color: var(--text-muted); font-weight: 600; letter-spacing: .6px; margin-bottom: 9px; }
@@ -34,6 +34,12 @@
 .range-dot { display: inline-block; width: 8px; height: 8px; border-radius: 2px; }
 .range-dot.range-fold { border: 1px solid #b4b6a8; }
 .range-scroll { overflow-x: auto; padding: 4px; margin: -4px; }
+.range-view-controls { display:flex; align-items:center; gap:12px; margin-bottom:14px; }
+.range-view-controls button, .range-back-to-chart { min-height:44px; padding:10px 12px; border:1px solid var(--border); border-radius:8px; color:var(--accent); font-size:11px; }
+.range-view-controls > span { font-size:10px; color:var(--text-muted); line-height:1.6; }
+.range-selection-summary, .range-back-to-chart { display:none; }
+.range-coach { scroll-margin-top:16px; }
+.range-coach:focus-visible, .range-scroll:focus-visible { outline:2px solid var(--gold); outline-offset:-2px; }
 .range-rank-labels { display: grid; grid-template-columns: 16px repeat(13, minmax(24px, 1fr)); gap: 3px; min-width: 367px; margin-bottom: 6px; }
 .range-rank-labels > span, .range-side-labels > span { text-align: center; font-size: 9px; color: #737969; }
 .range-matrix-wrap { display: grid; grid-template-columns: 16px minmax(0, 1fr); gap: 3px; min-width: 367px; }
@@ -69,4 +75,19 @@
   .range-workbench { border-radius: 16px; }.range-controls { flex-direction: column; padding: 20px 16px; gap: 17px; }.range-segmented button { flex: 1; padding: 10px; }.range-position-bar { align-items: stretch; flex-direction: column; padding: 20px 16px 0; gap: 14px; }.range-positions { gap: 4px; }.range-positions button { min-width: 0; flex: 1; padding: 8px 4px; font-size: 10px; }.range-opener { justify-content: space-between; }.range-opener select { width: 120px; }.range-context { padding: 12px 16px 18px; font-size: 9px; }
   .range-matrix-panel { padding: 20px 12px; }.range-matrix-heading { gap: 4px; margin-bottom: 14px; }.range-matrix-heading h3 { font-size: 12px; }.range-matrix-heading > span { font-size: 8px; }.range-legend { gap: 14px; margin-bottom: 16px; }.range-legend > span { font-size: 9px; }.range-rank-labels { grid-template-columns: 11px repeat(13, minmax(0, 1fr)); gap: 2px; min-width: 286px; }.range-rank-labels > span, .range-side-labels > span { font-size: 8px; }.range-matrix-wrap { grid-template-columns: 11px minmax(0, 1fr); gap: 2px; min-width: 286px; }.range-matrix { gap: 2px; }.range-cell { font-size: clamp(7px, 2.3vw, 11px); border-radius: 2px; }.range-cell-action { display: block; font-size: 6px; margin-top: 2px; }.range-reading-tip { font-size: 8px; margin-top: 15px; }
   .range-coach { padding: 23px 19px; grid-template-columns: 1fr; gap: 22px; }.range-hand-title { margin: 12px 0; }.range-hand-title h3 { font-size: 52px; }.range-position-coach { border-left: 0; border-top: 1px solid #dddccc; padding: 21px 0 0; }.range-seat { margin-top: 13px; }.range-explanation, .range-position-coach > p:last-child { font-size: 11px; }.range-method { padding: 15px 18px; font-size: 9px; }
+}
+.range-scroll.large-cells .range-rank-labels { grid-template-columns:16px repeat(13,minmax(44px,1fr)); gap:3px; min-width:640px; }
+.range-scroll.large-cells .range-matrix-wrap { grid-template-columns:16px minmax(0,1fr); gap:3px; min-width:640px; }
+.range-scroll.large-cells .range-matrix { gap:3px; }
+.range-scroll.large-cells .range-cell { min-width:44px; min-height:44px; font-size:12px; }
+.range-scroll.large-cells .range-cell-action { font-size:8px; margin-top:4px; }
+@media (max-width:600px) {
+  .range-scroll:not(.large-cells) .range-rank-labels,
+  .range-scroll:not(.large-cells) .range-matrix-wrap { min-width:0; }
+}
+@media (max-width:950px) {
+  .range-selection-summary { display:flex; align-items:center; gap:12px; position:sticky; top:8px; z-index:4; background:var(--surface); border:1px solid var(--border); border-radius:10px; padding:7px 10px; margin-bottom:16px; box-shadow:0 3px 12px #173d3012; }
+  .range-selection-summary > strong { font:32px var(--serif); }
+  .range-selection-summary > button { display:flex; align-items:center; gap:5px; min-height:44px; margin-left:auto; font-size:10px; color:var(--accent); }
+  .range-back-to-chart { display:block; grid-column:1/-1; }
 }

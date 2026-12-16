@@ -72,6 +72,17 @@ function Challenge({ table: originalTable, choice, onChoose, onAdvisor, next, su
   const buttons = data?.choices || compareChoices(table, { equity: 0, callEV: 0, action: 'Call', amount: 0 } as Analysis);
   const selected = choice && data?.choices.find(c => c.choice === choice);
   const best = data && recommendedChoice(table, data.analysis);
+  const feedback = useRef<HTMLElement>(null);
+  const rangeError = useRef<HTMLDivElement>(null);
+  const previousChoice = useRef(choice);
+  useEffect(() => {
+    if (choice && choice !== previousChoice.current && (data || needsRiverRanges)) {
+      const target = data ? feedback.current : rangeError.current;
+      target?.focus({ preventScroll: true });
+      target?.scrollIntoView({ block: 'start' });
+      previousChoice.current = choice;
+    }
+  }, [choice, data, needsRiverRanges]);
   const ev = (value: number) => `${value >= 0 ? '+' : '−'}${money(table, Math.abs(value))}`;
   return <div className="challenge-layout">
     <section className="challenge-card" aria-label="Poker spot challenge">
@@ -85,10 +96,10 @@ function Challenge({ table: originalTable, choice, onChoose, onAdvisor, next, su
       <div className="challenge-amounts"><div><span>TO CALL</span><strong>{money(table, table.toCall)}</strong></div><div><span>YOUR STACK</span><strong>{money(table, table.stack)}</strong></div><div><span>BLINDS</span><strong>{money(table, table.smallBlind)} / {money(table, table.bigBlind)}</strong></div></div>
       <div className="challenge-pick"><p>{choice ? 'Your decision is in.' : 'Trust your read. What’s your move?'}</p><div className="choice-buttons">{buttons.map(c => <button key={c.choice} className={`${choice === c.choice ? 'selected' : ''} ${choice && best === c.choice ? 'recommended' : ''}`} disabled={!!choice || (!data && !needsRiverRanges) || !c.available} onClick={() => onChoose(c.choice, c.choice === best)}>{choice && best === c.choice && <Check size={16} />}{c.label}{c.amount > 0 && (choice || c.choice === 'Call') && <small>{money(table, c.amount)}</small>}</button>)}</div>{!choice && <small>Choose first. River’s recommendation stays hidden until you do.</small>}</div>
       {!data && !error && <p className="challenge-loading" role="status"><LoaderCircle className="spin" size={16} /> Dealing with the numbers…</p>}
-      {error && <div className="challenge-error" role="alert"><p>{needsRiverRanges ? 'This river spot has no explicit betting ranges. Make your choice first, then use a uniform-range assumption or review the actual reads in the advisor.' : error}</p>{needsRiverRanges && choice ? <button className="secondary-button" onClick={() => setUniform(true)}>Use uniform ranges for missing reads</button> : !needsRiverRanges && <button className="text-button" onClick={retry}>Retry analysis</button>}<button className="text-button" onClick={() => onAdvisor(table)}>Review betting context <ArrowUpRight size={15}/></button></div>}
+      {error && <div ref={rangeError} tabIndex={-1} className="challenge-error" role="alert"><p>{needsRiverRanges ? 'This river spot has no explicit betting ranges. Make your choice first, then use a uniform-range assumption or review the actual reads in the advisor.' : error}</p>{needsRiverRanges && choice ? <button className="secondary-button" onClick={() => setUniform(true)}>Use uniform ranges for missing reads</button> : !needsRiverRanges && <button className="text-button" onClick={retry}>Retry analysis</button>}<button className="text-button" onClick={() => onAdvisor(table)}>Review betting context <ArrowUpRight size={15}/></button></div>}
       <ShareSpot table={table} />
     </section>
-    <aside className={`challenge-insight ${choice ? 'revealed' : ''}`} aria-live="polite">
+    <aside ref={feedback} tabIndex={-1} aria-label="River’s feedback" className={`challenge-insight ${choice ? 'revealed' : ''}`} aria-live="polite">
       {choice && data ? <>
         <p className="eyebrow">{choice === best ? 'A GOOD READ.' : 'A CHANCE TO SHARPEN YOUR READ.'}</p>
         <h2>River would <em>{data.analysis.action.toLowerCase()}.</em></h2>
@@ -121,6 +132,21 @@ export function DailyTrainer({ onAdvisor }: { onAdvisor: (table: TableState) => 
   const [storageError, setStorageError] = useState(false);
   const [spots, setSpots] = useState(() => dailySpots(day));
   const lock = useRef(false);
+  const handStart = useRef<HTMLDivElement>(null);
+  const completion = useRef<HTMLElement>(null);
+  const moveFocus = useRef(false);
+  useEffect(() => {
+    if (!moveFocus.current) return;
+    const target = finished ? completion.current : handStart.current;
+    target?.focus({ preventScroll: true });
+    target?.scrollIntoView({ block: 'start' });
+    moveFocus.current = false;
+  }, [index, finished]);
+  const advance = () => {
+    moveFocus.current = true;
+    if (index === 4) setFinished(true);
+    else setIndex(i => i + 1);
+  };
   useEffect(() => {
     const refresh = () => {
       const next = localDay();
@@ -145,9 +171,9 @@ export function DailyTrainer({ onAdvisor }: { onAdvisor: (table: TableState) => 
     <div className="page-title"><div><p className="eyebrow">FIVE HANDS. A SHARPER EDGE.</p><h1>Your daily spot<span>.</span></h1><p className="page-subtitle">A small ritual for better decisions at the table.</p></div><span className="trainer-date">{new Date(`${day}T12:00:00`).toLocaleDateString(undefined, { month: 'long', day: 'numeric' })} · New hands daily</span></div>
     <div className="trainer-stats"><div><Flame size={21}/><strong>{stats.streak}</strong><span>day streak</span></div><div><Target size={21}/><strong>{stats.accuracy === null ? '—' : `${stats.accuracy}%`}</strong><span>all-time accuracy · {stats.attempts} decisions</span></div><div><Check size={21}/><strong>{run.choices.length}/5</strong><span>hands today</span></div></div>
     {storageError && <p className="storage-warning" role="alert">Browser storage is unavailable. Your drill works, but this progress will not survive closing the page.</p>}
-    {finished ? <section className="trainer-complete"><div className="completion-icon"><Trophy size={38} strokeWidth={1.2}/></div><p className="eyebrow">YOUR FIVE MINUTES, WELL PLAYED.</p><h2>Better by a little.<br/><em>Every single day.</em></h2><p>You matched River on <strong>{run.correct.filter(Boolean).length} of 5</strong> hands today.</p><p className="muted">Your next drill arrives tomorrow. Keep the conversation going with a friend.</p><ShareSpot table={spots[4]}/><button className="text-button" onClick={() => { setIndex(0); setFinished(false); }}>Review today’s hands <ArrowRight size={16}/></button></section> : <>
-      <div className="drill-progress"><span>HAND {index + 1} OF 5</span><div>{spots.map((_, i) => <span key={i} className={i < run.choices.length ? 'done' : i === index ? 'current' : ''}/>)}</div><span>{run.correct.filter(Boolean).length} matched</span></div>
-      <Challenge key={`${day}-${index}`} table={spots[index]} choice={run.choices[index]} onChoose={choose} onAdvisor={onAdvisor} subtitle={`DAILY DRILL · HAND ${index + 1}`} next={run.choices[index] ? () => index === 4 ? setFinished(true) : setIndex(i => i + 1) : undefined}/>
+    {finished ? <section ref={completion} tabIndex={-1} aria-label="Daily drill complete" className="trainer-complete"><div className="completion-icon"><Trophy size={38} strokeWidth={1.2}/></div><p className="eyebrow">YOUR FIVE MINUTES, WELL PLAYED.</p><h2>Better by a little.<br/><em>Every single day.</em></h2><p>You matched River on <strong>{run.correct.filter(Boolean).length} of 5</strong> hands today.</p><p className="muted">Your next drill arrives tomorrow. Keep the conversation going with a friend.</p><ShareSpot table={spots[4]}/><button className="text-button" onClick={() => { moveFocus.current = true; setIndex(0); setFinished(false); }}>Review today’s hands <ArrowRight size={16}/></button></section> : <>
+      <div ref={handStart} tabIndex={-1} aria-label={`Hand ${index + 1} of 5`} className="drill-progress"><span>HAND {index + 1} OF 5</span><div>{spots.map((_, i) => <span key={i} className={i < run.choices.length ? 'done' : i === index ? 'current' : ''}/>)}</div><span>{run.correct.filter(Boolean).length} matched</span></div>
+      <Challenge key={`${day}-${index}`} table={spots[index]} choice={run.choices[index]} onChoose={choose} onAdvisor={onAdvisor} subtitle={`DAILY DRILL · HAND ${index + 1}`} next={run.choices[index] ? advance : undefined}/>
     </>}
   </>;
 }

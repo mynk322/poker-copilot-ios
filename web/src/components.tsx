@@ -1,8 +1,10 @@
-import {Component,useEffect,useId,useRef} from "react";
+import {Component,createContext,useContext,useEffect,useId,useRef} from "react";
 import type {ReactNode} from "react";
 import {Plus,X} from "lucide-react";
 import {cardName,SYMBOLS} from "./types";
 import type {Card} from "./types";
+// Keep the original trigger through lazy editor loading and dialog replacements.
+export const ModalOpener = createContext<HTMLElement | null>(null);
 export class EditorBoundary extends Component<{children:ReactNode;onClose:()=>void},{failed:boolean}> {
   state={failed:false};
   static getDerivedStateFromError(){return {failed:true};}
@@ -69,11 +71,13 @@ export function Modal({
   preventCancel?: () => boolean;
 }) {
   const ref = useRef<HTMLDialogElement>(null);
-  const opener = useRef(document.activeElement instanceof HTMLElement ? document.activeElement : null);
+  const trigger = useContext(ModalOpener);
+  const opener = useRef(trigger || (document.activeElement instanceof HTMLElement ? document.activeElement : null));
   const titleId = useId();
   useEffect(() => {
     const d = ref.current!;
     d.showModal();
+    d.querySelector<HTMLButtonElement>('.modal-head button')?.focus({ preventScroll: true });
     return () => {
       d.close();
       if (opener.current?.isConnected) opener.current.focus({ preventScroll: true });
@@ -88,6 +92,18 @@ export function Modal({
         if (e.target === e.currentTarget) onClose();
       }}
       aria-labelledby={titleId}
+      onKeyDown={e => {
+        if (e.key !== 'Tab') return;
+        const items = Array.from(e.currentTarget.querySelectorAll<HTMLElement>('button, input, select, textarea, a[href], [tabindex]'))
+          .filter(item => item.tabIndex >= 0 && !item.matches(':disabled') && item.getClientRects().length > 0 && getComputedStyle(item).visibility !== 'hidden');
+        const first = items[0], last = items[items.length - 1];
+        if (!first) { e.preventDefault(); return; }
+        if (e.shiftKey && (document.activeElement === first || document.activeElement === e.currentTarget)) {
+          e.preventDefault(); last.focus();
+        } else if (!e.shiftKey && document.activeElement === last) {
+          e.preventDefault(); first.focus();
+        }
+      }}
     >
       <div className="modal-inner">
         <header className="modal-head">

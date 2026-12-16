@@ -42,7 +42,8 @@ import type { Card, SavedHand, TableState } from "./types";
 import { handName } from "./evaluator";
 import type { Analysis } from "./engine";
 import { normalizedTable } from "./betting";
-import { EditorBoundary, Modal, PlayingCard } from "./components";
+import { EditorBoundary, Modal, ModalOpener, PlayingCard } from "./components";
+import { visibleHandCards } from "./table-street";
 import { HandRankingsGuide } from "./HandRankings";
 import { PreflopChart } from "./PreflopChart";
 import { persist, readHands, readTable } from "./storage";
@@ -154,14 +155,14 @@ function PokerTable({
   );
 }
 
-function QuickContext({table,onApply,onActions,onDirty}:{table:TableState;onApply:(t:TableState)=>void;onActions:()=>void;onDirty:(dirty:boolean)=>void}) {
+function QuickContext({table,onApply,onActions,onDirty,dirty}:{table:TableState;onApply:(t:TableState)=>void;onActions:()=>void;onDirty:(dirty:boolean)=>void;dirty:boolean}) {
   const [values,setValues]=useState({pot:String(table.pot),toCall:String(table.toCall),stack:String(table.stack)});
   useEffect(()=>{setValues({pot:String(table.pot),toCall:String(table.toCall),stack:String(table.stack)});onDirty(false);},[table,onDirty]);
   const applyAmounts=(confirmed:boolean)=>onApply(normalizedTable({...table,pot:Number(values.pot),toCall:Number(values.toCall),stack:Number(values.stack),bettingConfirmed:confirmed,example:false}));
   return <form className="quick-context" aria-label="Quick hand amounts" onSubmit={e=>{e.preventDefault();applyAmounts(true);onDirty(false);}}>
     <div className="quick-fields">{([['Pot, including bets','pot'],['Extra to call','toCall'],['Your stack behind','stack']] as const).map(([label,key])=><label className="field" key={key}><span>{label}</span><input type="number" inputMode="decimal" min="0" max="1000000000" step="0.01" required value={values[key]} onChange={e=>{setValues({...values,[key]:e.target.value});onDirty(true);}} /></label>)}</div>
     <div className="quick-actions"><button className="primary-button" type="submit">Confirm amounts <Check size={15}/></button><button className="text-button" type="button" onClick={e=>{if(e.currentTarget.form?.reportValidity()){applyAmounts(false);onActions();}}}>Player actions & ranges <ArrowUpRight size={15}/></button></div>
-    <p className="help-text">{table.bettingConfirmed ? 'Amounts confirmed. Review player actions when the betting changes.' : 'Provisional until amounts and player actions match the hand.'}</p>
+    <p className="help-text" role="status">{dirty ? 'Changes not applied. Confirm amounts to update your advice.' : table.bettingConfirmed ? 'Amounts confirmed. Review player actions when the betting changes.' : 'Provisional until amounts and player actions match the hand.'}</p>
   </form>;
 }
 
@@ -175,6 +176,7 @@ function Advice({
   onCards,
   provisional,
   onRetry,
+  amountsDirty,
 }: {
   table: TableState;
   result: Analysis | null;
@@ -185,12 +187,13 @@ function Advice({
   onCards: () => void;
   provisional: boolean;
   onRetry: () => void;
+  amountsDirty: boolean;
 }) {
-  const ready = !error && result && !loading;
+  const ready = !error && result && !loading && !amountsDirty;
   return (
     <aside className="advice-column" id="advice">
-      <p className="sr-only" role="status" aria-live="polite" aria-atomic="true">{loading ? 'Estimating advice' : ready ? `${provisional ? 'Provisional estimate. ' : ''}${result.action}${result.amount ? ` ${money(table,result.amount)}` : ''}. ${result.reason}` : error}</p>
-      <section className="advice-panel">
+      <p className="sr-only" role="status" aria-live="polite" aria-atomic="true">{amountsDirty ? 'Confirm the edited amounts to update your advice.' : loading ? 'Estimating advice' : ready ? `${provisional ? 'Provisional estimate. ' : ''}${result.action}${result.amount ? ` ${money(table,result.amount)}` : ''}. ${result.reason}` : error}</p>
+      <section className="advice-panel" tabIndex={-1} aria-label="Table advice">
         <div className="panel-eyebrow">
           <span>
             <Sparkles size={14} /> THE NEXT MOVE
@@ -204,13 +207,13 @@ function Advice({
             ) : (
               <Layers3 size={29} />
             )}
-            <h2>{loading ? "Reading the table…" : "Complete the picture."}</h2>
+            <h2>{amountsDirty ? "Confirm your amounts." : loading ? "Reading the table…" : "Complete the picture."}</h2>
             <p>
-              {loading
+              {amountsDirty ? "Your edits haven’t been applied. Confirm the amounts above to see updated advice." : loading
                 ? "Estimating equity against your active opponents."
                 : error || "Add your cards to discover your next move."}
             </p>
-            {!loading && <div className="advice-entry"><button className="secondary-button" onClick={onCards}>Edit cards</button><button className="secondary-button" onClick={onSetup}>Betting context</button>{/Analysis|offline|connection/i.test(error) && <button className="secondary-button" onClick={onRetry}>Retry analysis</button>}</div>}
+            {amountsDirty ? <div className="advice-entry"><button className="secondary-button" onClick={() => { const button = document.querySelector<HTMLButtonElement>('.quick-context button[type="submit"]'); button?.focus({preventScroll:true}); button?.scrollIntoView({block:'center'}); }}>Review amounts</button></div> : !loading && <div className="advice-entry"><button className="secondary-button" onClick={onCards}>Edit cards</button><button className="secondary-button" onClick={onSetup}>Betting context</button>{/Analysis|offline|connection/i.test(error) && <button className="secondary-button" onClick={onRetry}>Retry analysis</button>}</div>}
           </div>
         ) : (
           <>
@@ -333,7 +336,7 @@ function SavedHands({
 }) {
   const [search, setSearch] = useState("");
   const filtered = hands.filter((h) =>
-    `${h.note} ${handName([...h.table.hero, ...h.table.board].filter((c): c is Card => !!c))} ${STREETS[h.table.street]}`
+    `${h.note} ${handName(visibleHandCards(h.table))} ${STREETS[h.table.street]}`
       .toLowerCase()
       .includes(search.toLowerCase()),
   );
@@ -390,16 +393,12 @@ function SavedHands({
                     <PlayingCard card={c} small key={i} />
                   ))}
                   <span className="saved-separator" />
-                  {h.table.board.filter(Boolean).map((c, i) => (
+                  {h.table.board.slice(0, BOARD_COUNT[h.table.street]).filter(Boolean).map((c, i) => (
                     <PlayingCard card={c} small key={i} />
                   ))}
                 </div>
                 <h3>
-                  {handName(
-                    [...h.table.hero, ...h.table.board].filter(
-                      (c): c is Card => !!c,
-                    ),
-                  )}
+                  {handName(visibleHandCards(h.table))}
                 </h3>
                 <p className="saved-meta">
                   <Clock3 size={12} />{" "}
@@ -520,6 +519,7 @@ export default function App() {
   const setConfirmHand=(hand:SavedHand|null)=>setSheet(hand ? {type:'restore',hand} : null);
   const setDeleteHand=(id:string|null)=>setSheet(id ? {type:'delete',id} : null);
   const requestId = useRef(0);
+  const sheetOpener = useRef<HTMLElement | null>(null);
   const error = tableError(table);
   const provisional = !table.bettingConfirmed || contextDirty;
   const setPage = (next:Page) => {
@@ -529,7 +529,10 @@ export default function App() {
     setPageState(next);setSheetState(null);window.scrollTo({top:0});
   };
   const setSheet = (next:Sheet) => {
-    if(next) {history.pushState({riverSheet:next},'');setSheetState(next);}
+    if(next) {
+      if (!sheet && document.activeElement instanceof HTMLElement) sheetOpener.current = document.activeElement;
+      history.pushState({riverSheet:next},'');setSheetState(next);
+    }
     else if(history.state?.riverSheet) history.back();
     else setSheetState(null);
   };
@@ -629,7 +632,7 @@ export default function App() {
   };
   const cards = table.hero.filter((c): c is Card => !!c);
   return (
-    <>
+    <ModalOpener.Provider value={sheetOpener.current}>
       <header className="site-header">
         <div className="header-inner">
           <button
@@ -721,11 +724,11 @@ export default function App() {
               </div>
             </div>
             <div className="mobile-advice-summary" role="status">
-              <div><small>{table.example ? 'Example hand' : provisional ? 'Provisional · confirm amounts' : 'Suggested play'}</small><strong>{error ? 'Add your cards' : loading ? 'Estimating…' : result ? `${result.action}${result.amount ? ` ${money(table,result.amount)}` : ''}` : 'Review betting context'}</strong></div>
-              <a href="#advice" onClick={e=>{e.preventDefault();document.getElementById('advice')?.scrollIntoView({behavior:'smooth'});}}>See advice <ArrowRight size={16}/></a>
+              <div><small>{provisional ? 'Provisional · confirm amounts' : table.example ? 'Example hand' : 'Suggested play'}</small><strong>{contextDirty ? 'Confirm edited amounts' : error ? 'Add your cards' : loading ? 'Estimating…' : result ? `${result.action}${result.amount ? ` ${money(table,result.amount)}` : ''}` : 'Review betting context'}</strong></div>
+              <a href="#advice" onClick={e=>{e.preventDefault();const advice=document.querySelector<HTMLElement>('.advice-panel');advice?.focus({preventScroll:true});document.getElementById('advice')?.scrollIntoView({behavior:'smooth'});}}>See advice <ArrowRight size={16}/></a>
               <button onClick={()=>setSheet({type:'new'})}>New hand</button>
             </div>
-            <QuickContext table={table} onApply={update} onActions={()=>setSheet({type:'setup',context:true})} onDirty={setContextDirty}/>
+            <QuickContext table={table} onApply={update} onActions={()=>setSheet({type:'setup',context:true})} onDirty={setContextDirty} dirty={contextDirty}/>
             <div className="workspace">
               <section
                 className="table-column"
@@ -844,6 +847,7 @@ export default function App() {
                 onCards={()=>openCards(true,0)}
                 onRetry={()=>setAnalysisEpoch(n=>n+1)}
                 provisional={provisional}
+                amountsDirty={contextDirty}
               />
             </div>
             {table.example && (
@@ -864,7 +868,7 @@ export default function App() {
               </div>
             )}
           </>
-        ) : page === 'trainer' ? <DailyTrainer onAdvisor={openSpotAdvisor}/> : page === 'challenge' && sharedSpot ? <SharedChallenge spot={sharedSpot} onAdvisor={openSpotAdvisor} onTrain={() => setPage('trainer')}/> : page === "saved" ? (
+        ) : page === 'trainer' ? <DailyTrainer onAdvisor={openSpotAdvisor}/> : page === 'challenge' && sharedSpot ? <SharedChallenge key={location.search} spot={sharedSpot} onAdvisor={openSpotAdvisor} onTrain={() => setPage('trainer')}/> : page === "saved" ? (
           <SavedHands
             hands={hands}
             table={table}
@@ -1084,6 +1088,6 @@ export default function App() {
           </div>
         </Modal>
       )}
-    </>
+    </ModalOpener.Provider>
   );
 }

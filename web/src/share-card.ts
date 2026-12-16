@@ -35,8 +35,8 @@ export async function handCard(table: TableState): Promise<Blob> {
     text(money(table, Number(value)), 100 + i * 340, 806, '48px "DM Sans", sans-serif');
   });
   ['FOLD', table.toCall ? 'CALL' : 'CHECK', table.toCall ? 'RAISE' : 'BET'].forEach((label, i) => {
-    box(100 + i * 340, 867, 310, 88, i === 2 ? '#c3a567' : '#2a5a4a', 15);
-    text(label, 136 + i * 340, 922, '25px "DM Sans", sans-serif', i === 2 ? '#173d30' : '#fffefa');
+    box(100 + i * 340, 867, 310, 88, '#2a5a4a', 15);
+    text(label, 136 + i * 340, 922, '25px "DM Sans", sans-serif', '#fffefa');
   });
   text('Pick your play. Then see River’s take.', 100, 1038, '30px "Instrument Serif", Georgia, serif');
   text('Open the accompanying link to play this exact spot.', 100, 1090, '20px "DM Sans", sans-serif', '#d0bb8e');
