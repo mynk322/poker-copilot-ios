@@ -72,14 +72,15 @@ export function bettingLimits(table: TableState) {
   const gap=1e-6*Math.max(1,table.bigBlind)
   const blind = table.street === 0 ? [table.bigBlind] : []
   const isRaise = (p:Player) => table.street === 0 ? ['raised','threeBet','fourBet','squeeze'].includes(p.preflop || '') : ['bet','raised'].includes(p.action || '')
+  const isCall = (p:Player) => table.street===0 ? ['called','limped'].includes(p.preflop || '') : p.action==='called'
   const enteredRaise = Math.max(0,...opponents.filter(o=>isRaise(o.p) && o.p.stack!==0).map(o=>o.p.committed || 0))
-  const shortCall = (o:typeof opponents[number]) => o.p.stack===0 && (table.street===0 ? ['called','limped'].includes(o.p.preflop || '') : o.p.action==='called') && o.in<enteredRaise-gap
+  const shortCall = (o:typeof opponents[number]) => o.p.stack===0 && isCall(o.p) && o.in<enteredRaise-gap
   const levels = [...new Set([0,...blind,committed,current,...opponents.filter(o=>!shortCall(o)).map(o=>o.in)])].filter(x=>x<=current).sort((a,b)=>a-b)
   let lastRaise = Math.max(0,...levels.slice(1).map((x,i)=>x-levels[i]))
   const raisedTo = Math.max(0,...opponents.filter(o=>isRaise(o.p) && o.p.stack!==0 && ((o.p.committed || 0)>0 || opponents.length===1) && o.in<=current+gap && o.in>committed+gap).map(o=>o.in))
   if (raisedTo>committed+gap) {
     const below = [...opponents.filter(o=>o.p.stack!==0).map(o=>o.in),committed,...blind].filter(x=>x<raisedTo-gap)
-    const later = [...new Set([raisedTo,current,...opponents.filter(o=>isRaise(o.p)).map(o=>o.in)])].filter(x=>x>=raisedTo-gap && x<=current+gap).sort((a,b)=>a-b)
+    const later = [...new Set([raisedTo,current,...opponents.filter(o=>!isCall(o.p)).map(o=>o.in)])].filter(x=>x>=raisedTo-gap && x<=current+gap).sort((a,b)=>a-b)
     const laterRaise = Math.max(0,...later.slice(1).map((x,i)=>x-later[i]))
     lastRaise = Math.max(laterRaise,Math.min(lastRaise,raisedTo-Math.max(0,...below)))
   }

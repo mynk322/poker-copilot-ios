@@ -75,18 +75,19 @@ test('a later short shove does not hide the known funded re-raise increment',()=
   x.players.push({...x.players[2],id:'last',committed:50}); x.toCall=30;
   assert.equal(bettingLimits(normalizedTable(x)).minimum,60);
 })
-test('short callers cannot split known later all-in raises into illegal smaller increments',()=>{
+test('entered all-in levels remain distinct while explicit short callers never split raises',()=>{
   // Hero bets H, a funded player raises by R, then a shove and a short call.
   // The caller can pay any partial amount, but must never change the legal floor.
+  for (const street of [0,1]) for (const label of ['raised','none',undefined] as const)
   for (const h of [2,10,20]) for (const r of [h,2*h]) for (const shove of [1,r-1,r,2*r]) {
     const raised=h+r, current=raised+shove;
     for (const called of [1,raised,raised+Math.floor(shove/2),current-1]) {
-      const x=t(); x.committed=h; x.toCall=current-h; x.stack=1000;
-      x.players=[{...x.players[0],action:'raised',committed:raised,stack:1000},{...x.players[0],id:'shove',action:'raised',committed:current,stack:0},{...x.players[0],id:'caller',action:'called',committed:called,stack:0}];
+      const x=t(); x.street=street; x.committed=h; x.toCall=current-h; x.stack=1000;
+      x.players=[{...x.players[0],action:'raised',preflop:'raised',committed:raised,stack:1000},{...x.players[0],id:'shove',action:label,preflop:label==='raised'?'raised':'unknown',committed:current,stack:0},{...x.players[0],id:'caller',action:'called',preflop:'called',committed:called,stack:0}];
       const expected=current+Math.max(r,shove);
-      assert.equal(bettingLimits(normalizedTable(x)).minimum,expected,JSON.stringify({h,r,shove,called}));
+      assert.equal(bettingLimits(normalizedTable(x)).minimum,expected,JSON.stringify({street,label,h,r,shove,called}));
       x.players.push({...x.players[1],id:'second-shove',committed:current+r}); x.toCall+=r;
-      assert.equal(bettingLimits(normalizedTable(x)).minimum,expected+r,JSON.stringify({h,r,shove,called,second:true}));
+      assert.equal(bettingLimits(normalizedTable(x)).minimum,expected+r,JSON.stringify({street,label,h,r,shove,called,second:true}));
     }
   }
 })
