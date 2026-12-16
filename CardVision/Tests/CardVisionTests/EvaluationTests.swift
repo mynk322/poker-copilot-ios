@@ -5,6 +5,26 @@ import XCTest
 @testable import CardVisionEval
 
 final class EvaluationTests: XCTestCase {
+    func testSuitConfusionRequiresTheSameRankAndBox() throws {
+        let photo = try JSONDecoder().decode(Photo.self, from: Data("""
+            {"image":"photo.jpg","cards":[{"code":"2s","x":0,"y":0,"width":0.5,"height":0.5}]}
+            """.utf8))
+        let box = CGRect(x: 0, y: 0, width: 0.5, height: 0.5)
+        let detections = [
+            CardDetection(card: Card(rank: .two, suit: .hearts), confidence: 0.9,
+                          boundingBox: box, issue: nil),
+            CardDetection(card: Card(rank: .three, suit: .spades), confidence: 0.9,
+                          boundingBox: box, issue: nil),
+            CardDetection(card: Card(rank: .two, suit: .diamonds), confidence: 0.9,
+                          boundingBox: box.offsetBy(dx: 0.5, dy: 0), issue: nil)
+        ]
+        var metrics = Metrics()
+        metrics.record(photo, ScanResult(holeCards: [], board: [], unassignedCards: detections,
+                                         playerCount: nil, warnings: []))
+        XCTAssertEqual(metrics.suitConfusion, ["s→h": 1])
+        XCTAssertEqual(metrics.recall.numerator, 0)
+    }
+
     func testModelCardLabelsAcceptBothExportConventions() {
         XCTAssertEqual(ModelCards.card(for: "10D")?.code, "Td")
         XCTAssertEqual(ModelCards.card(for: "As")?.code, "As")

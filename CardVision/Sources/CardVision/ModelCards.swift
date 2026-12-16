@@ -6,7 +6,7 @@ final class ModelCards: @unchecked Sendable {
         let url = Bundle.module.url(forResource: "CardDetector", withExtension: "mlmodelc")
             ?? Bundle.module.url(forResource: "CardDetector", withExtension: "mlpackage")
         guard let url else { return nil }
-        return try? ModelCards(url: url, minimumConfidence: 0.80)
+        return try? ModelCards(url: url, minimumConfidence: 0.72)
     }()
 
     private let model: VNCoreMLModel

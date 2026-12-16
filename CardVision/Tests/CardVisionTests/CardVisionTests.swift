@@ -127,7 +127,7 @@ final class CardVisionTests: XCTestCase {
         let cards = result.holeCards + result.board + result.unassignedCards
         let accepted = cards.filter { $0.issue == nil }.compactMap { $0.card?.code }.sorted()
         XCTAssertNotNil(ModelCards.bundled)
-        XCTAssertEqual(accepted, ["2h", "3h", "4h", "As"])
+        XCTAssertEqual(accepted, ["2s", "3s", "4s", "As"])
     }
 
     private func detection(

@@ -15,6 +15,28 @@ REPO = "LibreYOLO/poker-cards-cxcvz"
 REVISION = "34c99d732c18ce7e8dc68fb25e306d1e8c52984e"
 SPLITS = {"train": 964, "valid": 193, "test": 128}
 SUITS = {"Diamonds": "d", "Hearts": "h", "Spades": "s", "Trefoils": "c"}
+# Corrections to class names in the pinned export; see Benchmarks/README.md.
+RF100_LABEL_CORRECTIONS = {
+    "2c": "3d", "2d": "2h", "2h": "2s", "2s": "2c",
+    "3c": "4d", "3d": "3h", "3h": "3s", "3s": "3c",
+    "4c": "5d", "4d": "4h", "4h": "4s", "4s": "4c",
+    "5c": "Jh", "5d": "5h", "5h": "5s", "5s": "5c",
+    "Td": "Th", "Th": "Ts", "Ts": "Tc", "Tc": "2d", "59": "Td",
+}
+
+
+def card_classes(text):
+    upstream = []
+    for name in re.findall(r"^- (.+)$", text, re.M):
+        if name == "'59'":
+            upstream.append("59")
+        else:
+            rank, suit = name.split()
+            upstream.append(("T" if rank == "10" else rank) + SUITS[suit])
+    classes = [RF100_LABEL_CORRECTIONS.get(code, code) for code in upstream]
+    if len(classes) != 53 or set(classes) != {r + s for r in "23456789TJQKA" for s in "cdhs"}:
+        raise ValueError("unexpected RF100 classes")
+    return classes
 
 
 def fetch(url):
@@ -52,8 +74,6 @@ def labels(path, classes):
     for line in path.read_text().splitlines():
         label, *coords = line.split()
         code = classes[int(label)]
-        if code is None:
-            continue
         x, y, width, height = map(float, coords)
         yield code, x, y, width, height
 
@@ -96,15 +116,7 @@ def main():
     args = parser.parse_args()
     args.output.mkdir(parents=True, exist_ok=True)
     text = download("data.yaml", args.output).read_text()
-    classes = []
-    for name in re.findall(r"^- (.+)$", text, re.M):
-        if name == "'59'":
-            classes.append(None)
-        else:
-            rank, suit = name.split()
-            classes.append(("T" if rank == "10" else rank) + SUITS[suit])
-    if len(classes) != 53:
-        raise ValueError("unexpected RF100 classes")
+    classes = card_classes(text)
     with ThreadPoolExecutor(max_workers=10) as pool:
         for split in args.splits:
             prepare(args.output, split, pool, classes)
