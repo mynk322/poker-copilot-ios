@@ -23,9 +23,6 @@ function EditorFrame({embedded,children,onClose}:{embedded:boolean;children:Reac
     ref={ref}
     className="inline-picker"
     aria-label="Choose cards from the photo"
-    onKeyDown={e=>{
-      if (e.key==='Escape') {e.preventDefault();e.stopPropagation();onClose();}
-    }}
   >{children}</section> : <Modal title="Make it your hand." eyebrow="The full deck" onClose={onClose} wide>{children}</Modal>;
 }
 
@@ -692,7 +689,11 @@ export function PhotoEntry({
       title="Bring the table in."
       eyebrow="Photo-assisted setup"
       onClose={onClose}
-      preventCancel={()=>choosingFile.current}
+      preventCancel={()=>{
+        if (choosingFile.current) return true;
+        if (editing) {setEditing(null);return true;}
+        return false;
+      }}
       wide
     >
       <div hidden={!!editing}>
