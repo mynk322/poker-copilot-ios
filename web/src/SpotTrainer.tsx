@@ -14,7 +14,7 @@ export function ShareSpot({ table }: { table: TableState }) {
   const share = async (mode: 'link' | 'image' | 'download') => {
     setMessage(''); setFallback('');
     try {
-      const url = spotURL(table, location.href);
+      const url = spotURL(table);
       if (mode === 'link') {
         if (navigator.share) await navigator.share({ title: 'What would you do? — River', text: 'Pick your play, then reveal River’s take.', url });
         else { await navigator.clipboard.writeText(url); setMessage('Challenge link copied.'); }
@@ -27,7 +27,7 @@ export function ShareSpot({ table }: { table: TableState }) {
     } catch (error) {
       if (error instanceof Error && error.name === 'AbortError') return;
       if (mode === 'link') {
-        try { setFallback(spotURL(table, location.href)); setMessage('Select and copy your challenge link below.'); }
+        try { setFallback(spotURL(table)); setMessage('Select and copy your challenge link below.'); }
         catch (e) { setMessage(e instanceof Error ? e.message : 'Complete the hand first.'); }
       } else setMessage(error instanceof Error ? error.message : 'Sharing failed. Try the link instead.');
     } finally { setBusy(false); }
