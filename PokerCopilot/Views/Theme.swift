@@ -38,6 +38,7 @@ struct PlayingCardView: View {
         }
         .frame(width: width, height: width * 1.4)
         .shadow(color: .black.opacity(card == nil ? 0 : 0.08), radius: 4, y: 3)
+        .accessibilityElement(children: .ignore)
         .accessibilityLabel(card?.spoken ?? "Empty card")
     }
 }

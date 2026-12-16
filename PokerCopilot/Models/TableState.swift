@@ -105,22 +105,29 @@ struct SavedHand: Codable, Identifiable {
     var id = UUID()
     var date = Date()
     var table: TableState
+    // Optional fields preserve the original v1 saved-hand library.
+    var advice: HandAdvice? = nil
+    var actualAction: ReviewAction? = nil
+    var actualAmount: Double? = nil
 }
 
 @MainActor
 final class TableStore: ObservableObject {
     @Published var table: TableState { didSet { persist() } }
     @Published var saved: [SavedHand] { didSet { persist() } }
+    @Published var sessions: [PokerSession] { didSet { persist() } }
     private let defaults: UserDefaults
 
     init(defaults: UserDefaults = .standard) {
         self.defaults = defaults
         table = defaults.data(forKey: "river.table.v1").flatMap { try? JSONDecoder().decode(TableState.self, from: $0) } ?? TableState()
         saved = defaults.data(forKey: "river.hands.v1").flatMap { try? JSONDecoder().decode([SavedHand].self, from: $0) } ?? []
+        sessions = defaults.data(forKey: "river.sessions.v1").flatMap { try? JSONDecoder().decode([PokerSession].self, from: $0) } ?? []
     }
     func persist() {
         if let data = try? JSONEncoder().encode(table) { defaults.set(data, forKey: "river.table.v1") }
         if let data = try? JSONEncoder().encode(saved) { defaults.set(data, forKey: "river.hands.v1") }
+        if let data = try? JSONEncoder().encode(sessions) { defaults.set(data, forKey: "river.sessions.v1") }
     }
     func setStreet(_ street: Street) {
         guard table.street != street else { return }
@@ -164,4 +171,21 @@ final class TableStore: ObservableObject {
         table.dealerSeat = min(table.dealerSeat, opponents)
     }
     func saveHand() { saved.insert(SavedHand(table: table), at: 0) }
+    func updateHand(_ hand: SavedHand) {
+        guard let index = saved.firstIndex(where: { $0.id == hand.id }) else { return }
+        saved[index] = hand
+    }
+    func deleteHands(at offsets: IndexSet) {
+        let ids = Set(offsets.map { saved[$0].id })
+        saved.remove(atOffsets: offsets)
+        for index in sessions.indices { sessions[index].handIDs.removeAll { ids.contains($0) } }
+    }
+    func saveSession(_ session: PokerSession) {
+        guard session.isValid else { return }
+        var session = session
+        let existing = Set(saved.filter { $0.table.currency == session.currency }.map(\.id))
+        session.handIDs = Array(Set(session.handIDs).intersection(existing))
+        if let index = sessions.firstIndex(where: { $0.id == session.id }) { sessions[index] = session }
+        else { sessions.insert(session, at: 0) }
+    }
 }
