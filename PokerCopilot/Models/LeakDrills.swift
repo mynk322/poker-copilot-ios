@@ -47,12 +47,16 @@ struct LeakDrillSpot: Identifiable, Sendable {
         if isAvailable(.fold) { values.insert(TrainerEV(action: .fold, value: 0), at: 0) }
         if isAvailable(.raise) {
             let target = spot.raiseTo
-            let opponentExtra = state.opponents.reduce(0.0) { total, opponent in
+            var opponentExtra = 0.0
+            var matchedTarget = state.heroCommitted
+            for opponent in state.opponents {
                 let committed = state.committedForDrill(opponent)
                 let extra = max(0, target - committed)
-                return total + min(opponent.stack ?? extra, extra) / state.bigBlind
+                let matched = min(opponent.stack ?? extra, extra)
+                opponentExtra += matched / state.bigBlind
+                matchedTarget = max(matchedTarget, min(target, committed + matched))
             }
-            let cost = (target - state.heroCommitted) / state.bigBlind
+            let cost = (matchedTarget - state.heroCommitted) / state.bigBlind
             values.append(TrainerEV(action: .raise, value: equity * (pot + opponentExtra) - (1 - equity) * cost))
         }
         guard equity.isFinite, values.allSatisfy({ $0.value.isFinite }) else { throw AdvisorError.invalidAmounts }

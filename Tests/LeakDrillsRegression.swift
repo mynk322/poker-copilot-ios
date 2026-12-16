@@ -96,6 +96,15 @@ struct LeakDrillsRegression {
         let expectedRaise = multiEV.equity * (24 + target - 8 + 5) / 2 - (1 - multiEV.equity) * target / 2
         precondition(multi.spot.state.opponents.count == 2 && abs(multiEV.value(for: .raise) - expectedRaise) < 1e-9)
 
+        var shortOpponent = hand(13, tags: ["Mistake"])
+        shortOpponent.table.players[0].stack = 2
+        let shortRaise = LeakDrillDeck.build(from: [shortOpponent]).spots[0]
+        precondition(shortRaise.isAvailable(.raise) && shortRaise.spot.raiseTo == 16)
+        let shortRaiseEV = try shortRaise.evaluate()
+        let coveredRaiseEV = shortRaiseEV.equity * 13 - (1 - shortRaiseEV.equity) * 5
+        precondition(abs(shortRaiseEV.value(for: .raise) - coveredRaiseEV) < 1e-9,
+                     "Only 10 chips are matched when the opponent has 8 committed and 2 behind")
+
         let store = LeakDrillStore(defaults: defaults)
         precondition(store.accuracy == "—" && store.masteredCount(for: deck.spots) == 0)
         store.recordAnswer(spotID: allInCall.id, action: .raise, evaluation: shortEV)
