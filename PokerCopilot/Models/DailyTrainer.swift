@@ -47,7 +47,7 @@ final class DailyTrainerStore: ObservableObject {
     private let calendar: Calendar
     private static let key = "river.daily-trainer.v1"
 
-    init(defaults: UserDefaults = .standard, now: Date = Date(), calendar: Calendar = .current) {
+    init(defaults: UserDefaults = .standard, now: Date = Date(), calendar: Calendar = .autoupdatingCurrent) {
         self.defaults = defaults
         self.calendar = calendar
         dayID = Self.dayKey(now, calendar: calendar)

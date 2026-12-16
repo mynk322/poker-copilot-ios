@@ -75,6 +75,21 @@ struct TrainerRegression {
         precondition(completed.dayID == "2026-03-12" && completed.today.answers.isEmpty)
         precondition(completed.days["2026-03-11"]?.answers.count == 4 && completed.streak == 0)
 
+        // Travel across the date line while the same store is alive: do not retain the launch-time zone.
+        let oldTimeZone = NSTimeZone.default
+        defer { NSTimeZone.default = oldTimeZone }
+        let travelNow = Date(timeIntervalSince1970: 1783080000)
+        NSTimeZone.default = TimeZone(identifier: "Pacific/Honolulu")!
+        let travelling = DailyTrainerStore(defaults: defaults, now: travelNow)
+        let beforeTravel = travelling.dayID
+        NSTimeZone.default = TimeZone(identifier: "Pacific/Kiritimati")!
+        travelling.refresh(now: travelNow)
+        precondition(travelling.dayID != beforeTravel, "An existing store must follow the phone’s new local day")
+        precondition(travelling.dayID == DailyTrainerStore.dayKey(travelNow, calendar: .autoupdatingCurrent))
+        travelling.answer(.call, evaluation: call, day: beforeTravel, index: 0, now: travelNow)
+        precondition(travelling.today.answers.isEmpty, "A stale pre-travel decision cannot credit the new date")
+        NSTimeZone.default = oldTimeZone
+
         var signatures = Set<String>()
         for offset in 0..<60 {
             let key = DailyTrainerStore.dayKey(calendar.date(byAdding: .day, value: offset, to: date(1))!, calendar: calendar)
