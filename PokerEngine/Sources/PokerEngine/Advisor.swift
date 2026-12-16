@@ -534,7 +534,7 @@ public enum Advisor {
         let isPair = handClass.kind == .pair
         let isSuitedConnector = handClass.kind == .suited && handClass.high.rawValue - handClass.low.rawValue <= 2
         // Showdown-equity rank undervalues suited and connected hands, which make strong hands more often.
-        let playable = handClass.kind == .suited ? pct * (isSuitedConnector ? 0.6 : 0.85) : pct
+        let playable = handClass.preflopPlayability
         let required = c.requiredEquity ?? 0
         let e = c.equity.equity
         let committing = s.toCall >= s.heroStack * 0.5
@@ -603,9 +603,7 @@ public enum Advisor {
             return Decision(action: .check, margin: pct - 0.15, reasons: ["Check your option and see a free flop."])
         }
         let headsUpButton = s.heroPosition == .button && s.opponents.count == 1 && s.opponents[0].position == .bigBlind
-        var openCut = (headsUpButton ? 0.8 : s.heroPosition.openRaiseFraction) - 0.03 * Double(limpers)
-        if stackBB < 25 { openCut *= 0.8 }
-        openCut = max(0.06, openCut)
+        let openCut = s.heroPosition.openRaiseCutoff(headsUpButton: headsUpButton, limpers: limpers, stackBB: stackBB)
         if playable <= openCut {
             let size = limpers == 0 ? (s.heroPosition == .smallBlind ? 3.0 : 2.5) : 3.0 + Double(limpers)
             return c.raise(to: c.bb * size, margin: openCut - playable,

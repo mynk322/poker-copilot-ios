@@ -27,6 +27,14 @@ bash Scripts/test-app-state.sh
 - `PokerEngine/`: local Swift package supplied by the advice-engine workstream.
 - `CardVision/`: local Swift package supplied by the recognition workstream.
 
+### Preflop range chart & position coach
+
+Open **Playbook → Preflop, with a plan.** to explore all 169 starting-hand classes. Choose Heads-Up, 6-Max or 9-Max, your seat, and **Open Raise** or **Facing an Open**. Emerald is raise, gold is call, and ivory is fold. Pairs run down the diagonal, suited hands sit above it, and offsuit hands below. Tap a hand for its recommended sizing, category, reasons and position tip; **Enlarge** provides bigger, scrollable cells (also automatic with accessibility text sizes). Percentages count all 1,326 card combinations, not equally weighted grid cells.
+
+The chart is a reproducible 100 BB, no-ante study baseline. Open ranges share `PokerEngine`’s advisor rules, including suited-hand playability and wider heads-up opens. Facing-open charts run the actual advisor with seeded estimated equity against one unknown player’s 2.5 BB open; the opener is named above the grid. Stacks include posted blinds, and dead blinds remain in the pot. Different sizing, stack depth, reads or rake can change the recommendation. The chart never edits the Table hand or trainer.
+
+At 6-Max, UTG maps to the engine’s lojack; at 9-Max it maps to UTG. Unavailable spots are disabled: BB cannot open first in, UTG cannot face an earlier open, and heads-up has only BTN/SB opening or BB defending. Switching table/scenario moves an unavailable selection to BTN or BB automatically.
+
 ### Daily spot trainer
 
 Open **Playbook → Daily Spot Trainer** for five daily heads-up decisions across preflop, flop, turn, and river. The Table screen and its hand stay unchanged. Each choice reveals fold/call/raise EVs in big blinds, an explanation, and the best estimate. Daily cards and situations are deterministic; a fresh set unlocks at local midnight.

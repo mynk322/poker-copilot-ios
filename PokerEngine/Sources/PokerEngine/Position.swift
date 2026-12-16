@@ -99,6 +99,12 @@ public enum Position: String, CaseIterable, Codable, Sendable, Identifiable {
         case .bigBlind: return 1
         }
     }
+
+    func openRaiseCutoff(headsUpButton: Bool, limpers: Int = 0, stackBB: Double = 100) -> Double {
+        var cutoff = (headsUpButton ? 0.8 : openRaiseFraction) - 0.03 * Double(limpers)
+        if stackBB < 25 { cutoff *= 0.8 }
+        return max(0.06, cutoff)
+    }
 }
 
 private extension Array {

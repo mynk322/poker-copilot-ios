@@ -96,6 +96,12 @@ public struct HandClass: Hashable, Codable, Sendable, CustomStringConvertible {
 
     /// Fraction of all 1326 combos that are at least as strong as this class (AA = 0.45%).
     public var preflopPercentile: Double { PreflopRanking.percentileByClass[self]! }
+
+    /// The advisor's playability adjustment: connected suited hands realize equity better.
+    var preflopPlayability: Double {
+        guard kind == .suited else { return preflopPercentile }
+        return preflopPercentile * (high.rawValue - low.rawValue <= 2 ? 0.6 : 0.85)
+    }
 }
 
 public struct WeightedCombo: Hashable, Sendable {
