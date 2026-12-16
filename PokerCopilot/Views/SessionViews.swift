@@ -99,7 +99,7 @@ struct SessionEditorView: View {
                     DatePicker("Date", selection: $draft.date, in: ...Date(), displayedComponents: .date)
                     TextField("Stakes, e.g. 1 / 2 NLH", text: $draft.stakes)
                     Picker("Currency", selection: $draft.currency) {
-                        ForEach(Array(Set(["USD", "EUR", "GBP", "INR", "CAD", "AUD", draft.currency])).sorted(), id: \.self) { Text($0).tag($0) }
+                        ForEach(Array(Set(TableState.supportedCurrencies + [draft.currency])).sorted(), id: \.self) { Text($0).tag($0) }
                     }
                 }
                 Section {

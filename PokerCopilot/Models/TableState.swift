@@ -48,6 +48,7 @@ enum Street: Int, Codable, CaseIterable, Identifiable {
 }
 
 struct TableState: Codable, Hashable {
+    static let supportedCurrencies = ["USD", "INR", "EUR", "GBP", "CAD", "AUD"]
     var hero: [PlayingCard?] = [PlayingCard(rank: "A", suit: "s"), PlayingCard(rank: "Q", suit: "s")]
     var board: [PlayingCard?] = [PlayingCard(rank: "Q", suit: "h"), PlayingCard(rank: "8", suit: "c"), PlayingCard(rank: "2", suit: "s"), nil, nil]
     var street: Street = .flop
