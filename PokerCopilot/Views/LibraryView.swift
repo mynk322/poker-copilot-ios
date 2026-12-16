@@ -6,7 +6,6 @@ struct LibraryView: View {
     @State private var newSession: PokerSession?
     @State private var filter = SavedHandFilter()
     @State private var showingFilters = false
-    private var filteredHands: [SavedHand] { store.saved.filter { filter.matches($0) } }
     var body: some View {
         NavigationStack {
             VStack(spacing: 0) {
@@ -33,7 +32,8 @@ struct LibraryView: View {
     }
 
     private var handsLibrary: some View {
-        VStack(spacing: 0) {
+        let filteredHands = filter.isActive ? store.saved.filter(filter.predicate()) : store.saved
+        return VStack(spacing: 0) {
             HStack(spacing: 10) {
                 HStack {
                     Image(systemName: "magnifyingglass").foregroundStyle(Palette.muted)
@@ -82,8 +82,7 @@ struct LibraryView: View {
                         NavigationLink { SavedHandDetailView(handID: hand.id) } label: { SavedHandRow(hand: hand) }
                             .listRowBackground(Color.white)
                     }.onDelete { offsets in
-                        let hands = filteredHands
-                        store.deleteHands(ids: Set(offsets.map { hands[$0].id }))
+                        store.deleteHands(ids: Set(offsets.map { filteredHands[$0].id }))
                     }
                 } header: {
                     Text("\(filteredHands.count) of \(store.saved.count) saved hands")
@@ -315,35 +314,24 @@ private struct GuidePlayingCardView: View {
 
 private struct HandRankingCardRow: View {
     let item: HandRankingGuideItem
+    @Environment(\.dynamicTypeSize) private var typeSize
 
     var body: some View {
         VStack(alignment: .leading, spacing: 11) {
-            HStack(alignment: .center, spacing: 8) {
-                Text(String(format: "%02d", item.rank))
-                    .font(.system(size: 11, weight: .semibold, design: .monospaced))
-                    .foregroundStyle(Palette.green)
-                    .padding(.horizontal, 8)
-                    .padding(.vertical, 3)
-                    .background(Color(red: 0.93, green: 0.945, blue: 0.9), in: Capsule())
-
-                Text(item.name)
-                    .font(.system(size: 21, design: .serif))
-                    .foregroundStyle(Palette.ink)
-                    .lineLimit(1)
-                    .minimumScaleFactor(0.85)
-                    .layoutPriority(1)
-
-                Spacer(minLength: 4)
-
-                Text(item.tag)
-                    .font(.system(size: 9, weight: .semibold, design: .rounded))
-                    .tracking(0.6)
-                    .foregroundStyle(Palette.muted)
-                    .padding(.horizontal, 8)
-                    .padding(.vertical, 4)
-                    .background(Color(red: 0.95, green: 0.957, blue: 0.918), in: Capsule())
-                    .overlay(Capsule().stroke(Palette.line.opacity(0.75), lineWidth: 1))
-                    .lineLimit(1)
+            ViewThatFits(in: .horizontal) {
+                HStack(spacing: 8) {
+                    rankBadge
+                    rankName.fixedSize()
+                    Spacer(minLength: 4)
+                    rankTag.fixedSize()
+                }
+                VStack(alignment: .leading, spacing: 6) {
+                    HStack(alignment: .firstTextBaseline, spacing: 8) {
+                        rankBadge
+                        rankName.fixedSize(horizontal: false, vertical: true)
+                    }
+                    rankTag.fixedSize(horizontal: false, vertical: true)
+                }
             }
 
             HStack(spacing: 6) {
@@ -370,11 +358,14 @@ private struct HandRankingCardRow: View {
             .overlay(RoundedRectangle(cornerRadius: 12).stroke(Palette.line.opacity(0.75), lineWidth: 1))
 
             Text(item.summary)
-                .font(.system(size: 13))
+                .font(.subheadline)
                 .foregroundStyle(Palette.muted)
                 .lineSpacing(3)
 
-            HStack(spacing: 10) {
+            let strengthLayout = typeSize.isAccessibilitySize
+                ? AnyLayout(VStackLayout(alignment: .leading, spacing: 8))
+                : AnyLayout(HStackLayout(spacing: 10))
+            strengthLayout {
                 GeometryReader { proxy in
                     ZStack(alignment: .leading) {
                         Capsule().fill(Color(red: 0.9, green: 0.918, blue: 0.85))
@@ -386,9 +377,9 @@ private struct HandRankingCardRow: View {
                 .frame(height: 4)
 
                 Text(item.beatsLabel)
-                    .font(.system(size: 10, weight: .medium))
+                    .font(.caption2.weight(.medium))
                     .foregroundStyle(Palette.muted)
-                    .fixedSize()
+                    .fixedSize(horizontal: false, vertical: true)
             }
         }
         .padding(14)
@@ -396,9 +387,32 @@ private struct HandRankingCardRow: View {
         .overlay(RoundedRectangle(cornerRadius: 16).stroke(Palette.line.opacity(0.7), lineWidth: 1))
         .accessibilityElement(children: .combine)
     }
+
+    private var rankBadge: some View {
+        Text(String(format: "%02d", item.rank))
+            .font(.system(.caption2, design: .monospaced).weight(.semibold))
+            .foregroundStyle(Palette.green)
+            .padding(.horizontal, 8).padding(.vertical, 3)
+            .background(Color(red: 0.93, green: 0.945, blue: 0.9), in: Capsule())
+            .fixedSize()
+    }
+
+    private var rankName: some View {
+        Text(item.name).font(.system(.title3, design: .serif)).foregroundStyle(Palette.ink)
+    }
+
+    private var rankTag: some View {
+        Text(item.tag).font(.system(.caption2, design: .rounded).weight(.semibold))
+            .foregroundStyle(Palette.muted)
+            .padding(.horizontal, 8).padding(.vertical, 4)
+            .background(Color(red: 0.95, green: 0.957, blue: 0.918), in: RoundedRectangle(cornerRadius: 10))
+            .overlay(RoundedRectangle(cornerRadius: 10).stroke(Palette.line.opacity(0.75), lineWidth: 1))
+    }
 }
 
 struct LearnView: View {
+    @Environment(\.dynamicTypeSize) private var typeSize
+
     var body: some View {
         NavigationStack {
             ScrollView {
@@ -419,14 +433,17 @@ struct LearnView: View {
                         VStack(alignment: .leading, spacing: 6) {
                             Eyebrow(text: "Keep this close")
                             Text("The hand hierarchy.")
-                                .font(.system(size: 27, design: .serif))
+                                .font(.system(.title2, design: .serif))
                                 .foregroundStyle(Palette.ink)
                             Text("From the strongest five-card hand to the simplest. Highlighted cards make the hand; faded cards are kickers that break ties.")
                                 .font(.subheadline)
                                 .foregroundStyle(Palette.muted)
                                 .lineSpacing(3)
 
-                            HStack(spacing: 8) {
+                            let legendLayout = typeSize.isAccessibilitySize
+                                ? AnyLayout(VStackLayout(alignment: .leading, spacing: 8))
+                                : AnyLayout(HStackLayout(spacing: 8))
+                            legendLayout {
                                 legendChip(label: "Makes the hand", isActive: true)
                                 legendChip(label: "Kicker", isActive: false)
                             }
@@ -460,7 +477,7 @@ struct LearnView: View {
                 .frame(width: 11, height: 14)
                 .opacity(isActive ? 1 : 0.55)
             Text(label)
-                .font(.system(size: 11, weight: .medium))
+                .font(.caption2.weight(.medium))
                 .foregroundStyle(Palette.ink)
         }
         .padding(.horizontal, 10)

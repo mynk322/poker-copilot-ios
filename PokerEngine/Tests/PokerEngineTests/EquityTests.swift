@@ -28,6 +28,34 @@ final class EquityTests: XCTestCase {
         return (hero, board, ranges)
     }
 
+    func testMonteCarloStopsWhenCancelledDuringSampling() throws {
+        let matchup = try XCTUnwrap(HoleCards("KsKh"))
+        let setup = EquityCalculator.Setup(
+            heroMask: try XCTUnwrap(HoleCards("AsAh")).mask,
+            boardMask: 0,
+            knownMask: try XCTUnwrap(HoleCards("AsAh")).mask,
+            missing: 5,
+            ranges: [HandRange(hands: [matchup]).combos(excluding: CardSet(mask: 0))]
+        )
+        var checks = 0
+        XCTAssertThrowsError(try EquityCalculator.monteCarlo(setup, options: .init(iterations: 100_000, parallel: false)) {
+            checks += 1
+            return checks >= 5
+        }) { XCTAssertTrue($0 is CancellationError) }
+        XCTAssertLessThan(checks, 20)
+    }
+
+    func testCancelledAsyncAdvisorDoesNotReturnRecommendation() async throws {
+        let state = GameState(hero: try XCTUnwrap(HoleCards("AsAh")), heroPosition: .button,
+                              opponents: [Opponent(position: .bigBlind)], pot: 3, toCall: 0, heroStack: 200, bigBlind: 2)
+        let work = Task { try await Advisor.recommendAsync(state, options: .init(maxExactTrials: 0, iterations: 100_000_000)) }
+        work.cancel()
+        do {
+            _ = try await work.value
+            XCTFail("A cancelled decision must not produce advice")
+        } catch is CancellationError {}
+    }
+
     func testRangeParserMatchesReferenceComboCounts() throws {
         for r in Self.references {
             let ranges = try r.opponents.map { try HandRange(parsing: $0) }

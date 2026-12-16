@@ -288,7 +288,10 @@ struct DailyTrainerView: View {
         let identity = taskID
         let spot = trainer.spots[day.index]
         do {
-            let result = try await Task.detached(priority: .userInitiated) { try spot.evaluate() }.value
+            let worker = Task.detached(priority: .userInitiated) { try spot.evaluate() }
+            let result = try await withTaskCancellationHandler {
+                try await worker.value
+            } onCancel: { worker.cancel() }
             guard !Task.isCancelled, identity == taskID else { return }
             evaluation = result
         } catch {

@@ -71,9 +71,11 @@ struct CardPickerView: View {
         .onAppear { cards = isHero ? store.table.hero : store.table.board; selected = initialIndex }
     }
     private func commit() {
-        if isHero { store.table.hero = cards }
-        else { store.setBoard(cards) }
-        store.table.isExample = false
+        store.updateTable {
+            if isHero { $0.hero = cards }
+            else { $0.setBoard(cards) }
+            $0.isExample = false
+        }
         dismiss()
     }
 }

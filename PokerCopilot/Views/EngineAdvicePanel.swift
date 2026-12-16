@@ -23,12 +23,11 @@ extension SavedHand {
 struct EngineAdvicePanel: View {
     var onSetup: () -> Void = {}
     @EnvironmentObject private var store: TableStore
-    @State private var recommendation: Recommendation?
-    @State private var loading = false
-    @State private var error: String?
+    @State private var outcome: (input: GameState, result: Result<Recommendation, Error>)?
     @State private var showDetails = false
 
     var body: some View {
+        let input = store.table.engineState
         VStack(alignment: .leading, spacing: 16) {
             HStack {
                 Text("THE NEXT MOVE").font(.system(size: 10, weight: .bold)).tracking(1.8)
@@ -46,40 +45,38 @@ struct EngineAdvicePanel: View {
                 Text("Enter the total pot, including blinds, earlier streets, and the bet you face, before getting advice.").font(.system(size: 13)).foregroundStyle(.white.opacity(0.75))
                 Button("Set pot", action: onSetup).font(.system(size: 14, weight: .semibold)).foregroundStyle(Palette.green)
                     .padding(.horizontal, 18).padding(.vertical, 11).background(.white, in: Capsule())
-            } else if loading {
-                HStack(spacing: 14) { ProgressView().tint(.white); Text("Finding your next move…").font(.system(size: 20, design: .serif)).foregroundStyle(.white) }.padding(.vertical, 18)
-            } else if let advice = recommendation {
-                result(advice)
-            } else if let error {
-                Text("A little more context.").font(.system(size: 26, design: .serif)).foregroundStyle(.white)
-                Text(error).font(.system(size: 13)).foregroundStyle(.white.opacity(0.75))
+            } else if let input {
+                if let outcome, outcome.input == input {
+                    switch outcome.result {
+                    case let .success(advice): result(advice)
+                    case let .failure(error): adviceError(error.localizedDescription)
+                    }
+                } else {
+                    HStack(spacing: 14) { ProgressView().tint(.white); Text("Finding your next move…").font(.system(size: 20, design: .serif)).foregroundStyle(.white) }.padding(.vertical, 18)
+                }
+            } else {
+                adviceError("Check your cards and table amounts before continuing.")
             }
         }
         .padding(23).frame(maxWidth: .infinity, alignment: .leading)
         .background(LinearGradient(colors: [Palette.felt, Palette.green], startPoint: .topLeading, endPoint: .bottomTrailing), in: RoundedRectangle(cornerRadius: 23))
-        .task(id: store.table) {
-            recommendation = nil
-            error = nil
-            loading = false
-            let table = store.table
-            guard table.isReady else { return }
-            loading = true
+        .task(id: input) {
+            guard let input, outcome?.input != input else { return }
             do {
-                try await Task.sleep(for: .milliseconds(150))
-                guard let game = table.engineState else {
-                    error = "Check your cards and table amounts before continuing."
-                    loading = false
-                    return
-                }
-                let advice = try await Advisor.recommendAsync(game)
+                let advice = try await Advisor.recommendAsync(input)
                 try Task.checkCancellation()
-                recommendation = advice
-                loading = false
+                outcome = (input, .success(advice))
             } catch {
                 guard !Task.isCancelled else { return }
-                self.error = error.localizedDescription
-                loading = false
+                outcome = (input, .failure(error))
             }
+        }
+    }
+
+    private func adviceError(_ message: String) -> some View {
+        VStack(alignment: .leading, spacing: 16) {
+            Text("A little more context.").font(.system(size: 26, design: .serif)).foregroundStyle(.white)
+            Text(message).font(.system(size: 13)).foregroundStyle(.white.opacity(0.75))
         }
     }
 

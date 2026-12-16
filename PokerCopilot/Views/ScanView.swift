@@ -1,13 +1,20 @@
 import AVFoundation
 import CardVision
+import ImageIO
 import PhotosUI
 import SwiftUI
+import UIKit
+
+private struct ReviewedScan {
+    let result: ScanResult
+    let preview: UIImage
+}
 
 struct ScanView: View {
     @EnvironmentObject private var store: TableStore
     @Environment(\.dismiss) private var dismiss
     @State private var photo: PhotosPickerItem?
-    @State private var result: ScanResult?
+    @State private var review: ReviewedScan?
     @State private var isScanning = false
     @State private var camera = false
     @State private var error: String?
@@ -15,8 +22,8 @@ struct ScanView: View {
     var body: some View {
         NavigationStack {
             Group {
-                if let result {
-                    ScanReviewView(result: result, onApply: { dismiss() }, onRetry: { self.result = nil; photo = nil })
+                if let review {
+                    ScanReviewView(result: review.result, preview: review.preview, onApply: { dismiss() }, onRetry: { self.review = nil; photo = nil })
                 } else {
                     ScrollView {
                         VStack(alignment: .leading, spacing: 24) {
@@ -57,22 +64,34 @@ struct ScanView: View {
             defer { isScanning = false }
             do {
                 guard let data = try await photo.loadTransferable(type: Data.self) else { throw ScanError.invalidImage }
-                let scan = try await TableScanner().scan(data: data)
+                async let scan = TableScanner().scan(data: data)
+                async let preview = Self.makePreview(data)
+                let (result, thumbnail) = try await (scan, preview)
                 try Task.checkCancellation()
-                result = scan
+                guard let thumbnail else { throw ScanError.invalidImage }
+                review = ReviewedScan(result: result, preview: UIImage(cgImage: thumbnail))
             } catch {
                 if !Task.isCancelled { self.error = "This photo couldn’t be read. Try a clearer photo or enter your cards manually."; self.photo = nil }
             }
         }
         .fullScreenCover(isPresented: $camera) {
-            TableCameraCapture(onResult: { scan in
+            TableCameraCapture(onCapture: { scan in
                 camera = false
                 switch scan {
-                case let .success(value): result = value
+                case let .success(value): review = ReviewedScan(result: value.scan, preview: value.photo)
                 case .failure: error = "The photo couldn’t be read. Try the photo library or manual entry."
                 }
             }, onCancel: { camera = false })
         }
+    }
+
+    nonisolated private static func makePreview(_ data: Data) async -> CGImage? {
+        guard let source = CGImageSourceCreateWithData(data as CFData, nil) else { return nil }
+        return CGImageSourceCreateThumbnailAtIndex(source, 0, [
+            kCGImageSourceCreateThumbnailFromImageAlways: true,
+            kCGImageSourceCreateThumbnailWithTransform: true,
+            kCGImageSourceThumbnailMaxPixelSize: 1600
+        ] as CFDictionary)
     }
 
     private func requestCamera() {
@@ -89,6 +108,7 @@ private struct ScanCardSlot: Identifiable { let isHero: Bool; let index: Int; va
 struct ScanReviewView: View {
     @EnvironmentObject private var store: TableStore
     let result: ScanResult
+    let preview: UIImage
     var onApply: () -> Void
     var onRetry: () -> Void
     @State private var hero: [PlayingCard?] = [nil, nil]
@@ -105,6 +125,12 @@ struct ScanReviewView: View {
                 Eyebrow(text: "One last look")
                 Text("You’re in control.").font(.system(size: 32, design: .serif))
                 Text("Check every card and its position. Tap to correct or clear it. Nothing changes on your table until you confirm.").font(.subheadline).foregroundStyle(Palette.muted).lineSpacing(4)
+                Image(uiImage: preview)
+                    .resizable().scaledToFit()
+                    .frame(maxWidth: .infinity, maxHeight: 360)
+                    .background(Palette.line.opacity(0.4))
+                    .clipShape(RoundedRectangle(cornerRadius: 14))
+                    .accessibilityLabel("Original table photo")
                 cardRow("Your hand", cards: hero, isHero: true)
                 cardRow("The board", cards: board, isHero: false)
                 if !uncertain.isEmpty {
@@ -132,12 +158,14 @@ struct ScanReviewView: View {
                     Text("No usable cards yet. Add cards manually above, or try a clearer photo.").font(.footnote).foregroundStyle(Palette.red)
                 }
                 PrimaryButton(title: "Confirm & replace table cards", icon: "checkmark") {
-                    store.table.hero = hero
-                    store.table.board = board
                     let last = board.lastIndex(where: { $0 != nil })
-                    store.setStreet(last == 4 ? .river : last == 3 ? .turn : last != nil ? .flop : .preflop)
-                    if usePlayerCount { store.setPlayerCount(players) }
-                    store.table.isExample = false
+                    store.updateTable {
+                        $0.hero = hero
+                        $0.board = board
+                        $0.setStreet(last == 4 ? .river : last == 3 ? .turn : last != nil ? .flop : .preflop)
+                        if usePlayerCount { $0.setPlayerCount(players) }
+                        $0.isExample = false
+                    }
                     onApply()
                 }.disabled(selectedCards.isEmpty || Set(selectedCards).count != selectedCards.count).opacity(selectedCards.isEmpty ? 0.5 : 1)
                 Button("Try another photo", action: onRetry).font(.subheadline).frame(maxWidth: .infinity)
@@ -185,7 +213,14 @@ private struct ScanCardEditor: View {
     let current: PlayingCard?
     let blocked: Set<PlayingCard>
     var onChoose: (PlayingCard?) -> Void
-    @State private var suit = "s"
+    @State private var suit: String
+
+    init(current: PlayingCard?, blocked: Set<PlayingCard>, onChoose: @escaping (PlayingCard?) -> Void) {
+        self.current = current
+        self.blocked = blocked
+        self.onChoose = onChoose
+        _suit = State(initialValue: current?.suit ?? "s")
+    }
     var body: some View {
         NavigationStack {
             ScrollView {
@@ -196,7 +231,17 @@ private struct ScanCardEditor: View {
                     LazyVGrid(columns: Array(repeating: GridItem(.flexible()), count: 5), spacing: 14) {
                         ForEach(PlayingCard.ranks, id: \.self) { rank in
                             let card = PlayingCard(rank: rank, suit: suit)
-                            Button { onChoose(card); dismiss() } label: { PlayingCardView(card: card, width: 50).opacity(blocked.contains(card) ? 0.2 : 1) }.buttonStyle(.plain).disabled(blocked.contains(card))
+                            Button { onChoose(card); dismiss() } label: {
+                                PlayingCardView(card: card, width: 50)
+                                    .opacity(blocked.contains(card) ? 0.2 : 1)
+                                    .overlay {
+                                        if card == current {
+                                            RoundedRectangle(cornerRadius: 9).strokeBorder(Palette.gold, lineWidth: 3)
+                                        }
+                                    }
+                            }.buttonStyle(.plain).disabled(blocked.contains(card))
+                                .accessibilityLabel(card.spoken)
+                                .accessibilityAddTraits(card == current ? .isSelected : [])
                         }
                     }
                     Button("Clear this slot", role: .destructive) { onChoose(nil); dismiss() }

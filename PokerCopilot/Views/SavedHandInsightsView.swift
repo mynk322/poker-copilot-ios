@@ -114,7 +114,7 @@ struct SavedHandFiltersView: View {
                     Text("Filters work together with search. Try As Qs, A♠, flop, or a tag name. Only cards visible at the saved street are searched.")
                 }
                 Section {
-                    let count = hands.filter { filter.matches($0) }.count
+                    let count = filter.isActive ? hands.lazy.filter(filter.predicate()).count : hands.count
                     Text("\(count) matching \(count == 1 ? "hand" : "hands")").foregroundStyle(Palette.green)
                     Button("Clear search & filters") { filter = SavedHandFilter() }
                 }
@@ -131,8 +131,8 @@ struct PerformanceBreakdownCard: View {
     var isFiltered: Bool
     @State private var expanded = false
     @State private var dimension = BreakdownDimension.position
-    private var summary: ActionBreakdown { .summary(hands) }
     var body: some View {
+        let summary = ActionBreakdown.summary(hands)
         PaperPanel {
             VStack(alignment: .leading, spacing: 16) {
                 HStack(alignment: .top) {

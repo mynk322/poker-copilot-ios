@@ -1,12 +1,27 @@
 import SwiftUI
 
+private struct ShowTableKey: EnvironmentKey {
+    static let defaultValue: @MainActor () -> Void = {}
+}
+
+extension EnvironmentValues {
+    var showTable: @MainActor () -> Void {
+        get { self[ShowTableKey.self] }
+        set { self[ShowTableKey.self] = newValue }
+    }
+}
+
 struct RootView: View {
+    private enum Tab { case table, library, playbook }
+    @State private var selection = Tab.table
+
     var body: some View {
-        TabView {
-            TableView().tabItem { Label("Table", systemImage: "suit.spade.fill") }
-            LibraryView().tabItem { Label("Saved hands", systemImage: "bookmark") }
-            LearnView().tabItem { Label("Playbook", systemImage: "book.closed") }
+        TabView(selection: $selection) {
+            TableView().tabItem { Label("Table", systemImage: "suit.spade.fill") }.tag(Tab.table)
+            LibraryView().tabItem { Label("Saved hands", systemImage: "bookmark") }.tag(Tab.library)
+            LearnView().tabItem { Label("Playbook", systemImage: "book.closed") }.tag(Tab.playbook)
         }
+        .environment(\.showTable, { selection = .table })
         .toolbarBackground(Palette.canvas, for: .tabBar)
         .toolbarBackground(.visible, for: .tabBar)
         .overlay(alignment: .top) {
@@ -178,11 +193,12 @@ struct PokerTableView: View {
                     }.foregroundStyle(.white.opacity(0.6))
                     HStack(spacing: 5) {
                         ForEach(0..<5) { index in
+                            let visibleCard = index < table.street.cardCount ? table.board[index] : nil
                             Button { onBoard(index) } label: {
-                                PlayingCardView(card: index < table.street.cardCount ? table.board[index] : nil, width: min(43, size.width * 0.116))
+                                PlayingCardView(card: visibleCard, width: min(43, size.width * 0.116))
                                     .opacity(index < max(table.street.cardCount, 3) ? 1 : 0.4)
                             }.buttonStyle(.plain)
-                                .accessibilityLabel("Board card \(index + 1): \(table.board[index]?.spoken ?? "empty")")
+                                .accessibilityLabel("Board card \(index + 1): \(visibleCard?.spoken ?? "empty")")
                         }
                     }
                     Text(table.street.cardCount == 0 ? "TAP TO ADD THE FLOP" : "\(table.street.title.uppercased()) · TAP CARDS TO EDIT").font(.system(size: 7, weight: .medium)).tracking(1.6).foregroundStyle(.white.opacity(0.5))

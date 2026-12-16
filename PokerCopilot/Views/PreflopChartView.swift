@@ -47,6 +47,8 @@ struct PreflopChartView: View {
     @State private var loadError: String?
     @State private var enlarged = false
     @Environment(\.dynamicTypeSize) private var typeSize
+    @ScaledMetric(relativeTo: .body) private var enlargedCellSize = 44.0
+    @ScaledMetric(relativeTo: .body) private var cellLabelSize = 16.0
 
     private var entries: [Chart.Entry]? { cache[configuration] }
     private var entriesByHand: [HandClass: Chart.Entry] {
@@ -96,11 +98,30 @@ struct PreflopChartView: View {
             }
             VStack(alignment: .leading, spacing: 8) {
                 Eyebrow(text: "Scenario")
-                Picker("Scenario", selection: Binding(get: { configuration.scenario }, set: {
-                    configuration = .init(table: configuration.table, seat: configuration.seat, scenario: $0)
-                })) {
-                    ForEach(Chart.Scenario.allCases) { Text($0.rawValue).tag($0) }
-                }.pickerStyle(.segmented).accessibilityIdentifier("range-scenario")
+                if typeSize.isAccessibilitySize {
+                    VStack(alignment: .leading, spacing: 6) {
+                        ForEach(Chart.Scenario.allCases) { scenario in
+                            let selected = configuration.scenario == scenario
+                            Button {
+                                chooseScenario(scenario)
+                            } label: {
+                                Label(scenario.rawValue, systemImage: selected ? "checkmark.circle.fill" : "circle")
+                                    .font(.body)
+                                    .fixedSize(horizontal: false, vertical: true)
+                                    .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
+                                    .padding(.horizontal, 12)
+                                    .background(Palette.green.opacity(0.06), in: RoundedRectangle(cornerRadius: 12))
+                            }
+                            .buttonStyle(.plain)
+                            .foregroundStyle(Palette.green)
+                            .accessibilityAddTraits(selected ? .isSelected : [])
+                        }
+                    }.accessibilityIdentifier("range-scenario")
+                } else {
+                    Picker("Scenario", selection: Binding(get: { configuration.scenario }, set: chooseScenario)) {
+                        ForEach(Chart.Scenario.allCases) { Text($0.rawValue).tag($0) }
+                    }.pickerStyle(.segmented).accessibilityIdentifier("range-scenario")
+                }
             }
             VStack(alignment: .leading, spacing: 8) {
                 HStack {
@@ -138,6 +159,10 @@ struct PreflopChartView: View {
         }.tint(Palette.green)
     }
 
+    private func chooseScenario(_ scenario: Chart.Scenario) {
+        configuration = .init(table: configuration.table, seat: configuration.seat, scenario: scenario)
+    }
+
     private var chartPanel: some View {
         VStack(alignment: .leading, spacing: 12) {
             ViewThatFits(in: .horizontal) {
@@ -157,7 +182,7 @@ struct PreflopChartView: View {
                 VStack(alignment: .leading, spacing: 8) { legendItems }
             }
             GeometryReader { geometry in
-                let width = enlarged ? max(geometry.size.width, 13 * 44 + 12 * 2) : geometry.size.width
+                let width = enlarged ? max(geometry.size.width, 13 * max(44, enlargedCellSize) + 12 * 2) : geometry.size.width
                 ScrollView([.horizontal, .vertical]) {
                     handGrid(width: width)
                 }
@@ -237,7 +262,7 @@ struct PreflopChartView: View {
                 HStack(spacing: 2) {
                     ForEach(0..<13) { column in
                         let hand = HandClass.grid[row][column]
-                        PreflopHandCell(hand: hand, entry: lookup[hand], size: cellSize) { selected = $0 }
+                        PreflopHandCell(hand: hand, entry: lookup[hand], size: cellSize, labelSize: cellLabelSize) { selected = $0 }
                     }
                 }
             }
@@ -281,11 +306,12 @@ private struct PreflopHandCell: View {
     let hand: HandClass
     let entry: PreflopChart.Entry?
     let size: CGFloat
+    let labelSize: CGFloat
     let onSelect: (PreflopChart.Entry) -> Void
 
     private var face: some View {
         Text(hand.description)
-            .font(.system(size: min(16, size * 0.43), weight: .semibold, design: .rounded))
+            .font(.system(size: min(labelSize, size * 0.43), weight: .semibold, design: .rounded))
             .monospacedDigit().lineLimit(1).minimumScaleFactor(0.8)
             .frame(width: size, height: size)
             .foregroundStyle(entry?.play.ink ?? Palette.muted)

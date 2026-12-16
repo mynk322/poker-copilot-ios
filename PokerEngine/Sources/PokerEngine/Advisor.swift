@@ -279,6 +279,7 @@ public enum AdvisorError: Error, Equatable, LocalizedError {
 /// Turns a `GameState` into a recommended action with a bet size and the reasons for it.
 public enum Advisor {
     public static func recommend(_ state: GameState, options: EquityOptions = .interactive) throws -> Recommendation {
+        try Task.checkCancellation()
         guard let street = state.street else { throw AdvisorError.invalidBoard }
         guard !state.opponents.isEmpty else { throw AdvisorError.noOpponents }
         let cards = state.hero.cards + state.board + state.deadCards
@@ -301,7 +302,12 @@ public enum Advisor {
 
     /// Runs `recommend` off the main thread.
     public static func recommendAsync(_ state: GameState, options: EquityOptions = .interactive) async throws -> Recommendation {
-        try await Task.detached(priority: .userInitiated) { try recommend(state, options: options) }.value
+        let worker = Task.detached(priority: .userInitiated) { try recommend(state, options: options) }
+        return try await withTaskCancellationHandler {
+            let result = try await worker.value
+            try Task.checkCancellation()
+            return result
+        } onCancel: { worker.cancel() }
     }
 
     // MARK: - Ranges

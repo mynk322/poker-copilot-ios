@@ -61,6 +61,7 @@ public enum EquityCalculator {
         dead: [Card] = [],
         options: EquityOptions = .default
     ) throws -> EquityResult {
+        try Task.checkCancellation()
         guard !opponents.isEmpty else { throw EquityError.noOpponents }
         guard [0, 3, 4, 5].contains(board.count) else { throw EquityError.invalidBoard }
         let known = hero.cards + board + dead
@@ -84,10 +85,14 @@ public enum EquityCalculator {
         let assignments = ranges.reduce(1.0) { $0 * Double($1.count) }
         let liveCards = 52 - known.count - 2 * opponents.count
         let runouts = binomial(liveCards, setup.missing)
-        if assignments * runouts <= Double(options.maxExactTrials) {
-            if let result = exact(setup, parallel: options.parallel) { return result }
+        return try withUnsafeCurrentTask { task in
+            // GCD workers don't inherit the Swift task; all workers join before this scope ends.
+            let isCancelled = { task?.isCancelled ?? false }
+            if assignments * runouts <= Double(options.maxExactTrials) {
+                if let result = try exact(setup, parallel: options.parallel, isCancelled: isCancelled) { return result }
+            }
+            return try monteCarlo(setup, options: options, isCancelled: isCancelled)
         }
-        return try monteCarlo(setup, options: options)
     }
 
     /// Convenience for known hands: "AsAh" vs ["KsKh"].
@@ -143,19 +148,21 @@ public enum EquityCalculator {
         tally.record(heroValue: heroValue, best: best, tiedOpponents: tied, weight: weight)
     }
 
-    static func exact(_ setup: Setup, parallel: Bool) -> EquityResult? {
+    static func exact(_ setup: Setup, parallel: Bool, isCancelled: @escaping () -> Bool) throws -> EquityResult? {
         // Every non-conflicting combination of opponent hands, with its joint weight.
         var assignments: [(masks: [UInt64], weight: Double)] = []
-        func assign(_ i: Int, _ used: UInt64, _ masks: [UInt64], _ weight: Double) {
+        func assign(_ i: Int, _ used: UInt64, _ masks: [UInt64], _ weight: Double) throws {
+            if isCancelled() { throw CancellationError() }
             if i == setup.ranges.count { assignments.append((masks, weight)); return }
             for c in setup.ranges[i] where c.hand.mask & used == 0 {
-                assign(i + 1, used | c.hand.mask, masks + [c.hand.mask], weight * c.weight)
+                try assign(i + 1, used | c.hand.mask, masks + [c.hand.mask], weight * c.weight)
             }
         }
-        assign(0, setup.knownMask, [], 1)
+        try assign(0, setup.knownMask, [], 1)
         guard !assignments.isEmpty else { return nil }
 
         let work: (Int) -> Tally = { index in
+            if isCancelled() { return Tally() }
             let (masks, weight) = assignments[index]
             let used = masks.reduce(setup.knownMask, |)
             var deck: [UInt64] = []
@@ -163,7 +170,9 @@ public enum EquityCalculator {
             var tally = Tally()
             masks.withUnsafeBufferPointer { opps in
                 enumerateBoards(deck: deck, missing: setup.missing, base: setup.boardMask) { board in
+                    if isCancelled() { return false }
                     showdown(board, hero: setup.heroMask, opponents: opps, weight: weight, into: &tally)
+                    return true
                 }
             }
             return tally
@@ -183,14 +192,20 @@ public enum EquityCalculator {
                 let rest = Array(deck[(first + 1)...])
                 masks.withUnsafeBufferPointer { opps in
                     enumerateBoards(deck: rest, missing: setup.missing - 1, base: setup.boardMask | deck[first]) { board in
+                        if isCancelled() { return false }
                         showdown(board, hero: setup.heroMask, opponents: opps, weight: weight, into: &tally)
+                        return true
                     }
                 }
                 return tally
             }
         } else {
-            for i in 0..<assignments.count { total.add(work(i)) }
+            for i in 0..<assignments.count {
+                if isCancelled() { throw CancellationError() }
+                total.add(work(i))
+            }
         }
+        if isCancelled() { throw CancellationError() }
         guard total.weight > 0 else { return nil }
         return EquityResult(
             equity: total.share / total.weight,
@@ -203,37 +218,37 @@ public enum EquityCalculator {
     }
 
     @inline(__always)
-    static func enumerateBoards(deck: [UInt64], missing: Int, base: UInt64, _ body: (UInt64) -> Void) {
+    static func enumerateBoards(deck: [UInt64], missing: Int, base: UInt64, _ body: (UInt64) -> Bool) {
         let n = deck.count
         deck.withUnsafeBufferPointer { d in
             switch missing {
             case 0:
-                body(base)
+                _ = body(base)
             case 1:
-                for a in 0..<n { body(base | d[a]) }
+                for a in 0..<n { if !body(base | d[a]) { return } }
             case 2:
                 for a in 0..<n { let m1 = base | d[a]
-                    for b in (a + 1)..<n { body(m1 | d[b]) } }
+                    for b in (a + 1)..<n { if !body(m1 | d[b]) { return } } }
             case 3:
                 for a in 0..<n { let m1 = base | d[a]
                     for b in (a + 1)..<n { let m2 = m1 | d[b]
-                        for c in (b + 1)..<n { body(m2 | d[c]) } } }
+                        for c in (b + 1)..<n { if !body(m2 | d[c]) { return } } } }
             case 4:
                 for a in 0..<n { let m1 = base | d[a]
                     for b in (a + 1)..<n { let m2 = m1 | d[b]
                         for c in (b + 1)..<n { let m3 = m2 | d[c]
-                            for e in (c + 1)..<n { body(m3 | d[e]) } } } }
+                            for e in (c + 1)..<n { if !body(m3 | d[e]) { return } } } } }
             default:
                 for a in 0..<n { let m1 = base | d[a]
                     for b in (a + 1)..<n { let m2 = m1 | d[b]
                         for c in (b + 1)..<n { let m3 = m2 | d[c]
                             for e in (c + 1)..<n { let m4 = m3 | d[e]
-                                for f in (e + 1)..<n { body(m4 | d[f]) } } } } }
+                                for f in (e + 1)..<n { if !body(m4 | d[f]) { return } } } } } }
             }
         }
     }
 
-    static func monteCarlo(_ setup: Setup, options: EquityOptions) throws -> EquityResult {
+    static func monteCarlo(_ setup: Setup, options: EquityOptions, isCancelled: @escaping () -> Bool) throws -> EquityResult {
         let chunks = 8
         let perChunk = max(1, options.iterations / chunks)
         let samplers = setup.ranges.map(Sampler.init)
@@ -243,6 +258,7 @@ public enum EquityCalculator {
             var tally = Tally()
             var opps = [UInt64](repeating: 0, count: samplers.count)
             for _ in 0..<perChunk {
+                if isCancelled() { break }
                 var used: UInt64 = 0
                 var ok = false
                 for _ in 0..<1000 {
@@ -269,6 +285,7 @@ public enum EquityCalculator {
         }
 
         let total = options.parallel ? parallelSum(count: chunks, work) : (0..<chunks).reduce(into: Tally()) { $0.add(work($1)) }
+        if isCancelled() { throw CancellationError() }
         guard total.weight > 0 else { throw EquityError.emptyRange(opponent: 0) }
         let mean = total.share / total.weight
         let variance = max(0, total.shareSquared / total.weight - mean * mean)
