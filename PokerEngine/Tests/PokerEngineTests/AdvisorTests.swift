@@ -283,6 +283,45 @@ final class AdvisorTests: XCTestCase {
         XCTAssertEqual(state.minimumRaiseTo, 20)
     }
 
+    func testShortShoveOverARaiseKeepsTheRaiseStep() {
+        // Hero bet 20, a funded player raised to 30 and a short shove made it 32: the last full raise was 10.
+        let raiser = Opponent(streetAction: .raised, stack: 100, committed: 30)
+        let state = GameState(hero: HoleCards("AsKd")!, board: Card.parseList("Kc8c2h")!, heroPosition: .button,
+            opponents: [raiser, Opponent(streetAction: .raised, stack: 0, committed: 32)],
+            pot: 100, toCall: 12, heroCommitted: 20, heroStack: 200, bigBlind: 2)
+        XCTAssertEqual(state.minimumRaiseTo, 42)
+
+        // A shove that is itself a full raise sets the step.
+        let fullShove = GameState(hero: HoleCards("AsKd")!, board: Card.parseList("Kc8c2h")!, heroPosition: .button,
+            opponents: [raiser, Opponent(streetAction: .raised, stack: 0, committed: 60)],
+            pot: 128, toCall: 40, heroCommitted: 20, heroStack: 200, bigBlind: 2)
+        XCTAssertEqual(fullShove.minimumRaiseTo, 90)
+
+        // Hero bet 10, raised to 20, a full shove to 40 and an all-in call for 30: the shove's 20 is the step.
+        let calledShove = GameState(hero: HoleCards("AsKd")!, board: Card.parseList("Kc8c2h")!, heroPosition: .button,
+            opponents: [Opponent(streetAction: .raised, stack: 100, committed: 20),
+                        Opponent(streetAction: .raised, stack: 0, committed: 40),
+                        Opponent(streetAction: .called, stack: 0, committed: 30)],
+            pot: 110, toCall: 30, heroCommitted: 10, heroStack: 200, bigBlind: 2)
+        XCTAssertEqual(calledShove.minimumRaiseTo, 60)
+
+        // An unentered all-in to 30 called all-in for 30, then a shove to 40: the call marks the 30 level, so the step is 10.
+        let unenteredShove = GameState(hero: HoleCards("AsKd")!, board: Card.parseList("Kc8c2h")!, heroPosition: .button,
+            opponents: [Opponent(streetAction: .raised, stack: 100, committed: 20), Opponent(streetAction: .raised, stack: 0),
+                        Opponent(streetAction: .called, stack: 0, committed: 30),
+                        Opponent(streetAction: .raised, stack: 0, committed: 40)],
+            pot: 140, toCall: 30, heroCommitted: 10, heroStack: 200, bigBlind: 2)
+        XCTAssertEqual(unenteredShove.minimumRaiseTo, 50)
+
+        // An unentered all-in opening bet, a raise to 30, a full shove to 70 and an all-in call for 50: the step is 40.
+        let unenteredBet = GameState(hero: HoleCards("AsKd")!, board: Card.parseList("Kc8c2h")!, heroPosition: .button,
+            opponents: [Opponent(streetAction: .bet, stack: 0), Opponent(streetAction: .raised, stack: 100, committed: 30),
+                        Opponent(streetAction: .raised, stack: 0, committed: 70),
+                        Opponent(streetAction: .called, stack: 0, committed: 50)],
+            pot: 160, toCall: 70, heroStack: 300, bigBlind: 2)
+        XCTAssertEqual(unenteredBet.minimumRaiseTo, 110)
+    }
+
     func testShortAllInLimpDoesNotInflateThePot() {
         // The button limped all-in for 0.5; with no amount entered the 3.50 pot must stand.
         let state = GameState(hero: HoleCards("AsKd")!, heroPosition: .smallBlind,

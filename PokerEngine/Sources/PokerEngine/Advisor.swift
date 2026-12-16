@@ -176,25 +176,31 @@ public struct GameState: Codable, Sendable, Equatable {
         let isRaise = { (o: Opponent) in
             board.isEmpty ? [.raised, .threeBet].contains(o.preflopAction) : [.bet, .raised].contains(o.streetAction)
         }
-        // An all-in call below an entered bet or raise by a player with chips behind was a call for less, which may have
-        // come after the raise it splits, so it is not a bet level.
+        // An all-in call off an entered bet or raise by a player with chips behind was a call for less: below it, it may
+        // have come after the raise it splits; above it, of an all-in raise that is a level of its own. Neither is a bet
+        // level, unless a raise without an entered amount could be the one it matched (an opening bet came before it).
         let enteredRaise = opponents.filter { isRaise($0) && $0.stack != 0 }.map(\.committed).max() ?? 0
+        let raisesEntered = !opponents.contains { isRaise($0) && $0.committed == 0 && (board.isEmpty || $0.streetAction != .bet) }
         let shortCall = { (o: Opponent) in
-            o.stack == 0 && (board.isEmpty ? [.called, .limped].contains(o.preflopAction) : o.streetAction == .called) &&
-                s.committed(of: o) < enteredRaise - gap
+            let c = s.committed(of: o)
+            return o.stack == 0 && (board.isEmpty ? [.called, .limped].contains(o.preflopAction) : o.streetAction == .called) &&
+                enteredRaise > 0 && (c < enteredRaise - gap || (raisesEntered && c > enteredRaise + gap))
         }
         let levels = Set(opponents.filter { !shortCall($0) }.map { s.committed(of: $0) } + [s.heroCommitted, 0, bet] + blind)
             .filter { $0 <= bet }.sorted()
         var lastRaise = zip(levels, levels.dropFirst()).map { $1 - $0 }.max() ?? 0
         // A raiser with chips behind made a full raise over the bet before it, which every funded level below was
-        // already in; that caps the last raise even when bets between them were never entered. Without an entered
-        // amount, only a lone opponent's raise is known to be the current bet.
-        let raised = opponents.contains { o in
-            isRaise(o) && o.stack != 0 && (o.committed > 0 || opponents.count == 1) && abs(s.committed(of: o) - bet) <= gap && bet > s.heroCommitted + gap
-        }
-        if raised {
-            let below = opponents.filter { $0.stack != 0 }.map { s.committed(of: $0) } + [s.heroCommitted] + blind
-            lastRaise = min(lastRaise, bet - (below.filter { $0 < bet - gap }.max() ?? 0))
+        // already in; that caps the last raise even when bets between them were never entered. All-ins above the top
+        // funded raise only set the step when they are bigger. Without an entered amount, only a lone opponent's
+        // raise is known to be the current bet.
+        let funded = opponents.filter { $0.stack != 0 }.map { s.committed(of: $0) }
+        let topRaise = opponents.filter { isRaise($0) && $0.stack != 0 && ($0.committed > 0 || opponents.count == 1) }
+            .map { s.committed(of: $0) }.max()
+        if let top = topRaise, top > s.heroCommitted + gap, !funded.contains(where: { $0 > top + gap }) {
+            let raiseStep = top - ((funded + [s.heroCommitted] + blind).filter { $0 < top - gap }.max() ?? 0)
+            let above = levels.filter { $0 > top - gap }
+            let shoveStep = zip(above, above.dropFirst()).map { $1 - $0 }.max() ?? 0
+            lastRaise = min(lastRaise, max(raiseStep, shoveStep))
         }
         return min(bet + max(bigBlind, lastRaise), s.heroCommitted + s.heroStack)
     }
