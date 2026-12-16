@@ -113,6 +113,17 @@ test('all-in callers keep their investment when a funded bettor’s price increa
   assert.equal(whatIfComparison(original, run(original), next.table, a).find(c => c.choice === 'Raise')!.ev, null);
 });
 
+test('pot validation includes implied outstanding bets and other known contributions', () => {
+  const original = spot(); original.committed = 10; original.toCall = 5;
+  original.players[0].committed = undefined;
+  assert.throws(() => buildWhatIf(original, { ...initialWhatIf(original), pot: '18' }), /street contributions \(25\)/);
+  assert.equal(buildWhatIf(original, { ...initialWhatIf(original), pot: '25' }).table.pot, 25);
+  original.players.push({ ...original.players[0], id: 'caller', action: 'called', committed: 15 });
+  assert.throws(() => buildWhatIf(original, { ...initialWhatIf(original), pot: '30' }), /street contributions \(40\)/);
+  original.players[0].action = 'none';
+  assert.throws(() => buildWhatIf(original, { ...initialWhatIf(original), pot: '30' }), /street contributions \(40\)/);
+});
+
 test('invalid, incomplete, impossible, and below-minimum sizing never produces a comparison', () => {
   const original = spot();
   for (const patch of [{ pot: '' }, { call: '-1' }, { pot: 'Infinity' }, { call: 'NaN' }, { pot: '4' }, { call: '300', pot: '400' }, { raiseTo: '2' }, { raiseTo: '500' }])

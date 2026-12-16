@@ -1,4 +1,4 @@
-import { bettingLimits, normalizedTable } from './betting';
+import { bettingLimits, inferredCommitment, normalizedTable } from './betting';
 import type { Analysis } from './engine';
 import { compareChoices, seedOf } from './spots';
 import { BOARD_COUNT } from './types';
@@ -62,7 +62,15 @@ export function buildWhatIf(original: TableState, draft: WhatIfDraft) {
     minRaise: changedCall ? base.bigBlind : base.minRaise };
   const normalized = normalizedTable(table);
   if (normalized.toCall > toCall + 1e-6) throw new Error('To call is below the required preflop blind.');
-  if (normalized.pot > pot + 1e-6) throw new Error(`Pot must cover the known street contributions (${normalized.pot}).`);
+  const contributions = table.players.map((p, i) => ({ p, amount: p.committed || (p.active && p.stack > 0 ? inferredCommitment(table, p, i + 1, current) : 0) }));
+  const possibleBettors = contributions.filter(({ p }) => p.active && (table.street === 0
+    ? !['called', 'limped'].includes(p.preflop || '') : !['called', 'checked'].includes(p.action || '')));
+  const largestBettor = Math.max(0, ...possibleBettors.map(c => c.amount));
+  // An outstanding price implies at least one current wager, even on a bare
+  // shared link. Count it once, without inventing which unknown seat made it.
+  const missingWager = toCall > 0 ? Math.max(0, current - largestBettor) : 0;
+  const minimumPot = Math.max(normalized.pot, committed + contributions.reduce((sum, c) => sum + c.amount, 0) + missingWager);
+  if (minimumPot > pot + 1e-6) throw new Error(`Pot must cover the known or implied street contributions (${minimumPot}).`);
   const limits = bettingLimits(table);
   const raiseTo = draft.raiseTo.trim() ? amount(draft.raiseTo, 'Bet / raise to') : undefined;
   if (raiseTo !== undefined && (!limits.canRaise || raiseTo < limits.minimum - 1e-6 || raiseTo > limits.maximum + 1e-6))
