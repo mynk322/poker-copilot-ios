@@ -13,6 +13,8 @@ const ACTIONS: RangeAction[] = ["Raise", "Call", "Fold"];
 export function PreflopChart() {
   const [spot, setSpot] = useState<RangeSpot>({ size: 6, position: "BTN", scenario: "open", opener: "CO" });
   const [selected, setSelected] = useState("AKs");
+  const [largeCells, setLargeCells] = useState(() => window.matchMedia('(max-width: 600px)').matches);
+  const coach = useRef<HTMLElement>(null);
   const cells = useRef<(HTMLButtonElement | null)[]>([]);
   const updateSpot = (patch: Partial<RangeSpot>) => setSpot(previous => normalizeSpot({ ...previous, ...patch }));
   const positions = availablePositions(spot.size, spot.scenario);
@@ -55,7 +57,9 @@ export function PreflopChart() {
         <div className="range-matrix-panel">
           <div className="range-matrix-heading"><h3>{seatLabel} <span>· {spot.scenario === "open" ? "first in" : `vs ${spot.opener} open`}</span></h3><span>169 starting hands</span></div>
           <div className="range-legend" aria-label="Range breakdown by card combinations">{ACTIONS.map(item => <span key={item}><i className={`range-dot range-${item.toLowerCase()}`} /><strong>{item}</strong><span>{(counts[item] / 1326 * 100).toFixed(1)}%</span></span>)}</div>
-          <div className="range-scroll">
+          <div className="range-view-controls"><button type="button" aria-pressed={largeCells} onClick={() => setLargeCells(value => !value)}>{largeCells ? 'Fit whole chart' : 'Larger cells'}</button><span>{largeCells ? 'Scroll sideways to explore all hands.' : 'Whole-chart overview. Enlarge for easier tapping.'}</span></div>
+          <div className="range-selection-summary" aria-live="polite"><strong>{selected}</strong><span className={`range-action-badge range-${action.toLowerCase()}`}>{action}</span><button type="button" onClick={() => { coach.current?.focus({ preventScroll: true }); coach.current?.scrollIntoView({ block: 'start' }); }}>Hand & position <ArrowUpRight size={14} /></button></div>
+          <div className={`range-scroll ${largeCells ? 'large-cells' : ''}`} role="region" aria-label="Starting hand chart; scroll horizontally when enlarged" tabIndex={0}>
             <div className="range-rank-labels" aria-hidden="true"><span />{RANKS.map(rank => <span key={rank}>{rank}</span>)}</div>
             <div className="range-matrix-wrap"><div className="range-side-labels" aria-hidden="true">{RANKS.map(rank => <span key={rank}>{rank}</span>)}</div>
               <div className="range-matrix" role="group" aria-label="13 by 13 starting hand chart" aria-describedby="range-reading-tip">{HAND_CLASSES.map((hand, index) => <button
@@ -68,10 +72,11 @@ export function PreflopChart() {
           </div>
           <p className="range-reading-tip" id="range-reading-tip"><MousePointer2 size={13} /> Tap a hand to explore. Pairs run diagonally; suited above, offsuit below. Use arrow keys to move.</p>
         </div>
-        <aside className="range-coach" aria-label="Hand recommendation and position coach" aria-live="polite" aria-atomic="true">
+        <aside ref={coach} tabIndex={-1} className="range-coach" aria-label="Hand recommendation and position coach" aria-live="polite" aria-atomic="true">
           <div className="range-hand-detail"><p className="eyebrow">YOUR SELECTED HAND</p><div className="range-hand-title"><h3>{selected}</h3><span className={`range-action-badge range-${action.toLowerCase()}`}>{action === "Raise" && <ArrowUpRight size={15} />}{action}{action === "Raise" && spot.scenario === "facing" ? " · 3-bet" : ""}</span></div><p className="range-category">{handCategory(selected)} <span>· {comboCount(selected)} combinations</span></p><p className="range-explanation">{handExplanation(selected, spot)}</p></div>
           <div className="range-position-coach"><p className="eyebrow">THE POSITION COACH</p><div className="range-seat"><span>{seatLabel}</span><h3>{spot.size === 2 && spot.position === "SB" ? "Small blind / Button" : info.name}</h3></div><p>{spot.size === 2 && spot.position === "SB" ? "You act first preflop, but last after the flop. With only one opponent, open much wider than at a full table." : info.tip}</p></div>
           <p className="range-coach-footnote">Better starting hands are a habit.<br /><em>Position is your edge.</em></p>
+          <button type="button" className="range-back-to-chart" onClick={() => { const cell = cells.current[HAND_CLASSES.indexOf(selected)]; cell?.focus({ preventScroll: true }); cell?.scrollIntoView({ block: 'center', inline: 'nearest' }); }}>Back to selected hand</button>
         </aside>
       </div>
       <details className="range-method"><summary>What this chart assumes</summary><p>Authored study presets for 100 BB no-limit Hold’em cash games, no ante, no rake and no limpers. Open Raise uses a raise-or-fold plan. Facing an Open assumes one 2.5 BB raise with no callers; Raise means a 3-bet, not an all-in. SB uses a simplified 3-bet-or-fold defense. Percentages count the 1,326 possible card combinations (pairs: 6, suited: 4, offsuit: 12), not just colored cells.</p><p>These are simplified pure-action starting points, not GTO charts or solver frequencies, and are separate from the table advisor. They omit mixed strategies, squeezes, stack-size adjustments and tournament ICM. Adjust to the actual opener, sizing and table; a chart does not guarantee profit.</p></details>

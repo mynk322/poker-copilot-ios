@@ -292,6 +292,7 @@ h3 {
   box-shadow: 0 4px 10px #143f3220;
 }
 .secondary-button {
+  color: var(--accent);
   background: #fffdf6;
   border-color: var(--border);
 }
@@ -3069,7 +3070,9 @@ h3 {
 .modal-actions button, .modal-tabs button, .streets button, .table-bottom-actions button { min-height:44px; }
 .photo-reference { width:100%; max-height:180px; object-fit:contain; background:#e8e9de; border-radius:12px; position:sticky; top:0; z-index:3; }
 .amount-stat > strong { white-space:nowrap; overflow-wrap:normal; }
-.hero-position, .table-stakes, .board-hint { color:inherit; }
+.hero-position { color:inherit; }
+.table-stakes, .board-hint { color:#d1dfcf; }
+.advice-column { scroll-margin-top: 16px; }
 .page-subtitle, .hand-badge, .hero-description > p:last-child, .example-note p, .private-note, .site-footer, .local-footnote { color:#596454; }
 .recommendation-reason, .equity-section p, .odds-rows, .sizing-caption, .action-label, .method-link { color:#d1dfcf; }
 .equity-section strong, .equity-ring strong { color:#fffdf5; }
@@ -3079,6 +3082,7 @@ h3 {
 
 @media (max-width: 700px), (orientation:landscape) and (max-height: 520px) {
   .mobile-advice-summary { position:sticky; top:8px; z-index:6; display:flex; align-items:center; gap:12px; justify-content:space-between; background:var(--accent); color:#fffdf5; border-radius:12px; padding:12px; margin-bottom:12px; box-shadow:0 4px 12px #123d2920; }
+  .advice-column { scroll-margin-top: 110px; }
   .mobile-advice-summary > div { min-width:0; }
   .mobile-advice-summary small { display:block; font-size:10px; color:#d1dfcf; }
   .mobile-advice-summary strong { display:block; font:26px var(--serif); margin-top:3px; }
