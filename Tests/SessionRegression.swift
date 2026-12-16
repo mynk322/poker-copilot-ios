@@ -61,7 +61,7 @@ struct SessionRegression {
         hand.table.heroWasPreflopAggressor = true
         let components = URLComponents(url: hand.replayURL!, resolvingAgainstBaseURL: false)!
         let params = Dictionary(uniqueKeysWithValues: components.queryItems!.map { ($0.name, $0.value ?? "") })
-        precondition(components.host == "river-poker--r0m9gmkz.preview.devinapps.com")
+        precondition(components.scheme == "https" && components.host == "mynk322.github.io" && components.path == "/poker-copilot-ios/")
         precondition(params["hero"] == "AsQs" && params["board"] == "Qh8c2s" && params["street"] == "flop", "Never expose future street cards")
         precondition(params["pot"] == "24.0" && params["call"] == "8.0" && params["stack"] == "200.0" && params["players"] == "6")
         precondition(params["committed"] == "12.0" && params["aggressor"] == "true" && params["sb"] == "1.0" && params["bb"] == "2.0")

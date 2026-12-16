@@ -6,6 +6,7 @@ import type { Analysis } from './engine';
 
 export type Choice = 'Fold' | 'Call' | 'Raise';
 export type SharedSpot = { table: TableState; error?: never } | { error: string; table?: never };
+const publicSpotBase = 'https://mynk322.github.io/poker-copilot-ios/';
 const streets = STREETS.map(s => s.toLowerCase());
 const amount = (value: string | null, fallback?: number) => {
   if (value === null && fallback !== undefined) return fallback;
@@ -78,7 +79,7 @@ export function readSpot(search: string): SharedSpot | null {
   }
 }
 
-export function spotURL(table: TableState, base: string, context = true) {
+export function spotURL(table: TableState, base = publicSpotBase, context = true) {
   const error = tableError(table);
   if (error || table.stack <= 0) throw new Error(error || 'An all-in player has no decision to share.');
   const url = new URL(base);

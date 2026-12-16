@@ -102,7 +102,7 @@ extension SavedHand {
         }
         let opponents = table.players.map { SharedOpponent(style: $0.style.rawValue, stack: $0.stack, isInHand: $0.isInHand, preflopAction: $0.preflopAction, streetAction: $0.streetAction, committed: $0.committed) }
         guard let data = try? JSONEncoder().encode(opponents), let json = String(data: data, encoding: .utf8) else { return nil }
-        var components = URLComponents(string: "https://river-poker--r0m9gmkz.preview.devinapps.com")!
+        var components = URLComponents(string: "https://mynk322.github.io/poker-copilot-ios/")!
         components.queryItems = [
             .init(name: "spot", value: "1"),
             .init(name: "hero", value: table.hero.compactMap { $0?.id }.joined()),
