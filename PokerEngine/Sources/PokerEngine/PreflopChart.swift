@@ -71,7 +71,11 @@ public enum PreflopChart {
         public var seatTitle: String { table == .headsUp && seat == .button ? "BTN / SB" : seat.rawValue }
 
         public var context: String {
-            if let opener { return "Facing a \(opener.shortName) open to 2.5 BB. Everyone else has folded." }
+            if let opener {
+                let action = seat == .bigBlind ? "You close the action."
+                    : "Players behind you can still call or re-raise; this chart models only the opener."
+                return "Facing a \(opener.shortName) open to 2.5 BB. \(action)"
+            }
             return "Folded to you. Open to \(position == .smallBlind ? "3" : "2.5") BB or fold."
         }
 
