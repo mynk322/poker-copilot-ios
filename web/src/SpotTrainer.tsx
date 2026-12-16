@@ -4,7 +4,7 @@ import type { TableState } from './types';
 import { BOARD_COUNT, STREETS, money } from './types';
 import type { Analysis } from './engine';
 import { PlayingCard } from './components';
-import { compareChoices, dailySpots, localDay, readTrainer, recommendedChoice, spotAssumptions, spotURL, trainerStats, writeTrainer, TRAINER_KEY } from './spots';
+import { assumeMissingRiverBettingRanges, compareChoices, dailySpots, localDay, readTrainer, recommendedChoice, spotAssumptions, spotURL, trainerStats, writeTrainer, TRAINER_KEY } from './spots';
 import type { Choice, ChoiceEV, SharedSpot, TrainerHistory } from './spots';
 import { downloadCard, handCard } from './share-card';
 
@@ -64,7 +64,7 @@ function Challenge({ table: originalTable, choice, onChoose, onAdvisor, next, su
   onAdvisor: (table: TableState) => void; next?: () => void; subtitle: string;
 }) {
   const [uniform, setUniform] = useState(false);
-  const table = useMemo(() => uniform ? { ...originalTable, players: originalTable.players.map(p => ({ ...p, range: p.range?.trim() ? p.range : '*' })) } : originalTable, [originalTable, uniform]);
+  const table = useMemo(() => uniform ? assumeMissingRiverBettingRanges(originalTable) : originalTable, [originalTable, uniform]);
   const { data, error, retry } = useSpotAnalysis(table);
   const needsRiverRanges = table.street === 3 && /River value\/bluff range needed/.test(error);
   const buttons = data?.choices || compareChoices(table, { equity: 0, callEV: 0, action: 'Call', amount: 0 } as Analysis);

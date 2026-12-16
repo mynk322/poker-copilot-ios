@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { analyze } from './engine';
 import { exampleTable } from './types';
-import { compareChoices, dailySpots, localDay, previousDay, readSpot, readTrainer, recommendedChoice, seeded, spotSeed, spotURL, trainerStats, writeTrainer, TRAINER_KEY } from './spots';
+import { assumeMissingRiverBettingRanges, compareChoices, dailySpots, localDay, previousDay, readSpot, readTrainer, recommendedChoice, seeded, spotSeed, spotURL, trainerStats, writeTrainer, TRAINER_KEY } from './spots';
 import { validTable } from './storage';
 
 const core = '?spot=1&hero=AsKd&board=Kc8c8h&pot=24&call=8&stack=200&players=6&street=flop';
@@ -71,6 +71,25 @@ test('detailed river links preserve profiles instead of silently replacing them 
   assert.ok(restored?.table); assert.equal(restored.table.players[0].range, undefined);
   assert.equal(restored.table.players[0].style, 'Tight');
   assert.equal(analyze(restored.table, 100, seeded(4)).equity, analyze(t, 100, seeded(4)).equity);
+});
+test('river range opt-in fills only missing bettor reads and preserves profile-driven callers', () => {
+  const t = exampleTable(); t.street = 3; t.board = ['Qh', '8c', '2s', '7d', 'Jd'];
+  t.players = [
+    { ...t.players[0], id: 'bettor', action: 'bet', range: undefined },
+    { ...t.players[0], id: 'caller', style: 'Tight', preflop: 'raised', action: 'called', range: undefined },
+    { ...t.players[0], id: 'raiser', action: 'raised', range: 'QQ+' },
+    { ...t.players[0], id: 'folded', active: false, action: 'bet', range: undefined },
+  ];
+  const assumed = assumeMissingRiverBettingRanges(t);
+  assert.equal(assumed.players[0].range, '*');
+  assert.deepEqual(assumed.players.slice(1), t.players.slice(1));
+  assert.equal(t.players[0].range, undefined);
+  assert.doesNotThrow(() => analyze(assumed, 20, seeded(5)));
+  t.players[0].action = 'unknown'; t.players[2].action = 'checked';
+  assert.equal(assumeMissingRiverBettingRanges(t).players[0].range, '*');
+  assert.equal(assumeMissingRiverBettingRanges(t).players[1].range, undefined);
+  t.toCall = 0;
+  assert.equal(assumeMissingRiverBettingRanges(t), t);
 });
 test('daily hands are deterministic, legal and reproducibly analyzed across refreshes', () => {
   const a = dailySpots('2026-12-16'), b = dailySpots('2026-12-16');

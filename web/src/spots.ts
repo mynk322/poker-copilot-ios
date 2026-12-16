@@ -112,6 +112,15 @@ export function seeded(seed: number) {
 export function spotSeed(table: TableState) {
   return seedOf(spotURL(table, 'https://river.invalid'));
 }
+// Explicit user opt-in: only fill the river betting ranges the engine requires.
+// Callers/checkers keep their profile-driven ranges, and entered reads win.
+export function assumeMissingRiverBettingRanges(table: TableState): TableState {
+  if (table.street !== 3 || table.toCall <= 0) return table;
+  const active = table.players.filter(p => p.active);
+  const labeled = active.filter(p => ['bet', 'raised'].includes(p.action || ''));
+  const bettors = new Set(labeled.length ? labeled : active.filter(p => !['called', 'checked'].includes(p.action || '')));
+  return { ...table, players: table.players.map(p => bettors.has(p) && !p.range?.trim() ? { ...p, range: '*' } : p) };
+}
 export function recommendedChoice(table: TableState, a: Analysis): Choice {
   return a.action === 'Fold' ? 'Fold' : ['Raise', 'Bet'].includes(a.action) ||
     (a.action === 'All-in' && a.amount > Math.min(table.toCall, table.stack)) ? 'Raise' : 'Call';
