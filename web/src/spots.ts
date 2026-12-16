@@ -172,7 +172,8 @@ export function readTrainer(): TrainerHistory {
   try {
     const value = JSON.parse(localStorage.getItem(TRAINER_KEY) || '{}');
     if (!value || typeof value !== 'object' || Array.isArray(value)) return {};
-    return Object.fromEntries(Object.entries(value).filter(([day, run]) => {
+    return Object.fromEntries(Object.entries(value).filter((entry): entry is [string, DailyRun] => {
+      const [day, run] = entry;
       const r = run as DailyRun;
       return /^\d{4}-\d{2}-\d{2}$/.test(day) && localDay(new Date(`${day}T12:00:00`)) === day && r &&
         Array.isArray(r.choices) && r.choices.length <= 5 && r.choices.every(c => ['Fold', 'Call', 'Raise'].includes(c)) &&
