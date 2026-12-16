@@ -44,7 +44,7 @@ struct SavedHandDetailView: View {
                                 HStack {
                                     Label("\(hand.table.money(hand.table.engineState?.pot ?? hand.table.pot)) pot", systemImage: "circle.stack")
                                     Spacer()
-                                    Text("\(hand.table.money(hand.table.toCall)) to call")
+                                    Text("\(hand.table.money(hand.table.engineState?.toCall ?? hand.table.toCall)) to call")
                                 }.font(.subheadline).foregroundStyle(Palette.green)
                             }.frame(maxWidth: .infinity, alignment: .leading)
                         }

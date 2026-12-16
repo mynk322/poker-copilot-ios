@@ -7,6 +7,7 @@ struct HandSharePayload: Identifiable {
     let url: URL
 
     @MainActor static func make(hand: SavedHand) -> HandSharePayload? {
+        let hand = hand.decisionSnapshot
         guard let url = hand.replayURL else { return nil }
         let renderer = ImageRenderer(content: HandShareCard(hand: hand)
             .environment(\.colorScheme, .light).environment(\.dynamicTypeSize, .large))
@@ -56,7 +57,7 @@ struct HandShareCard: View {
                     VStack(alignment: .trailing, spacing: 7) {
                         Text("POT").font(.system(size: 8, weight: .bold)).tracking(1.4).foregroundStyle(Palette.gold)
                         Text(hand.table.money(hand.table.engineState?.pot ?? hand.table.pot)).font(.system(size: 28, weight: .medium, design: .rounded)).foregroundStyle(.white)
-                        Text("\(hand.table.money(hand.table.toCall)) to call").font(.system(size: 11)).foregroundStyle(.white.opacity(0.75))
+                        Text("\(hand.table.money(hand.table.engineState?.toCall ?? hand.table.toCall)) to call").font(.system(size: 11)).foregroundStyle(.white.opacity(0.75))
                     }
                 }
                 Rectangle().fill(.white.opacity(0.15)).frame(height: 1)
