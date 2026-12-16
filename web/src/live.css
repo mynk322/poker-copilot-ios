@@ -557,3 +557,14 @@ button:not(:disabled):active { transform: scale(0.97); }
 .reset-copy { font-size: 16px; line-height: 1.6; }
 .reset-copy b { color: var(--text); }
 .tool { white-space: nowrap; }
+.stepper { display: inline-flex; align-items: center; gap: 6px; }
+.step-btn { width: 48px; height: 56px; border-radius: 12px; background: #eceee3; color: var(--accent); display: flex; align-items: center; justify-content: center; }
+.step-btn:hover:not(:disabled) { background: #e2e6d8; }
+.sizer-input .stepper input { width: 120px; }
+@media (max-width: 680px) {
+  .sizer-input { flex-wrap: wrap; }
+  .sizer-input .stepper { width: 100%; }
+  .sizer-input .stepper input { flex: 1; width: auto; min-width: 0; }
+  .step-btn { width: 56px; }
+}
+.sizer-input > span.stepper { flex-direction: row; align-items: center; }

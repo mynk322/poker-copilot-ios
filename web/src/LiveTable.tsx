@@ -602,6 +602,13 @@ function Sizer({ h, money, initial, onConfirm, onCancel }: { h: LiveHand; money:
   const value = Number(to);
   const ok = Number.isFinite(value) && value >= rules.minTo - 1e-9 && value <= rules.maxTo + 1e-9;
   const times = (m: number) => snapToSB(h, h.currentBet * m, rules);
+  const sb = h.config.smallBlind || h.config.bigBlind / 2;
+  /** One small blind up or down, landing on whole small blinds and staying within the legal range. */
+  const bump = (dir: 1 | -1) => {
+    const base = Number.isFinite(value) ? value : rules.minTo;
+    const next = dir > 0 ? Math.floor(base / sb + 1e-9) * sb + sb : Math.ceil(base / sb - 1e-9) * sb - sb;
+    return r2(Math.min(rules.maxTo, Math.max(rules.minTo, next)));
+  };
   const presets: [string, number][] =
     h.street === 0
       ? [["Min", snapToSB(h, rules.minTo, rules)], ["2.5×", times(2.5)], ["3×", times(3)], ["4×", times(4)], ["All-in", rules.maxTo]]
@@ -609,6 +616,7 @@ function Sizer({ h, money, initial, onConfirm, onCancel }: { h: LiveHand; money:
   return (
     <form
       className="sizer grow-in"
+      noValidate
       onSubmit={(e) => {
         e.preventDefault();
         if (ok) onConfirm(value);
@@ -630,7 +638,16 @@ function Sizer({ h, money, initial, onConfirm, onCancel }: { h: LiveHand; money:
           </small>
           {ok && inSB(h, value) && <small className="sb-count">= {inSB(h, value)}</small>}
         </span>
-        <input type="number" inputMode="decimal" step="any" value={to} onChange={(e) => setTo(e.target.value)} />
+        <span className="stepper">
+          <button type="button" className="step-btn" aria-label={`Down one small blind (${money(sb)})`} disabled={Number.isFinite(value) && value <= rules.minTo + 1e-9} onClick={() => setTo(String(bump(-1)))}>
+            <Minus size={18} />
+          </button>
+          {/* Arrow keys and spinner step by one small blind; any typed amount is still accepted. */}
+          <input type="number" inputMode="decimal" step={sb} min={rules.minTo} max={rules.maxTo} value={to} onChange={(e) => setTo(e.target.value)} />
+          <button type="button" className="step-btn" aria-label={`Up one small blind (${money(sb)})`} disabled={Number.isFinite(value) && value >= rules.maxTo - 1e-9} onClick={() => setTo(String(bump(1)))}>
+            <Plus size={18} />
+          </button>
+        </span>
       </label>
       <input
         type="range"
