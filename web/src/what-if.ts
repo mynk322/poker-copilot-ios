@@ -43,7 +43,8 @@ export function buildWhatIf(original: TableState, draft: WhatIfDraft) {
   const changedCall = toCall !== base.toCall;
   const players = base.players.map(p => {
     let next = { ...p };
-    if (changedCall && p.active && p.committed !== undefined) {
+    const allInCaller = p.stack === 0 && (base.street === 0 ? p.preflop === 'called' : p.action === 'called');
+    if (changedCall && p.active && p.committed !== undefined && !allInCaller) {
       const old = p.committed;
       // Move known current wagers to the new price, keeping each bankroll fixed.
       // Earlier/lower contributions only shrink if they exceed that new price.

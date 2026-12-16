@@ -102,6 +102,17 @@ test('preflop price edits derive legal raises above the posted big blind', () =>
   assert.equal(next.raiseTo, 14);
 });
 
+test('all-in callers keep their investment when a funded bettor’s price increases', () => {
+  const original = spot(); original.pot = 60;
+  original.players.push({ ...original.players[0], id: 'all-in-caller', action: 'called', stack: 0 });
+  const next = buildWhatIf(original, { ...initialWhatIf(original), call: '12', pot: '64' });
+  assert.equal(next.table.players[0].committed, 12);
+  assert.deepEqual(next.table.players[1], original.players[1]);
+  assert.equal(normalizedTable(next.table).toCall, 12);
+  const a = run(next.table);
+  assert.equal(whatIfComparison(original, run(original), next.table, a).find(c => c.choice === 'Raise')!.ev, null);
+});
+
 test('invalid, incomplete, impossible, and below-minimum sizing never produces a comparison', () => {
   const original = spot();
   for (const patch of [{ pot: '' }, { call: '-1' }, { pot: 'Infinity' }, { call: 'NaN' }, { pot: '4' }, { call: '300', pot: '400' }, { raiseTo: '2' }, { raiseTo: '500' }])
