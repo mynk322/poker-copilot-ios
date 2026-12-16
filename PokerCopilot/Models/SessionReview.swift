@@ -91,7 +91,7 @@ extension SavedHand {
 
     /// Public spot data only: no local session results, dates, IDs, or player names.
     var replayURL: URL? {
-        guard table.hasCompleteCards else { return nil }
+        guard table.hasCompleteCards, !table.needsPot else { return nil }
         struct SharedOpponent: Encodable {
             var style: String
             var stack: Double

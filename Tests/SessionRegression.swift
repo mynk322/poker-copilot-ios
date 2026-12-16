@@ -72,6 +72,11 @@ struct SessionRegression {
         precondition(URLComponents(url: hand.replayURL!, resolvingAgainstBaseURL: false)!.queryItems!.first { $0.name == "board" }!.value == "")
         hand.table.hero[0] = nil
         precondition(hand.replayURL == nil, "Incomplete spots must not be shared as playable hands")
+        var missingPot = original
+        missingPot.table.pot = 0
+        precondition(missingPot.replayURL == nil, "A complete flop without a known pot is not a playable decision")
+        missingPot.table.street = .preflop
+        precondition(missingPot.replayURL != nil, "Preflop may infer the pot from known blinds")
 
         let restored = TableStore(defaults: defaults)
         precondition(restored.sessions.count == 1 && restored.sessions[0].cashOut == 0 && restored.sessions[0].handIDs == [original.id])
