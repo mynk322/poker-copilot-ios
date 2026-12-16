@@ -106,6 +106,13 @@ test('all-in choices distinguish calling from raising and disallow impossible ra
   t.stack = 100;
   assert.equal(recommendedChoice(t, { ...a, action: 'All-in', amount: 100 }), 'Raise');
 });
+test('fractional outstanding bets use chip-scale tolerance when comparing commitments', () => {
+  const t = exampleTable(); t.players = t.players.slice(0, 1); t.dealer = 0;
+  t.bigBlind = .1; t.smallBlind = .05; t.committed = .1; t.toCall = .2; t.pot = 1; t.minRaise = .5;
+  t.players[0].committed = .3; t.players[0].action = 'bet';
+  const a = analyze(t, 20, seeded(2));
+  assert.notEqual(compareChoices(t, a)[2].ev, null);
+});
 test('streaks count completed local days only and accuracy includes saved partial progress', () => {
   const full = { choices: Array(5).fill('Call' as const), correct: [true, true, false, true, false] };
   const h = { '2026-12-14': full, '2026-12-15': full, '2026-12-16': { choices: ['Fold' as const], correct: [true] } };
