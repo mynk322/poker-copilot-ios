@@ -176,12 +176,13 @@ public struct GameState: Codable, Sendable, Equatable {
         let isRaise = { (o: Opponent) in
             board.isEmpty ? [.raised, .threeBet].contains(o.preflopAction) : [.bet, .raised].contains(o.streetAction)
         }
-        // An all-in call below an entered bet or raise by a player with chips behind was a call for less, which may have
-        // come after the raise it splits, so it is not a bet level.
+        // An all-in call off an entered bet or raise by a player with chips behind was a call for less: below it, it may
+        // have come after the raise it splits; above it, of an all-in raise that is a level of its own. Neither is a bet
+        // level.
         let enteredRaise = opponents.filter { isRaise($0) && $0.stack != 0 }.map(\.committed).max() ?? 0
         let shortCall = { (o: Opponent) in
             o.stack == 0 && (board.isEmpty ? [.called, .limped].contains(o.preflopAction) : o.streetAction == .called) &&
-                s.committed(of: o) < enteredRaise - gap
+                enteredRaise > 0 && abs(s.committed(of: o) - enteredRaise) > gap
         }
         let levels = Set(opponents.filter { !shortCall($0) }.map { s.committed(of: $0) } + [s.heroCommitted, 0, bet] + blind)
             .filter { $0 <= bet }.sorted()
