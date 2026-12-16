@@ -1,0 +1,167 @@
+import Foundation
+import SwiftUI
+
+struct PlayingCard: Codable, Hashable, Identifiable {
+    let rank: String
+    let suit: String
+    var id: String { rank + suit }
+    var symbol: String { ["s": "♠", "h": "♥", "d": "♦", "c": "♣"][suit] ?? suit }
+    var isRed: Bool { suit == "h" || suit == "d" }
+    var spoken: String {
+        let ranks = ["A": "Ace", "K": "King", "Q": "Queen", "J": "Jack", "T": "Ten"]
+        let suits = ["s": "spades", "h": "hearts", "d": "diamonds", "c": "clubs"]
+        return "\(ranks[rank] ?? rank) of \(suits[suit] ?? suit)"
+    }
+    static let ranks = ["A", "K", "Q", "J", "T", "9", "8", "7", "6", "5", "4", "3", "2"]
+}
+
+enum PlayerStyle: String, Codable, CaseIterable, Identifiable {
+    case unknown = "Unknown", recreational = "Recreational", regular = "Regular", tight = "Tight", aggressive = "Aggressive"
+    var id: String { rawValue }
+    var detail: String {
+        switch self {
+        case .unknown: "Not enough information yet"
+        case .recreational: "Plays a wide range of hands"
+        case .regular: "Experienced, balanced decisions"
+        case .tight: "Selective with starting hands"
+        case .aggressive: "Frequently bets and raises"
+        }
+    }
+}
+
+struct TablePlayer: Codable, Identifiable, Hashable {
+    var id = UUID()
+    var name: String
+    var style: PlayerStyle = .unknown
+    var stack: Double = 200
+    var isInHand = true
+    var preflopAction: String? = nil
+    var streetAction: String? = nil
+    var committed: Double? = nil
+}
+
+enum Street: Int, Codable, CaseIterable, Identifiable {
+    case preflop, flop, turn, river
+    var id: Int { rawValue }
+    var title: String { ["Preflop", "Flop", "Turn", "River"][rawValue] }
+    var cardCount: Int { [0, 3, 4, 5][rawValue] }
+}
+
+struct TableState: Codable, Hashable {
+    var hero: [PlayingCard?] = [PlayingCard(rank: "A", suit: "s"), PlayingCard(rank: "Q", suit: "s")]
+    var board: [PlayingCard?] = [PlayingCard(rank: "Q", suit: "h"), PlayingCard(rank: "8", suit: "c"), PlayingCard(rank: "2", suit: "s"), nil, nil]
+    var street: Street = .flop
+    var players = (1...5).map { TablePlayer(name: "Player \($0)") }
+    var dealerSeat = 3
+    var smallBlind = 1.0
+    var bigBlind = 2.0
+    var pot = 24.0
+    var toCall = 8.0
+    var heroStack = 200.0
+    var currency = "USD"
+    var isExample = true
+    var heroCommitted: Double? = nil
+    var heroWasPreflopAggressor: Bool? = nil
+    var participatingSeats: [Int] {
+        [0] + players.enumerated().compactMap { $0.element.stack > 0 || $0.element.isInHand ? $0.offset + 1 : nil }
+    }
+    var effectiveDealerSeat: Int { participatingSeats.first(where: { $0 >= dealerSeat }) ?? 0 }
+    func seatsAfterButton(_ seat: Int) -> Int? {
+        let seats = participatingSeats
+        guard let index = seats.firstIndex(of: seat), let dealer = seats.firstIndex(of: effectiveDealerSeat) else { return nil }
+        return (index - dealer + seats.count) % seats.count
+    }
+    var heroPosition: String {
+        let count = participatingSeats.count
+        let distance = seatsAfterButton(0) ?? 0
+        if count == 1 { return "BTN" }
+        if count == 2 { return distance == 0 ? "BTN / SB" : "BB" }
+        let positions: [String]
+        switch count {
+        case 3: positions = ["BTN", "SB", "BB"]
+        case 4: positions = ["BTN", "SB", "BB", "CO"]
+        case 5: positions = ["BTN", "SB", "BB", "HJ", "CO"]
+        case 6: positions = ["BTN", "SB", "BB", "LJ", "HJ", "CO"]
+        case 7: positions = ["BTN", "SB", "BB", "UTG", "LJ", "HJ", "CO"]
+        case 8: positions = ["BTN", "SB", "BB", "UTG", "UTG+1", "LJ", "HJ", "CO"]
+        default: positions = ["BTN", "SB", "BB", "UTG", "UTG+1", "UTG+2", "LJ", "HJ", "CO"]
+        }
+        return positions[distance]
+    }
+    var activeOpponents: Int { players.filter(\.isInHand).count }
+    var allCards: [PlayingCard] { hero.compactMap { $0 } + board.compactMap { $0 } }
+    var hasCompleteCards: Bool { hero.compactMap { $0 }.count == 2 && board.prefix(street.cardCount).compactMap { $0 }.count == street.cardCount }
+    var needsPot: Bool {
+        let unknownAllIn = players.contains { $0.isInHand && $0.stack == 0 && ($0.committed ?? 0) == 0 }
+        return (street != .preflop || unknownAllIn) && (!pot.isFinite || pot <= 0)
+    }
+    var isReady: Bool { hasCompleteCards && activeOpponents > 0 && !needsPot }
+    func money(_ amount: Double) -> String {
+        amount.formatted(.currency(code: currency).precision(.fractionLength(amount.rounded() == amount ? 0 : 2)))
+    }
+}
+
+struct SavedHand: Codable, Identifiable {
+    var id = UUID()
+    var date = Date()
+    var table: TableState
+}
+
+@MainActor
+final class TableStore: ObservableObject {
+    @Published var table: TableState { didSet { persist() } }
+    @Published var saved: [SavedHand] { didSet { persist() } }
+    private let defaults: UserDefaults
+
+    init(defaults: UserDefaults = .standard) {
+        self.defaults = defaults
+        table = defaults.data(forKey: "river.table.v1").flatMap { try? JSONDecoder().decode(TableState.self, from: $0) } ?? TableState()
+        saved = defaults.data(forKey: "river.hands.v1").flatMap { try? JSONDecoder().decode([SavedHand].self, from: $0) } ?? []
+    }
+    func persist() {
+        if let data = try? JSONEncoder().encode(table) { defaults.set(data, forKey: "river.table.v1") }
+        if let data = try? JSONEncoder().encode(saved) { defaults.set(data, forKey: "river.hands.v1") }
+    }
+    func setStreet(_ street: Street) {
+        guard table.street != street else { return }
+        table.street = street
+        table.heroCommitted = nil
+        table.toCall = 0
+        for index in table.players.indices {
+            table.players[index].streetAction = nil
+            table.players[index].committed = nil
+        }
+    }
+    func setBoard(_ cards: [PlayingCard?]) {
+        guard cards.count == 5 else { return }
+        table.board = cards
+        if let last = cards.lastIndex(where: { $0 != nil }) {
+            let required: Street = last == 4 ? .river : last == 3 ? .turn : .flop
+            if required.rawValue > table.street.rawValue { setStreet(required) }
+        }
+    }
+    func newHand() {
+        table.hero = [nil, nil]
+        table.board = Array(repeating: nil, count: 5)
+        table.street = .preflop
+        table.pot = 0
+        table.toCall = 0
+        table.heroCommitted = nil
+        table.heroWasPreflopAggressor = nil
+        table.isExample = false
+        for index in table.players.indices {
+            table.players[index].isInHand = table.players[index].stack > 0
+            table.players[index].preflopAction = nil
+            table.players[index].streetAction = nil
+            table.players[index].committed = nil
+        }
+        table.dealerSeat = table.effectiveDealerSeat
+    }
+    func setPlayerCount(_ total: Int) {
+        let opponents = max(1, min(8, total - 1))
+        while table.players.count < opponents { table.players.append(TablePlayer(name: "Player \(table.players.count + 1)", stack: table.heroStack)) }
+        table.players = Array(table.players.prefix(opponents))
+        table.dealerSeat = min(table.dealerSeat, opponents)
+    }
+    func saveHand() { saved.insert(SavedHand(table: table), at: 0) }
+}

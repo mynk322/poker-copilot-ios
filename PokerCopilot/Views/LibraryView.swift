@@ -1,0 +1,413 @@
+import SwiftUI
+
+struct LibraryView: View {
+    @EnvironmentObject private var store: TableStore
+    @State private var restore: SavedHand?
+    var body: some View {
+        NavigationStack {
+            Group {
+                if store.saved.isEmpty {
+                    ContentUnavailableView("Worth another look", systemImage: "bookmark", description: Text("Save a hand from your table to build a personal library. Your cards, bets, and player profiles stay together."))
+                } else {
+                    List {
+                        Section {
+                            Text("Your decisions. A little clearer each time.").font(.system(size: 23, design: .serif)).listRowBackground(Color.clear).listRowSeparator(.hidden)
+                        }
+                        ForEach(store.saved) { hand in
+                            Button { restore = hand } label: {
+                                HStack(spacing: 14) {
+                                    HStack(spacing: 4) {
+                                        ForEach(0..<2) { index in PlayingCardView(card: hand.table.hero[index], width: 34) }
+                                    }
+                                    VStack(alignment: .leading, spacing: 6) {
+                                        Text("\(hand.table.street.title) · \(hand.table.money(hand.table.pot)) pot").font(.system(size: 15, weight: .semibold)).foregroundStyle(Palette.ink)
+                                        Text(hand.date, format: .dateTime.month(.abbreviated).day().hour().minute()).font(.caption).foregroundStyle(Palette.muted)
+                                    }
+                                    Spacer()
+                                    Image(systemName: "arrow.up.left").font(.caption).foregroundStyle(Palette.muted)
+                                }.padding(.vertical, 7)
+                            }.listRowBackground(Color.white)
+                        }.onDelete { store.saved.remove(atOffsets: $0) }
+                    }.scrollContentBackground(.hidden)
+                }
+            }.background(Palette.canvas).navigationTitle("Saved hands")
+                .confirmationDialog("Restore this hand?", isPresented: Binding(get: { restore != nil }, set: { if !$0 { restore = nil } }), titleVisibility: .visible) {
+                    Button("Restore to table") { if let restore { store.table = restore.table }; restore = nil }
+                } message: { Text("This replaces your current unsaved table. Saved hands are kept.") }
+        }
+    }
+}
+
+private struct HandRankingGuideItem: Identifiable {
+    let rank: Int
+    let name: String
+    let tag: String
+    let summary: String
+    let cards: [PlayingCard]
+    let activeCount: Int
+    let groupSplit: Int?
+
+    var id: Int { rank }
+
+    var beatsLabel: String {
+        let beats = 10 - rank
+        if beats == 0 { return "Baseline hand" }
+        if beats == 9 { return "Beats all 9 hands below" }
+        return "Beats \(beats) \(beats == 1 ? "hand" : "hands") below"
+    }
+
+    var strengthFraction: CGFloat {
+        CGFloat(11 - rank) / 10.0
+    }
+
+    static let all: [HandRankingGuideItem] = [
+        HandRankingGuideItem(
+            rank: 1,
+            name: "Royal flush",
+            tag: "UNBEATABLE",
+            summary: "A–K–Q–J–10 of the same suit. The strongest hand in poker; ties split the pot.",
+            cards: [
+                PlayingCard(rank: "A", suit: "s"),
+                PlayingCard(rank: "K", suit: "s"),
+                PlayingCard(rank: "Q", suit: "s"),
+                PlayingCard(rank: "J", suit: "s"),
+                PlayingCard(rank: "T", suit: "s")
+            ],
+            activeCount: 5,
+            groupSplit: nil
+        ),
+        HandRankingGuideItem(
+            rank: 2,
+            name: "Straight flush",
+            tag: "SUITED RUN",
+            summary: "Five cards in order, all in one suit. Higher top card wins ties.",
+            cards: [
+                PlayingCard(rank: "9", suit: "h"),
+                PlayingCard(rank: "8", suit: "h"),
+                PlayingCard(rank: "7", suit: "h"),
+                PlayingCard(rank: "6", suit: "h"),
+                PlayingCard(rank: "5", suit: "h")
+            ],
+            activeCount: 5,
+            groupSplit: nil
+        ),
+        HandRankingGuideItem(
+            rank: 3,
+            name: "Four of a kind",
+            tag: "4 OF A KIND",
+            summary: "Four cards of matching rank plus one kicker. Higher quads win, then kicker.",
+            cards: [
+                PlayingCard(rank: "Q", suit: "s"),
+                PlayingCard(rank: "Q", suit: "h"),
+                PlayingCard(rank: "Q", suit: "d"),
+                PlayingCard(rank: "Q", suit: "c"),
+                PlayingCard(rank: "9", suit: "s")
+            ],
+            activeCount: 4,
+            groupSplit: nil
+        ),
+        HandRankingGuideItem(
+            rank: 4,
+            name: "Full house",
+            tag: "TRIPS + PAIR",
+            summary: "Three of a kind paired with a separate pair. Higher trips win, then higher pair.",
+            cards: [
+                PlayingCard(rank: "K", suit: "s"),
+                PlayingCard(rank: "K", suit: "h"),
+                PlayingCard(rank: "K", suit: "d"),
+                PlayingCard(rank: "7", suit: "c"),
+                PlayingCard(rank: "7", suit: "d")
+            ],
+            activeCount: 5,
+            groupSplit: 3
+        ),
+        HandRankingGuideItem(
+            rank: 5,
+            name: "Flush",
+            tag: "5 SAME SUIT",
+            summary: "Any five cards of the same suit, not in sequence. Compare highest card down to the fifth.",
+            cards: [
+                PlayingCard(rank: "A", suit: "d"),
+                PlayingCard(rank: "J", suit: "d"),
+                PlayingCard(rank: "9", suit: "d"),
+                PlayingCard(rank: "6", suit: "d"),
+                PlayingCard(rank: "3", suit: "d")
+            ],
+            activeCount: 5,
+            groupSplit: nil
+        ),
+        HandRankingGuideItem(
+            rank: 6,
+            name: "Straight",
+            tag: "5 IN SEQUENCE",
+            summary: "Five consecutive cards of mixed suits. Ace plays high (10–A) or low (A–5).",
+            cards: [
+                PlayingCard(rank: "T", suit: "c"),
+                PlayingCard(rank: "9", suit: "d"),
+                PlayingCard(rank: "8", suit: "h"),
+                PlayingCard(rank: "7", suit: "s"),
+                PlayingCard(rank: "6", suit: "c")
+            ],
+            activeCount: 5,
+            groupSplit: nil
+        ),
+        HandRankingGuideItem(
+            rank: 7,
+            name: "Three of a kind",
+            tag: "3 OF A KIND",
+            summary: "Three cards of the same rank plus two kickers. Higher set wins, then kickers.",
+            cards: [
+                PlayingCard(rank: "8", suit: "s"),
+                PlayingCard(rank: "8", suit: "h"),
+                PlayingCard(rank: "8", suit: "d"),
+                PlayingCard(rank: "K", suit: "c"),
+                PlayingCard(rank: "4", suit: "s")
+            ],
+            activeCount: 3,
+            groupSplit: nil
+        ),
+        HandRankingGuideItem(
+            rank: 8,
+            name: "Two pair",
+            tag: "2 PAIRS",
+            summary: "Two different pairs plus one kicker. Higher top pair wins, then second pair, then kicker.",
+            cards: [
+                PlayingCard(rank: "J", suit: "s"),
+                PlayingCard(rank: "J", suit: "h"),
+                PlayingCard(rank: "5", suit: "d"),
+                PlayingCard(rank: "5", suit: "c"),
+                PlayingCard(rank: "A", suit: "s")
+            ],
+            activeCount: 4,
+            groupSplit: 2
+        ),
+        HandRankingGuideItem(
+            rank: 9,
+            name: "One pair",
+            tag: "1 PAIR",
+            summary: "Two cards of the same rank plus three kickers. Higher pair wins, then kickers.",
+            cards: [
+                PlayingCard(rank: "T", suit: "s"),
+                PlayingCard(rank: "T", suit: "h"),
+                PlayingCard(rank: "A", suit: "d"),
+                PlayingCard(rank: "7", suit: "c"),
+                PlayingCard(rank: "3", suit: "s")
+            ],
+            activeCount: 2,
+            groupSplit: nil
+        ),
+        HandRankingGuideItem(
+            rank: 10,
+            name: "High card",
+            tag: "HIGHEST CARD",
+            summary: "When no hand above applies, your highest card plays—then the next highest.",
+            cards: [
+                PlayingCard(rank: "A", suit: "s"),
+                PlayingCard(rank: "J", suit: "d"),
+                PlayingCard(rank: "8", suit: "c"),
+                PlayingCard(rank: "5", suit: "h"),
+                PlayingCard(rank: "2", suit: "s")
+            ],
+            activeCount: 1,
+            groupSplit: nil
+        )
+    ]
+}
+
+private struct GuidePlayingCardView: View {
+    let card: PlayingCard
+    let isActive: Bool
+
+    var body: some View {
+        let ink = card.isRed ? Palette.red : Palette.green
+        ZStack {
+            RoundedRectangle(cornerRadius: 8)
+                .fill(isActive ? Color(red: 1.0, green: 0.992, blue: 0.97) : Color(red: 0.953, green: 0.949, blue: 0.918))
+            RoundedRectangle(cornerRadius: 8)
+                .strokeBorder(isActive ? Palette.gold : Palette.line, lineWidth: isActive ? 1.5 : 1)
+            VStack(spacing: 0) {
+                HStack {
+                    VStack(alignment: .leading, spacing: -1) {
+                        Text(card.rank == "T" ? "10" : card.rank)
+                            .font(.system(size: card.rank == "T" ? 13 : 15, weight: .semibold, design: .serif))
+                            .tracking(card.rank == "T" ? -0.5 : 0)
+                        Text(card.symbol)
+                            .font(.system(size: 10))
+                    }
+                    Spacer(minLength: 0)
+                }
+                Spacer(minLength: 0)
+                HStack {
+                    Spacer(minLength: 0)
+                    Text(card.symbol)
+                        .font(.system(size: 20))
+                }
+            }
+            .padding(.horizontal, 5)
+            .padding(.vertical, 4)
+            .foregroundStyle(ink)
+        }
+        .frame(maxWidth: 52)
+        .aspectRatio(50.0 / 70.0, contentMode: .fit)
+        .shadow(color: .black.opacity(isActive ? 0.08 : 0.03), radius: isActive ? 3 : 1, y: isActive ? 2 : 1)
+        .opacity(isActive ? 1 : 0.54)
+        .offset(y: isActive ? -2 : 2)
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel("\(card.spoken)\(isActive ? "" : ", kicker")")
+    }
+}
+
+private struct HandRankingCardRow: View {
+    let item: HandRankingGuideItem
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 11) {
+            HStack(alignment: .center, spacing: 8) {
+                Text(String(format: "%02d", item.rank))
+                    .font(.system(size: 11, weight: .semibold, design: .monospaced))
+                    .foregroundStyle(Palette.green)
+                    .padding(.horizontal, 8)
+                    .padding(.vertical, 3)
+                    .background(Color(red: 0.93, green: 0.945, blue: 0.9), in: Capsule())
+
+                Text(item.name)
+                    .font(.system(size: 21, design: .serif))
+                    .foregroundStyle(Palette.ink)
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.85)
+                    .layoutPriority(1)
+
+                Spacer(minLength: 4)
+
+                Text(item.tag)
+                    .font(.system(size: 9, weight: .semibold, design: .rounded))
+                    .tracking(0.6)
+                    .foregroundStyle(Palette.muted)
+                    .padding(.horizontal, 8)
+                    .padding(.vertical, 4)
+                    .background(Color(red: 0.95, green: 0.957, blue: 0.918), in: Capsule())
+                    .overlay(Capsule().stroke(Palette.line.opacity(0.75), lineWidth: 1))
+                    .lineLimit(1)
+            }
+
+            HStack(spacing: 6) {
+                ForEach(Array(item.cards.enumerated()), id: \.offset) { index, card in
+                    if let split = item.groupSplit, index == split {
+                        Spacer().frame(width: 4)
+                    } else if item.activeCount < 5, index == item.activeCount {
+                        Spacer().frame(width: 4)
+                    }
+                    GuidePlayingCardView(card: card, isActive: index < item.activeCount)
+                }
+            }
+            .frame(maxWidth: .infinity)
+            .padding(.horizontal, 10)
+            .padding(.vertical, 10)
+            .background(
+                LinearGradient(
+                    colors: [Color(red: 0.953, green: 0.96, blue: 0.925), Color(red: 0.918, green: 0.933, blue: 0.878)],
+                    startPoint: .top,
+                    endPoint: .bottom
+                ),
+                in: RoundedRectangle(cornerRadius: 12)
+            )
+            .overlay(RoundedRectangle(cornerRadius: 12).stroke(Palette.line.opacity(0.75), lineWidth: 1))
+
+            Text(item.summary)
+                .font(.system(size: 13))
+                .foregroundStyle(Palette.muted)
+                .lineSpacing(3)
+
+            HStack(spacing: 10) {
+                GeometryReader { proxy in
+                    ZStack(alignment: .leading) {
+                        Capsule().fill(Color(red: 0.9, green: 0.918, blue: 0.85))
+                        Capsule()
+                            .fill(LinearGradient(colors: [Palette.gold, Palette.green], startPoint: .leading, endPoint: .trailing))
+                            .frame(width: max(8, proxy.size.width * item.strengthFraction))
+                    }
+                }
+                .frame(height: 4)
+
+                Text(item.beatsLabel)
+                    .font(.system(size: 10, weight: .medium))
+                    .foregroundStyle(Palette.muted)
+                    .fixedSize()
+            }
+        }
+        .padding(14)
+        .background(.white, in: RoundedRectangle(cornerRadius: 16))
+        .overlay(RoundedRectangle(cornerRadius: 16).stroke(Palette.line.opacity(0.7), lineWidth: 1))
+        .accessibilityElement(children: .combine)
+    }
+}
+
+struct LearnView: View {
+    var body: some View {
+        NavigationStack {
+            ScrollView {
+                VStack(alignment: .leading, spacing: 22) {
+                    Eyebrow(text: "A little knowledge. A better decision.")
+                    Text("Know your edge.").font(.system(size: 34, design: .serif))
+                    PaperPanel {
+                        VStack(alignment: .leading, spacing: 12) {
+                            Label("Pot odds, simply", systemImage: "chart.pie").font(.headline).foregroundStyle(Palette.green)
+                            Text("Call ÷ (pot + call)").font(.system(size: 25, design: .serif))
+                            Text("If there is $80 in the pot and it costs $20 to call, you need 20% equity to break even on a call, ignoring future bets and rake.").font(.subheadline).foregroundStyle(Palette.muted).lineSpacing(4)
+                        }
+                    }
+
+                    VStack(alignment: .leading, spacing: 14) {
+                        VStack(alignment: .leading, spacing: 6) {
+                            Eyebrow(text: "Keep this close")
+                            Text("The hand hierarchy.")
+                                .font(.system(size: 27, design: .serif))
+                                .foregroundStyle(Palette.ink)
+                            Text("From the strongest five-card hand to the simplest. Highlighted cards make the hand; faded cards are kickers that break ties.")
+                                .font(.subheadline)
+                                .foregroundStyle(Palette.muted)
+                                .lineSpacing(3)
+
+                            HStack(spacing: 8) {
+                                legendChip(label: "Makes the hand", isActive: true)
+                                legendChip(label: "Kicker", isActive: false)
+                            }
+                            .padding(.top, 4)
+                        }
+
+                        VStack(spacing: 12) {
+                            ForEach(HandRankingGuideItem.all) { item in
+                                HandRankingCardRow(item: item)
+                            }
+                        }
+                    }
+                    .padding(18)
+                    .background(Color(red: 0.914, green: 0.929, blue: 0.871), in: RoundedRectangle(cornerRadius: 22))
+
+                    Text("In Texas Hold’em, make the best five-card hand from your two hole cards and five community cards. You can use both, one, or neither hole card.").font(.subheadline).foregroundStyle(Palette.muted).lineSpacing(4)
+                    Text("Play thoughtfully. Set limits before you sit down, and never chase losses.").font(.footnote).foregroundStyle(Palette.muted)
+                }.padding(24).frame(maxWidth: 600).frame(maxWidth: .infinity)
+            }.background(Palette.canvas).navigationTitle("Playbook").navigationBarTitleDisplayMode(.inline)
+        }
+    }
+
+    private func legendChip(label: String, isActive: Bool) -> some View {
+        HStack(spacing: 6) {
+            RoundedRectangle(cornerRadius: 3)
+                .fill(isActive ? Color(red: 1.0, green: 0.992, blue: 0.97) : Color(red: 0.953, green: 0.949, blue: 0.918))
+                .overlay(
+                    RoundedRectangle(cornerRadius: 3)
+                        .stroke(isActive ? Palette.gold : Palette.line, lineWidth: isActive ? 1.5 : 1)
+                )
+                .frame(width: 11, height: 14)
+                .opacity(isActive ? 1 : 0.55)
+            Text(label)
+                .font(.system(size: 11, weight: .medium))
+                .foregroundStyle(Palette.ink)
+        }
+        .padding(.horizontal, 10)
+        .padding(.vertical, 5)
+        .background(Color(red: 0.969, green: 0.973, blue: 0.945), in: Capsule())
+        .overlay(Capsule().stroke(Palette.line.opacity(0.8), lineWidth: 1))
+    }
+}
