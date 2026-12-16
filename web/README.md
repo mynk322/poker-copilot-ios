@@ -27,7 +27,7 @@ Shared challenges link to `https://mynk322.github.io/poker-copilot-ios/`. In the
 
 ## Features
 
-- Responsive 2–10-seat table, dealer position, folded players, and five opponent-style presets.
+- Responsive 2–10-seat table, dealer position, folded players, and seven opponent-style presets.
 - Transactional card editor that prevents duplicates, retains existing cards on cancel, and handles streets explicitly.
 - Quick per-hand pot/call/stack entry, configurable blinds, full legal minimum raise-to, opponent stacks (0 = all-in), committed chips, action history and currency. Advice is provisional until betting context is confirmed.
 - Exact five-to-seven-card hand ranking with a 4,500-deal Monte Carlo equity estimate in a cancellable Web Worker. Style priors bias starting ranges; recommendations and value sizing are explicitly heuristics, not GTO solutions.
@@ -44,6 +44,16 @@ Shared challenges link to `https://mynk322.github.io/poker-copilot-ios/`. In the
 Open **Playbook → A stronger starting point** for a 13×13 starting-hand matrix. Choose Heads-Up, 6-Max or 9-Max, then a position and Open Raise or Facing an Open. Facing an Open also lets you choose an earlier opener. Tap any hand for its action, category, combination count and position tip; keyboard users can enter the chart once and use arrow keys, Home and End (Ctrl for the whole matrix). Raise is emerald, Call gold, and Fold ivory; accessible labels name each action.
 
 These authored, pure-action study presets assume 100 BB cash play, no rake/ante/limpers, and a single 2.5 BB open with no callers when defending. They are not solver outputs and do not change the table advisor. SB defense is simplified to 3-bet or fold. The BB has no first-in opening range (a walk), and UTG cannot face an earlier open; these unavailable seats are disabled. Heads-up uses SB/Button first in and BB facing SB. Nine-max displays six reference seats, omitting UTG+1, UTG+2 and LJ. Range percentages weight pairs/suited/offsuit classes by their 6/4/12 actual combinations. The chart does not model mixed strategies, different stacks, squeezes or ICM.
+
+### What-if range & sizing explorer
+
+After choosing Fold/Call/Raise on a shared `?spot=1` challenge, **What if?** opens below the reveal. It is not mounted before the choice, and it does not change your answer. In **Saved hands**, choose **What if? Explore this hand** to open the same private sandbox without restoring or editing the hand or current table. Closing it discards the draft; **Reset** restores every original read and sizing.
+
+Keep each opponent’s original read or try Tight, Loose, Aggressive, Passive, or Unknown. Changed profiles intentionally replace that opponent’s explicit range with a fixed, illustrative study range; **View assumed ranges** shows the actual hands, and Unknown means every legal hand. These are not ranges inferred from a river line or a solver. Folded opponents and unchanged reads retain their original settings. Complex action histories still require valid explicit ranges.
+
+Edit **Pot** (including the wager faced), **To call** (incremental), or **Bet / raise to** (total this street). Changing the call resizes known current wagers while preserving opponent bankrolls; an invalid pot, impossible price, or illegal raise displays an error instead of stale advice. A blank raise size uses River’s recommendation or the legal minimum. An entered raise changes the raise EV comparison, not the heuristic’s own recommended size.
+
+Original and hypothetical recommendation/equity stay side by side, with per-action showdown EV and deltas in the hand’s currency. Sampling is seeded identically from visible cards, so sizing-only edits do not introduce equity noise; heads-up river equity is exact. Original and hypothetical EV use the same conservative model described below; unsupported contributions or unequal all-ins remain **Not modeled**, never a fabricated delta. All draft state is memory-only, including when browser storage is unavailable.
 
 ### Daily trainer and shared challenges
 

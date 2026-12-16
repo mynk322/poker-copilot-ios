@@ -132,10 +132,10 @@ export function recommendedChoice(table: TableState, a: Analysis): Choice {
     (a.action === 'All-in' && a.amount > Math.min(table.toCall, table.stack)) ? 'Raise' : 'Call';
 }
 export interface ChoiceEV { choice: Choice; label: string; ev: number | null; amount: number; available: boolean }
-export function compareChoices(input: TableState, a: Analysis): ChoiceEV[] {
+export function compareChoices(input: TableState, a: Analysis, raiseTo?: number): ChoiceEV[] {
   const t = normalizedTable(input), limits = bettingLimits(t), { call, pot } = callPrice(t);
   const suggested = recommendedChoice(t, a) === 'Raise' ? a.amount : limits.minimum - (t.committed || 0);
-  const raise = Math.min(t.stack, Math.max(limits.minimum - (t.committed || 0), suggested));
+  const raise = raiseTo === undefined ? Math.min(t.stack, Math.max(limits.minimum - (t.committed || 0), suggested)) : raiseTo - (t.committed || 0);
   const target = raise + (t.committed || 0);
   const callers = t.players.flatMap((p, i) => p.active ? [{ p, extra: Math.max(0, target - inferredCommitment(t, p, i + 1, limits.current)) }] : []);
   // A pot includes the outstanding bet. Without a known bettor/commitment we

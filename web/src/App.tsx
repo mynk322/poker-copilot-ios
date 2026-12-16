@@ -49,6 +49,7 @@ import { PreflopChart } from "./PreflopChart";
 import { persist, readHands, readTable } from "./storage";
 import { DailyTrainer, SharedChallenge, ShareSpot } from "./SpotTrainer";
 import { readSpot } from "./spots";
+import { WhatIfExplorer } from "./WhatIfExplorer";
 
 type Page = "table" | "saved" | "learn" | "trainer" | "challenge";
 const CardEditor=lazy(()=>import("./entry").then(module=>({default:module.CardEditor})));
@@ -335,6 +336,7 @@ function SavedHands({
   goTable: () => void;
 }) {
   const [search, setSearch] = useState("");
+  const [exploring, setExploring] = useState<string | null>(null);
   const filtered = hands.filter((h) =>
     `${h.note} ${handName(visibleHandCards(h.table))} ${STREETS[h.table.street]}`
       .toLowerCase()
@@ -374,7 +376,7 @@ function SavedHands({
           </label>
           <div className="saved-grid">
             {filtered.map((h) => (
-              <article className="saved-hand" key={h.id}>
+              <article className={`saved-hand ${exploring === h.id ? 'exploring' : ''}`} key={h.id}>
                 <div className="panel-top">
                   <span className="eyebrow">
                     {STREETS[h.table.street]} · {h.table.players.length + 1}{" "}
@@ -421,6 +423,10 @@ function SavedHands({
                 <button className="restore-button" onClick={() => onRestore(h)}>
                   Review at the table <ArrowUpRight size={16} />
                 </button>
+                <button className="restore-button what-if-toggle" aria-expanded={exploring === h.id} aria-controls={`explore-${h.id}`} onClick={() => setExploring(exploring === h.id ? null : h.id)}>
+                  {exploring === h.id ? 'Close What if?' : 'What if? Explore this hand'} <SlidersHorizontal size={16} />
+                </button>
+                {exploring === h.id && <div id={`explore-${h.id}`}><WhatIfExplorer key={h.id} table={h.table} context="saved hand" /></div>}
               </article>
             ))}
           </div>
