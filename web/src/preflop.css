@@ -39,12 +39,12 @@
 .range-matrix-wrap { display: grid; grid-template-columns: 16px minmax(0, 1fr); gap: 3px; min-width: 367px; }
 .range-side-labels { display: grid; grid-template-rows: repeat(13, 1fr); align-items: center; }
 .range-matrix { display: grid; grid-template-columns: repeat(13, minmax(0, 1fr)); gap: 3px; }
-.range-cell { display: flex; flex-direction: column; align-items: center; justify-content: center; aspect-ratio: 1; min-width: 0; padding: 0; border-radius: 4px; font-size: clamp(9px, 1vw, 12px); font-weight: 500; position: relative; }
+.range-cell { display: flex; flex-direction: column; align-items: center; justify-content: center; aspect-ratio: 1; min-width: 0; padding: 0; border-radius: 4px; font-size: clamp(9px, 1vw, 12px); font-weight: 500; line-height: 1; position: relative; }
 .range-cell:hover { box-shadow: inset 0 0 0 2px #c3a567; }
 .range-cell.range-pair { font-weight: 800; }
 .range-cell.range-selected { outline: 2px solid #9a732b; outline-offset: 1px; z-index: 1; box-shadow: inset 0 0 0 1px var(--surface); }
 .range-cell:focus-visible { outline: 3px solid #161e18; outline-offset: 1px; z-index: 2; }
-.range-cell-action { position: absolute; right: 3px; bottom: 1px; font-size: 5px; opacity: .8; }
+.range-cell-action { display: block; font-size: 7px; line-height: 1; margin-top: 3px; }
 .range-reading-tip { display: flex; align-items: flex-start; gap: 7px; font-size: 9px; color: var(--text-muted); line-height: 1.8; margin-top: 18px; }
 .range-reading-tip svg { flex-shrink: 0; margin-top: 2px; color: #957e47; }
 .range-coach { border-left: 1px solid var(--border); background: #f6f5ed; padding: 29px 26px 24px; }
@@ -67,6 +67,6 @@
 @media (max-width: 600px) {
   .preflop-study { margin-bottom: 42px; }.range-section-heading { margin-bottom: 18px; }.range-section-heading h2 { font-size: 33px; line-height: 1.1; max-width: 260px; }.range-section-heading > div > p:last-child { font-size: 11px; }.range-study-badge { display: none; }
   .range-workbench { border-radius: 16px; }.range-controls { flex-direction: column; padding: 20px 16px; gap: 17px; }.range-segmented button { flex: 1; padding: 10px; }.range-position-bar { align-items: stretch; flex-direction: column; padding: 20px 16px 0; gap: 14px; }.range-positions { gap: 4px; }.range-positions button { min-width: 0; flex: 1; padding: 8px 4px; font-size: 10px; }.range-opener { justify-content: space-between; }.range-opener select { width: 120px; }.range-context { padding: 12px 16px 18px; font-size: 9px; }
-  .range-matrix-panel { padding: 20px 12px; }.range-matrix-heading { gap: 4px; margin-bottom: 14px; }.range-matrix-heading h3 { font-size: 12px; }.range-matrix-heading > span { font-size: 8px; }.range-legend { gap: 14px; margin-bottom: 16px; }.range-legend > span { font-size: 9px; }.range-rank-labels { grid-template-columns: 11px repeat(13, minmax(0, 1fr)); gap: 2px; min-width: 286px; }.range-rank-labels > span, .range-side-labels > span { font-size: 8px; }.range-matrix-wrap { grid-template-columns: 11px minmax(0, 1fr); gap: 2px; min-width: 286px; }.range-matrix { gap: 2px; }.range-cell { font-size: clamp(7px, 2.3vw, 11px); border-radius: 2px; }.range-cell-action { display: none; }.range-reading-tip { font-size: 8px; margin-top: 15px; }
+  .range-matrix-panel { padding: 20px 12px; }.range-matrix-heading { gap: 4px; margin-bottom: 14px; }.range-matrix-heading h3 { font-size: 12px; }.range-matrix-heading > span { font-size: 8px; }.range-legend { gap: 14px; margin-bottom: 16px; }.range-legend > span { font-size: 9px; }.range-rank-labels { grid-template-columns: 11px repeat(13, minmax(0, 1fr)); gap: 2px; min-width: 286px; }.range-rank-labels > span, .range-side-labels > span { font-size: 8px; }.range-matrix-wrap { grid-template-columns: 11px minmax(0, 1fr); gap: 2px; min-width: 286px; }.range-matrix { gap: 2px; }.range-cell { font-size: clamp(7px, 2.3vw, 11px); border-radius: 2px; }.range-cell-action { display: block; font-size: 6px; margin-top: 2px; }.range-reading-tip { font-size: 8px; margin-top: 15px; }
   .range-coach { padding: 23px 19px; grid-template-columns: 1fr; gap: 22px; }.range-hand-title { margin: 12px 0; }.range-hand-title h3 { font-size: 52px; }.range-position-coach { border-left: 0; border-top: 1px solid #dddccc; padding: 21px 0 0; }.range-seat { margin-top: 13px; }.range-explanation, .range-position-coach > p:last-child { font-size: 11px; }.range-method { padding: 15px 18px; font-size: 9px; }
 }
