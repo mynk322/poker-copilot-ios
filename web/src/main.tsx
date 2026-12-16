@@ -7,5 +7,6 @@ import '@fontsource/dm-sans/latin-600.css'
 import '@fontsource/instrument-serif/latin-400.css'
 import './styles.css'
 import './spots.css'
+import './live.css'
 
 ReactDOM.createRoot(document.getElementById('root')!).render(<React.StrictMode><App /></React.StrictMode>)
