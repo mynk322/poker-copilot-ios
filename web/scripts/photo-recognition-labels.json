@@ -1,0 +1,25 @@
+{
+  "baselineCommit": "6b8b9cfc1dd8b00455fcb150493a5f176b400d18",
+  "photos": {
+    "full_tilt.jpg": {"split":"tune","kind":"online","hero":["As","Kh"],"board":["3s","Th","Jh"],"players":3,"baselineSeconds":3.03,"note":"Desktop Jackpot Sit & Go; three dealt/occupied seats."},
+    "casino-purple.jpg": {"split":"tune","kind":"live","hero":null,"board":["6d","4c","Js","Kd","Ks"],"players":null,"baselineSeconds":8.38,"note":"Dim purple felt and angled showdown. K♣ J♣ is exposed, but no hero can be identified; table crop prevents seat count."},
+    "casino-wpt.jpg": {"split":"held-out","kind":"live","hero":null,"board":["Q?","6d","5h","Js","Ac"],"players":null,"baselineSeconds":3.26,"note":"Bright casino tournament; queen's suit blurred. Two other out-of-focus exposed cards, no identifiable hero; table crop."},
+    "candle-board.jpg": {"split":"tune","kind":"live","hero":["2d","9c"],"board":null,"players":null,"baselineSeconds":6.13,"note":"Left foreground hand used as hero proxy. A♦ J♦ are a separate exposed pair; no distinct community row; table coverage incomplete."},
+    "home-elder.jpg": {"split":"held-out","kind":"live","hero":null,"board":["Qd","4c","Qs"],"players":null,"baselineSeconds":5.53,"note":"Bright home-table flop; pocket cards face down and table cropped."},
+    "wood-close.jpg": {"split":"tune","kind":"live","hero":["Qs","Ac"],"board":["4s","7c","4d","Ad","Qc"],"players":null,"baselineSeconds":4.84,"note":"Nearest foreground pair used as hero proxy; five-card community row; count not visible."},
+    "dim-chips.jpg": {"split":"tune","kind":"live","hero":null,"board":null,"players":null,"baselineSeconds":4.75,"note":"Dim leather tabletop; foreground cards out of focus; no distinct community row/count."},
+    "home-wide.jpg": {"split":"held-out","kind":"live","hero":null,"board":null,"players":null,"baselineSeconds":5,"note":"Two people visible, but foreground cards blurred and other seats out of frame."},
+    "spade-fan.jpg": {"split":"held-out","kind":"live","hero":null,"board":null,"players":null,"baselineSeconds":2.61,"note":"Five-card royal-flush display, not an identifiable two-card Hold’em hero."},
+    "bright-fan.jpg": {"split":"tune","kind":"live","hero":null,"board":null,"players":null,"baselineSeconds":2.94,"note":"Brightly outlined five-card full-house display; no two-card hero assignment."},
+    "hand-aces.jpg": {"split":"tune","kind":"live","hero":["As","Ac"],"board":[null,null,"Ad"],"players":null,"baselineSeconds":4.6,"note":"Close-up of hero pair; only the rightmost community card is legible enough to score."},
+    "unsplash-aces.jpg": {"split":"held-out","kind":"live","hero":["Ks","Kc"],"board":[null,"As",null],"players":null,"baselineSeconds":4.54,"note":"Angled close-up of pocket kings; blurred board. Filename is a corpus label, not ground truth."},
+    "888_poker.jpg": {"split":"tune","kind":"online","hero":["Ks","Ah"],"board":["Qh","As","5h","Ad","Jc"],"players":6,"baselineSeconds":2.92,"note":"All six occupied; multiple pairs of face-down cards visible."},
+    "acr_poker.webp": {"split":"tune","kind":"online","hero":["As","Ah"],"board":[],"players":6,"baselineSeconds":2.77,"note":"Preflop; six occupied, one marked Fold."},
+    "ggpoker.jpg": {"split":"held-out","kind":"online","hero":["Kh","Td"],"board":[],"players":6,"baselineSeconds":2.99,"note":"Six occupied; no community cards dealt; small graphics by players are runout/out indicators, not board."},
+    "ignition.jpg": {"split":"tune","kind":"online","hero":["8s","Ks"],"board":["4d","8c","Ts","Qc","Kd"],"players":5,"baselineSeconds":2.23,"note":"Five occupied (four explicitly Vacant); two visibly still have cards."},
+    "pokerstars.png": {"split":"tune","kind":"online","hero":["Ad","5h"],"board":["5s","7d","4h"],"players":6,"baselineSeconds":2.96,"note":"Six occupied, including players with face-down cards."},
+    "unibet.jpg": {"split":"held-out","kind":"online","hero":["Ad","Jd"],"board":[],"players":6,"baselineSeconds":3.55,"note":"Preflop; six occupied (two explicitly folded)."},
+    "poker_baazi.jpg": {"split":"held-out","kind":"online","hero":null,"board":["Ad","Jd","Qc","9h","Qh"],"players":5,"baselineSeconds":2.99,"note":"Omaha-style four-card hero, outside two-hole-card scope; five occupied including a Waiting for BB seat."},
+    "run_it_once_poker.jpg": {"split":"held-out","kind":"online","hero":["2d","2c"],"board":["6h","Ks","Qc"],"players":6,"baselineSeconds":2.38,"note":"Six occupied; hero and one opponent have visible hole cards/card backs."}
+  }
+}

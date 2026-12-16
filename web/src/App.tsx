@@ -1,0 +1,1087 @@
+import { lazy, Suspense, useEffect, useRef, useState } from "react";
+import {
+  ArrowRight,
+  ArrowUpRight,
+  Bookmark,
+  BookOpen,
+  Check,
+  CheckCheck,
+  CircleHelp,
+  Clock3,
+  Copy,
+  ExternalLink,
+  Eye,
+  Flag,
+  Info,
+  Layers3,
+  LoaderCircle,
+  RotateCcw,
+  ScanLine,
+  ShieldCheck,
+  SlidersHorizontal,
+  Sparkles,
+  Spade,
+  Target,
+  Trash2,
+  Users,
+  X,
+} from "lucide-react";
+import {
+  BOARD_COUNT,
+  STREETS,
+  SYMBOLS,
+  cardName,
+  freshHand,
+  localId,
+  money,
+  moveStreet,
+  position,
+  tableError,
+} from "./types";
+import type { Card, SavedHand, TableState } from "./types";
+import { handName } from "./evaluator";
+import type { Analysis } from "./engine";
+import { normalizedTable } from "./betting";
+import { EditorBoundary, Modal, PlayingCard } from "./components";
+import { HandRankingsGuide } from "./HandRankings";
+import { persist, readHands, readTable } from "./storage";
+import { DailyTrainer, SharedChallenge, ShareSpot } from "./SpotTrainer";
+import { readSpot } from "./spots";
+
+type Page = "table" | "saved" | "learn" | "trainer" | "challenge";
+const CardEditor=lazy(()=>import("./entry").then(module=>({default:module.CardEditor})));
+const Setup=lazy(()=>import("./entry").then(module=>({default:module.Setup})));
+const PhotoEntry=lazy(()=>import("./entry").then(module=>({default:module.PhotoEntry})));
+type Sheet =
+  | { type: "cards"; hero: boolean; index: number }
+  | { type: "setup"; player?: number; context?: boolean }
+  | { type: "scan" }
+  | { type: "new" }
+  | { type: "method" }
+  | { type: "restore"; hand: SavedHand }
+  | { type: "spot"; table: TableState }
+  | { type: "delete"; id:string }
+  | null;
+const pageFromURL = (): Page => new URLSearchParams(location.search).get('spot') === '1' ? 'challenge' : ['table','saved','learn','trainer'].includes(location.hash.slice(1)) ? location.hash.slice(1) as Page : 'table';
+const percent = (n: number) => `${(n * 100).toFixed(1)}%`;
+const clone = <T,>(v: T): T => structuredClone(v);
+
+
+
+function PokerTable({
+  table,
+  onCards,
+  onPlayer,
+}: {
+  table: TableState;
+  onCards: (hero: boolean, i: number) => void;
+  onPlayer: (i: number) => void;
+}) {
+  const n = table.players.length;
+  return (
+    <div className="table-scene">
+      <div className="felt-shadow" />
+      <div className="felt">
+        <div className="felt-inner">
+          <div className="felt-brand">
+            <Spade size={15} fill="currentColor" />
+            <span>RIVER</span>
+          </div>
+          <p className="table-stakes">
+            {money(table, table.smallBlind)} / {money(table, table.bigBlind)}{" "}
+            <span>·</span> NO-LIMIT HOLD’EM
+          </p>
+          <div className="board-cards">
+            {table.board.map((card, i) => (
+              <PlayingCard
+                small
+                key={i}
+                card={i < BOARD_COUNT[table.street] ? card : null}
+                label={`Board card ${i + 1}: ${cardName(card)}. Edit community cards`}
+                onClick={() => onCards(false, i)}
+              />
+            ))}
+          </div>
+          <p className="board-hint">
+            {table.street
+              ? `${STREETS[table.street]} · tap cards to edit`
+              : "Tap to add community cards"}
+          </p>
+          <div className="pot-on-table">
+            <span className="chip-stack">
+              <i />
+              <i />
+              <i />
+            </span>
+            <span>{money(table, table.pot)}</span>
+          </div>
+        </div>
+      </div>
+      {table.players.map((p, i) => {
+        const angle =
+          n === 1
+            ? -Math.PI / 2
+            : Math.PI * 0.88 + (i / (n - 1)) * Math.PI * 1.24;
+        return (
+          <button
+            key={p.id}
+            style={{
+              left: `${50 + Math.cos(angle) * 43}%`,
+              top: `${48 + Math.sin(angle) * 37}%`,
+            }}
+            className={`player-seat ${p.active ? "" : "folded"} ${n > 6 ? "many" : ""}`}
+            onClick={() => onPlayer(i)}
+            aria-label={`${p.name}, ${p.style}, ${p.active ? "in hand" : "folded"}. Edit player`}
+          >
+            <span className={`avatar avatar-${i % 4}`}>
+              {p.name.slice(0, 1).toUpperCase()}
+              {table.dealer === i + 1 && <span className="dealer">D</span>}
+            </span>
+            <strong>{p.name}</strong>
+            <span className="player-style">
+              {p.active ? p.style : "Folded"}
+            </span>
+          </button>
+        );
+      })}
+      <div className="hero-seat">
+        <span className="hero-dot" /> YOU{" "}
+        <span className="hero-position">{position(table)}</span>
+        {table.dealer === 0 && <span className="dealer inline">D</span>}
+      </div>
+    </div>
+  );
+}
+
+function QuickContext({table,onApply,onActions,onDirty}:{table:TableState;onApply:(t:TableState)=>void;onActions:()=>void;onDirty:(dirty:boolean)=>void}) {
+  const [values,setValues]=useState({pot:String(table.pot),toCall:String(table.toCall),stack:String(table.stack)});
+  useEffect(()=>{setValues({pot:String(table.pot),toCall:String(table.toCall),stack:String(table.stack)});onDirty(false);},[table,onDirty]);
+  const applyAmounts=(confirmed:boolean)=>onApply(normalizedTable({...table,pot:Number(values.pot),toCall:Number(values.toCall),stack:Number(values.stack),bettingConfirmed:confirmed,example:false}));
+  return <form className="quick-context" aria-label="Quick hand amounts" onSubmit={e=>{e.preventDefault();applyAmounts(true);onDirty(false);}}>
+    <div className="quick-fields">{([['Pot, including bets','pot'],['Extra to call','toCall'],['Your stack behind','stack']] as const).map(([label,key])=><label className="field" key={key}><span>{label}</span><input type="number" inputMode="decimal" min="0" max="1000000000" step="0.01" required value={values[key]} onChange={e=>{setValues({...values,[key]:e.target.value});onDirty(true);}} /></label>)}</div>
+    <div className="quick-actions"><button className="primary-button" type="submit">Confirm amounts <Check size={15}/></button><button className="text-button" type="button" onClick={e=>{if(e.currentTarget.form?.reportValidity()){applyAmounts(false);onActions();}}}>Player actions & ranges <ArrowUpRight size={15}/></button></div>
+    <p className="help-text">{table.bettingConfirmed ? 'Amounts confirmed. Review player actions when the betting changes.' : 'Provisional until amounts and player actions match the hand.'}</p>
+  </form>;
+}
+
+function Advice({
+  table,
+  result,
+  loading,
+  error,
+  onMethod,
+  onSetup,
+  onCards,
+  provisional,
+  onRetry,
+}: {
+  table: TableState;
+  result: Analysis | null;
+  loading: boolean;
+  error: string;
+  onMethod: () => void;
+  onSetup: () => void;
+  onCards: () => void;
+  provisional: boolean;
+  onRetry: () => void;
+}) {
+  const ready = !error && result && !loading;
+  return (
+    <aside className="advice-column" id="advice">
+      <p className="sr-only" role="status" aria-live="polite" aria-atomic="true">{loading ? 'Estimating advice' : ready ? `${provisional ? 'Provisional estimate. ' : ''}${result.action}${result.amount ? ` ${money(table,result.amount)}` : ''}. ${result.reason}` : error}</p>
+      <section className="advice-panel">
+        <div className="panel-eyebrow">
+          <span>
+            <Sparkles size={14} /> THE NEXT MOVE
+          </span>
+          <span className="live-dot" />
+        </div>
+        {!ready ? (
+          <div className="advice-empty">
+            {loading ? (
+              <LoaderCircle className="spin" size={29} />
+            ) : (
+              <Layers3 size={29} />
+            )}
+            <h2>{loading ? "Reading the table…" : "Complete the picture."}</h2>
+            <p>
+              {loading
+                ? "Estimating equity against your active opponents."
+                : error || "Add your cards to discover your next move."}
+            </p>
+            {!loading && <div className="advice-entry"><button className="secondary-button" onClick={onCards}>Edit cards</button><button className="secondary-button" onClick={onSetup}>Betting context</button>{/Analysis|offline|connection/i.test(error) && <button className="secondary-button" onClick={onRetry}>Retry analysis</button>}</div>}
+          </div>
+        ) : (
+          <>
+            <div className="recommendation">
+              <span className="action-label">{provisional ? 'PROVISIONAL · CONFIRM BETTING CONTEXT' : 'SUGGESTED PLAY'}</span>
+              <h2>
+                {result.action}
+                {result.amount > 0 && (
+                  <span>{money(table, result.amount)}</span>
+                )}
+              </h2>
+              {(result.action === "Raise" || result.action === "Bet") && (
+                <p className="sizing-caption">
+                  {result.action === "Raise"
+                    ? "Total new contribution"
+                    : "Suggested bet"}{" "}
+                  ·{" "}
+                  {result.amount >= table.stack
+                    ? "all-in"
+                    : `${(result.amount / table.bigBlind).toFixed(1)} BB`}
+                </p>
+              )}
+              <p className="recommendation-reason">{result.reason}</p>
+              {provisional && <p className="range-caveat">This can change when you confirm the pot, call and player actions above.</p>}
+            </div>
+            <div className="advice-divider" />
+            <div className="equity-section">
+              <div
+                className="equity-ring"
+                style={
+                  {
+                    "--equity": `${result.equity * 100}%`,
+                  } as React.CSSProperties
+                }
+              >
+                <div>
+                  <strong>{percent(result.equity)}</strong>
+                  <span>EQUITY</span>
+                </div>
+              </div>
+              <div>
+                <strong>Your share of the pot.</strong>
+                <p>
+                  Estimated against {result.opponents} active{" "}
+                  {result.opponents === 1 ? "opponent" : "opponents"}, including
+                  split pots. Range-dependent showdown equity, before any response to your next bet.
+                </p>
+              </div>
+            </div>
+            <div className="odds-rows">
+              <div>
+                <span>
+                  <button className="odds-help" onClick={onMethod}>Price to call <CircleHelp size={13} /></button>
+                </span>
+                <strong>{table.toCall>0 ? percent(result.required) : 'No bet'}</strong>
+              </div>
+              <div>
+                <span>
+                  <button className="odds-help" onClick={onMethod}>Showdown call estimate <CircleHelp size={13} /></button>
+                </span>
+                <strong>
+                  {table.toCall>0 ? `${result.callEV >= 0 ? '+' : '−'}${money(table,Math.abs(result.callEV))}` : 'Not applicable'}
+                </strong>
+              </div>
+            </div>
+            <p className="range-caveat">{table.toCall>0 ? 'Call estimate assumes no more betting, no rake and the entered ranges. Future action and equity realization can change the real value.' : 'There is no call to evaluate. Equity alone is not the value of a bet.'}</p>
+          </>
+        )}
+        <button className="method-link" onClick={onMethod}>
+          How River thinks <ArrowUpRight size={14} />
+        </button>
+      </section>
+      <section className="read-panel">
+        <div className="panel-top">
+          <span className="eyebrow">READ THE TABLE</span>
+          <Eye size={17} />
+        </div>
+        <h3>{ready ? result.hand : "Every detail matters."}</h3>
+        <p>
+          {ready
+            ? result.texture
+            : "Your cards, position, and the players around you all shape the decision."}
+        </p>
+        <div className="table-facts">
+          <span>
+            <Users size={13} />{" "}
+            {table.players.filter((p) => p.active).length + 1} in the hand
+          </span>
+          <span>
+            <Flag size={13} /> {position(table)}
+          </span>
+        </div>
+      </section>
+      <div className="private-note">
+        <ShieldCheck size={17} />
+        <p>
+          Your table stays on this device.
+          <br />
+          <span>No account. Just your next move.</span>
+        </p>
+      </div>
+    </aside>
+  );
+}
+
+function SavedHands({
+  hands,
+  onRestore,
+  onDelete,
+  onNote,
+  table,
+  goTable,
+}: {
+  hands: SavedHand[];
+  onRestore: (hand: SavedHand) => void;
+  onDelete: (id: string) => void;
+  onNote: (id: string, note: string) => void;
+  table: TableState;
+  goTable: () => void;
+}) {
+  const [search, setSearch] = useState("");
+  const filtered = hands.filter((h) =>
+    `${h.note} ${handName([...h.table.hero, ...h.table.board].filter((c): c is Card => !!c))} ${STREETS[h.table.street]}`
+      .toLowerCase()
+      .includes(search.toLowerCase()),
+  );
+  return (
+    <>
+      <div className="page-title">
+        <div>
+          <p className="eyebrow">Good decisions are worth revisiting.</p>
+          <h1>
+            Saved hands<span>.</span>
+          </h1>
+          <p className="page-subtitle">A little reflection. A lasting edge.</p>
+        </div>
+        <span className="count-badge">{hands.length} / 100 saved</span>
+      </div>
+      {!hands.length ? (
+        <div className="empty-state">
+          <Bookmark size={32} strokeWidth={1.3} />
+          <h2>Your story starts at the table.</h2>
+          <p>Save a hand to review your cards, setup, and thinking later.</p>
+          <button className="primary-button" onClick={goTable}>
+            Back to the table <ArrowRight size={16} />
+          </button>
+        </div>
+      ) : (
+        <>
+          <label className="search-field">
+            <span className="sr-only">Search saved hands</span>
+            <input
+              placeholder="Search notes, streets, or hand types…"
+              value={search}
+              onChange={(e) => setSearch(e.target.value)}
+            />
+            <span>{filtered.length} hands</span>
+          </label>
+          <div className="saved-grid">
+            {filtered.map((h) => (
+              <article className="saved-hand" key={h.id}>
+                <div className="panel-top">
+                  <span className="eyebrow">
+                    {STREETS[h.table.street]} · {h.table.players.length + 1}{" "}
+                    PLAYERS
+                  </span>
+                  <button
+                    className="icon-button"
+                    onClick={() => onDelete(h.id)}
+                    aria-label={`Delete hand saved ${new Date(h.date).toLocaleString()}`}
+                  >
+                    <Trash2 size={16} />
+                  </button>
+                </div>
+                <div className="saved-cards">
+                  {h.table.hero.map((c, i) => (
+                    <PlayingCard card={c} small key={i} />
+                  ))}
+                  <span className="saved-separator" />
+                  {h.table.board.filter(Boolean).map((c, i) => (
+                    <PlayingCard card={c} small key={i} />
+                  ))}
+                </div>
+                <h3>
+                  {handName(
+                    [...h.table.hero, ...h.table.board].filter(
+                      (c): c is Card => !!c,
+                    ),
+                  )}
+                </h3>
+                <p className="saved-meta">
+                  <Clock3 size={12} />{" "}
+                  {new Date(h.date).toLocaleDateString(undefined, {
+                    month: "short",
+                    day: "numeric",
+                  })}{" "}
+                  · Pot {money(h.table, h.table.pot)}
+                </p>
+                <label className="sr-only" htmlFor={`note-${h.id}`}>
+                  Study note
+                </label>
+                <textarea
+                  id={`note-${h.id}`}
+                  maxLength={400}
+                  placeholder="What did you learn from this hand?"
+                  value={h.note}
+                  onChange={(e) => onNote(h.id, e.target.value)}
+                />
+                <button className="restore-button" onClick={() => onRestore(h)}>
+                  Review at the table <ArrowUpRight size={16} />
+                </button>
+              </article>
+            ))}
+          </div>
+          {!filtered.length && (
+            <p className="muted">No hands match that search.</p>
+          )}
+        </>
+      )}
+      <p className="local-footnote">
+        <ShieldCheck size={14} /> Saved only in this browser. Clearing site data
+        removes your library.
+        {table.example ? " Example hands can be saved too." : ""}
+      </p>
+    </>
+  );
+}
+
+const lessons = [
+  {
+    n: "01",
+    title: "Know the price.",
+    body: "Pot odds tell you how often you need to win to justify a call. Divide your call by the pot after you call. A $10 call into a $30 pot needs 25% equity.",
+    icon: "25%",
+    sub: "required equity",
+  },
+  {
+    n: "02",
+    title: "Position is information.",
+    body: "Acting later means seeing more decisions before making yours. The button acts last after the flop. Play tighter from early position and widen thoughtfully in late position.",
+    icon: "BTN",
+    sub: "the best seat",
+  },
+  {
+    n: "03",
+    title: "Play the player.",
+    body: "A tight player’s range is usually stronger than a recreational player’s. River uses broad style priors. They are a starting point, not a substitute for observing the action.",
+    icon: "5",
+    sub: "player profiles",
+  },
+  {
+    n: "04",
+    title: "Size with a purpose.",
+    body: "Value bets aim to be called by worse hands; bluffs aim to fold out better ones. River’s sizing is a study heuristic, not a solver output. Consider the actual betting history.",
+    icon: "⅔",
+    sub: "a pot-sized idea",
+  },
+];
+function Playbook() {
+  return (
+    <>
+      <div className="page-title">
+        <div>
+          <p className="eyebrow">A better player, one hand at a time.</p>
+          <h1>
+            The playbook<span>.</span>
+          </h1>
+          <p className="page-subtitle">Small lessons. Better instincts.</p>
+        </div>
+        <BookOpen className="page-illustration" size={60} strokeWidth={0.7} />
+      </div>
+      <div className="lesson-grid">
+        {lessons.map((l) => (
+          <article className="lesson" key={l.n}>
+            <span className="eyebrow">FIELD NOTE {l.n}</span>
+            <div className="lesson-visual">
+              <span>{l.icon}</span>
+              <small>{l.sub}</small>
+            </div>
+            <h2>{l.title}</h2>
+            <p>{l.body}</p>
+          </article>
+        ))}
+      </div>
+      <HandRankingsGuide />
+    </>
+  );
+}
+
+
+export default function App() {
+  const [table, setTable] = useState(()=>normalizedTable(readTable()));
+  const [hands, setHands] = useState(readHands);
+  const [page, setPageState] = useState<Page>(pageFromURL);
+  const [sharedSpot, setSharedSpot] = useState(() => readSpot(location.search));
+  const [sheet, setSheetState] = useState<Sheet>(null);
+  const [contextDirty,setContextDirty]=useState(false);
+  const [analysisEpoch,setAnalysisEpoch]=useState(0);
+  const [result, setResult] = useState<Analysis | null>(null);
+  const [loading, setLoading] = useState(false);
+  const [analysisError, setAnalysisError] = useState("");
+  const [toast, setToast] = useState("");
+  const [storageError, setStorageError] = useState(false);
+  const confirmHand=sheet?.type==='restore' ? sheet.hand : null;
+  const deleteHand=sheet?.type==='delete' ? sheet.id : null;
+  const setConfirmHand=(hand:SavedHand|null)=>setSheet(hand ? {type:'restore',hand} : null);
+  const setDeleteHand=(id:string|null)=>setSheet(id ? {type:'delete',id} : null);
+  const requestId = useRef(0);
+  const error = tableError(table);
+  const provisional = !table.bettingConfirmed || contextDirty;
+  const setPage = (next:Page) => {
+    const url = next === 'challenge' ? `${location.pathname}${location.search}#challenge` : `${location.pathname}#${next}`;
+    if(sheet) history.replaceState({},'',url);
+    else if (next!==page) history.pushState({},'',url);
+    setPageState(next);setSheetState(null);window.scrollTo({top:0});
+  };
+  const setSheet = (next:Sheet) => {
+    if(next) {history.pushState({riverSheet:next},'');setSheetState(next);}
+    else if(history.state?.riverSheet) history.back();
+    else setSheetState(null);
+  };
+  useEffect(()=>{
+    history.replaceState({},'',`#${pageFromURL()}`);
+    const pop=()=>{setPageState(pageFromURL());setSharedSpot(readSpot(location.search));setSheetState(history.state?.riverSheet || null);};
+    const online=()=>setAnalysisEpoch(n=>n+1);
+    window.addEventListener('popstate',pop);window.addEventListener('online',online);
+    return ()=>{window.removeEventListener('popstate',pop);window.removeEventListener('online',online);};
+  },[]);
+  useEffect(() => {
+    if (!persist("table", table)) setStorageError(true);
+  }, [table]);
+  useEffect(() => {
+    const sync = (e: StorageEvent) => {
+      if (e.key === "river.web.hands.v1" || e.key === null) setHands(readHands());
+    };
+    window.addEventListener("storage", sync);
+    return () => window.removeEventListener("storage", sync);
+  }, []);
+  const changeHands = (edit: (latest: SavedHand[]) => SavedHand[]) => {
+    const next = edit(readHands(hands));
+    if (!persist("hands", next)) setStorageError(true);
+    setHands(next);
+  };
+  useEffect(() => {
+    if (!toast) return;
+    const id = setTimeout(() => setToast(""), 3500);
+    return () => clearTimeout(id);
+  }, [toast]);
+  useEffect(() => {
+    const id = ++requestId.current;
+    setResult(null);
+    setAnalysisError("");
+    if (error || page !== 'table') {
+      setLoading(false);
+      return;
+    }
+    setLoading(true);
+    const worker = new Worker(
+      new URL("./analysis.worker.ts", import.meta.url),
+      { type: "module" },
+    );
+    worker.onmessage = ({ data }) => {
+      if (data.id !== requestId.current) return;
+      setLoading(false);
+      if (data.result) setResult(data.result);
+      else setAnalysisError(data.error || "Try updating the table again.");
+    };
+    worker.onerror = () => {
+      setLoading(false);
+      setAnalysisError(
+        "Analysis is unavailable. Reconnect if offline, then retry; your hand is still here.",
+      );
+    };
+    worker.postMessage({ id, table });
+    return () => worker.terminate();
+  }, [table, error, analysisEpoch, page]);
+  const update = (t: TableState) => setTable(normalizedTable(t));
+  const openSpotAdvisor = (t: TableState) => {
+    setSheet({ type: 'spot', table: t });
+  };
+  const changeStreet = (street: number) => {
+    setTable(t => moveStreet(t, street));
+    if (street !== table.street) setToast("New street: betting amounts reset. Review the pot and remaining stacks.");
+  };
+  const openCards = (hero: boolean, index: number) =>
+    setSheet({ type: "cards", hero, index });
+  const save = () => {
+    if (error) {
+      setToast("Complete your cards before saving this hand.");
+      return;
+    }
+    if (readHands(hands).length >= 100) {
+      setToast("Your library is full (100 hands). Delete a hand before saving another; no hands were removed.");
+      return;
+    }
+    changeHands((h) =>
+      [
+        {
+          id: localId(),
+          date: new Date().toISOString(),
+          table: clone(table),
+          note: "",
+        },
+        ...h,
+      ],
+    );
+    setToast("Hand saved. Find it in your library.");
+  };
+  const clear = () => {
+    setTable((t) => normalizedTable(freshHand(t)));
+    setSheet(null);
+    setContextDirty(false);
+    window.scrollTo({top:0});
+    setToast("A fresh hand. Your table setup is unchanged.");
+  };
+  const cards = table.hero.filter((c): c is Card => !!c);
+  return (
+    <>
+      <header className="site-header">
+        <div className="header-inner">
+          <button
+            className="brand"
+            onClick={() => setPage("table")}
+            aria-label="River home"
+          >
+            <Spade size={25} fill="currentColor" strokeWidth={1} />
+            <span>
+              river<span className="brand-dot">.</span>
+            </span>
+            <small>POKER COPILOT</small>
+          </button>
+          <nav className="desktop-nav" aria-label="Main navigation">
+            <button
+              className={page === "table" ? "active" : ""}
+              aria-current={page==='table' ? 'page' : undefined}
+              onClick={() => setPage("table")}
+            >
+              <Spade size={15} /> The table
+            </button>
+            <button className={page === 'trainer' ? 'active' : ''} aria-current={page === 'trainer' ? 'page' : undefined} onClick={() => setPage('trainer')}><Target size={15} /> Daily trainer</button>
+            <button
+              className={page === "saved" ? "active" : ""}
+              aria-current={page==='saved' ? 'page' : undefined}
+              onClick={() => setPage("saved")}
+            >
+              <Bookmark size={15} /> Saved hands{" "}
+              <span className="nav-count">{hands.length}</span>
+            </button>
+            <button
+              className={page === "learn" ? "active" : ""}
+              aria-current={page==='learn' ? 'page' : undefined}
+              onClick={() => setPage("learn")}
+            >
+              <BookOpen size={15} /> Playbook
+            </button>
+          </nav>
+          <div className="header-right">
+            <span className="private-label">
+              <span /> YOUR PRIVATE EDGE
+            </span>
+            <button
+              className="icon-button mobile-scan"
+              aria-label="Scan cards from a photo"
+              onClick={() => setSheet({ type: "scan" })}
+            >
+              <ScanLine size={22} />
+            </button>
+          </div>
+        </div>
+      </header>
+      <main className={`main-content page-${page}`}>
+        {storageError && (
+          <div className="storage-warning" role="alert">
+            Browser storage is unavailable or full. Changes will only last until
+            you close this page.
+          </div>
+        )}
+        {page === "table" ? (
+          <>
+            <div className="page-title">
+              <div>
+                <p className="eyebrow">YOUR NEXT MOVE, CLEARER.</p>
+                <h1>
+                  At the table<span>.</span>
+                </h1>
+                <p className="page-subtitle">
+                  Less second-guessing. More intention.
+                </p>
+              </div>
+              <div className="heading-actions">
+                <button className="secondary-button entry-cards" onClick={()=>openCards(true,0)}><Spade size={16}/>Cards</button>
+                <button className="secondary-button new-hand-button" onClick={()=>setSheet({type:'new'})}><RotateCcw size={15}/>New hand</button>
+                <button
+                  className="secondary-button scan-button"
+                  onClick={() => setSheet({ type: "scan" })}
+                >
+                  <ScanLine size={17} /> Scan table
+                </button>
+                <button
+                  className="primary-button setup-button"
+                  aria-label="Table setup"
+                  onClick={() => setSheet({ type: "setup" })}
+                >
+                  <SlidersHorizontal size={16} />
+                  <span>Table setup</span>
+                </button>
+              </div>
+            </div>
+            <div className="mobile-advice-summary" role="status">
+              <div><small>{table.example ? 'Example hand' : provisional ? 'Provisional · confirm amounts' : 'Suggested play'}</small><strong>{error ? 'Add your cards' : loading ? 'Estimating…' : result ? `${result.action}${result.amount ? ` ${money(table,result.amount)}` : ''}` : 'Review betting context'}</strong></div>
+              <a href="#advice" onClick={e=>{e.preventDefault();document.getElementById('advice')?.scrollIntoView({behavior:'smooth'});}}>See advice <ArrowRight size={16}/></a>
+              <button onClick={()=>setSheet({type:'new'})}>New hand</button>
+            </div>
+            <QuickContext table={table} onApply={update} onActions={()=>setSheet({type:'setup',context:true})} onDirty={setContextDirty}/>
+            <div className="workspace">
+              <section
+                className="table-column"
+                aria-label="Poker table and hand"
+              >
+                <div className="table-toolbar">
+                  <div
+                    className="segmented streets"
+                    aria-label="Current betting street"
+                  >
+                    {STREETS.map((street, i) => (
+                      <button
+                        aria-pressed={table.street === i}
+                        className={table.street === i ? "active" : ""}
+                        key={street}
+                        onClick={() => changeStreet(i)}
+                      >
+                        {street}
+                      </button>
+                    ))}
+                  </div>
+                  <span className={`hand-badge ${table.example ? "" : "live"}`}>
+                    <span />
+                    {table.example ? "EXAMPLE HAND" : "YOUR HAND"}
+                  </span>
+                </div>
+                <PokerTable
+                  table={table}
+                  onCards={openCards}
+                  onPlayer={(i) => setSheet({ type: "setup", player: i })}
+                />
+                <div className="hero-panel">
+                  <div className="hero-panel-cards">
+                    {table.hero.map((card, i) => (
+                      <PlayingCard
+                        key={i}
+                        card={card}
+                        label={`Your hole card ${i + 1}: ${cardName(card)}. Edit cards`}
+                        onClick={() => openCards(true, i)}
+                      />
+                    ))}
+                  </div>
+                  <div className="hero-description">
+                    <p className="eyebrow">
+                      YOUR HAND <span>· {position(table)} {{LJ:'(lojack)',HJ:'(hijack)',CO:'(cutoff)',BTN:'(button)',SB:'(small blind)',BB:'(big blind)'}[position(table)]}</span>
+                    </p>
+                    <h3>
+                      {cards.length === 2
+                        ? handName([
+                            ...cards,
+                            ...table.board.slice(0,BOARD_COUNT[table.street]).filter((c): c is Card => !!c),
+                          ])
+                        : "The possibilities are open."}
+                    </h3>
+                    <p>
+                      {cards.length === 2
+                        ? `${cards.map((c) => `${c[0] === "T" ? "10" : c[0]}${SYMBOLS[c[1]]}`).join("  ")} · Tap your cards to make a change`
+                        : "Tap a card to enter your starting hand"}
+                    </p>
+                  </div>
+                  <button
+                    className="round-edit"
+                    onClick={() => openCards(true, 0)}
+                    aria-label="Edit your hole cards"
+                  >
+                    <ArrowUpRight size={20} />
+                  </button>
+                </div>
+                <button
+                  className="amounts-panel"
+                  onClick={() => setSheet({ type: "setup" })}
+                  aria-label="Edit pot, amount to call, and remaining stack"
+                >
+                  {[
+                    ["CURRENT POT", table.pot],
+                    ["TO CALL", table.toCall],
+                    ["YOUR STACK", table.stack],
+                  ].map(([label, value]) => (
+                    <span className="amount-stat" key={label}>
+                      <span className="eyebrow">{label}</span>
+                      <strong title={money(table,Number(value))} aria-label={money(table,Number(value))}>{Number(value)>=1e6 ? new Intl.NumberFormat('en-US',{style:'currency',currency:table.currency,notation:'compact',maximumFractionDigits:1}).format(Number(value)) : money(table,Number(value))}</strong>
+                      <small>
+                        {label === "CURRENT POT"
+                          ? "on the table"
+                          : label === "TO CALL"
+                            ? "to stay in"
+                            : `${(Number(value) / table.bigBlind).toFixed(Number(value) % table.bigBlind ? 1 : 0)} big blinds`}
+                      </small>
+                    </span>
+                  ))}
+                </button>
+                <div className="table-bottom-actions">
+                  <button
+                    className="text-button"
+                    onClick={save}
+                    disabled={!!error}
+                  >
+                    <Bookmark size={16} /> Save this hand
+                  </button>
+                  <button
+                    className="text-button muted"
+                    onClick={() => setSheet({ type: "new" })}
+                  >
+                    <RotateCcw size={14} /> New hand
+                  </button>
+                </div>
+                <ShareSpot table={table}/>
+              </section>
+              <Advice
+                table={table}
+                result={result}
+                loading={loading}
+                error={error || analysisError}
+                onMethod={() => setSheet({ type: "method" })}
+                onSetup={()=>setSheet({type:'setup',context:true})}
+                onCards={()=>openCards(true,0)}
+                onRetry={()=>setAnalysisEpoch(n=>n+1)}
+                provisional={provisional}
+              />
+            </div>
+            {table.example && (
+              <div className="example-note">
+                <div>
+                  <span className="example-icon">
+                    <Layers3 size={18} />
+                  </span>
+                  <p>
+                    <strong>A hand to get you started.</strong> You’re looking
+                    at an example. Tap any card, player, or amount to make it
+                    yours.
+                  </p>
+                </div>
+                <button onClick={() => setSheet({ type: "new" })}>
+                  Start fresh <ArrowRight size={15} />
+                </button>
+              </div>
+            )}
+          </>
+        ) : page === 'trainer' ? <DailyTrainer onAdvisor={openSpotAdvisor}/> : page === 'challenge' && sharedSpot ? <SharedChallenge spot={sharedSpot} onAdvisor={openSpotAdvisor} onTrain={() => setPage('trainer')}/> : page === "saved" ? (
+          <SavedHands
+            hands={hands}
+            table={table}
+            goTable={() => setPage("table")}
+            onRestore={setConfirmHand}
+            onDelete={setDeleteHand}
+            onNote={(id, note) =>
+              changeHands((h) => h.map((x) => (x.id === id ? { ...x, note } : x)))
+            }
+          />
+        ) : (
+          <Playbook />
+        )}
+        <footer className="site-footer">
+          <span>
+            <Spade size={12} fill="currentColor" /> Thoughtful poker. One hand
+            at a time.
+          </span>
+          <p>A study companion, not a guarantee. Use only where permitted.</p>
+          <a
+            href="https://app.devin.ai/sessions/65105d85d9ca41249b627d8e9521af4c"
+            target="_blank"
+            rel="noreferrer"
+          >
+            Request changes <ExternalLink size={11} />
+          </a>
+        </footer>
+      </main>
+      <nav className="mobile-nav" aria-label="Mobile navigation">
+        <button
+          aria-current={page==='table' ? 'page' : undefined}
+          className={page === "table" ? "active" : ""}
+          onClick={() => setPage("table")}
+        >
+          <Spade size={21} />
+          Table
+        </button>
+        <button className={page === 'trainer' ? 'active' : ''} aria-current={page === 'trainer' ? 'page' : undefined} onClick={() => setPage('trainer')}><Target size={21}/>Daily trainer</button>
+        <button
+          className={page === "saved" ? "active" : ""}
+          aria-current={page==='saved' ? 'page' : undefined}
+          onClick={() => setPage("saved")}
+        >
+          <Bookmark size={21} />
+          Saved hands
+        </button>
+        <button
+          className={page === "learn" ? "active" : ""}
+          aria-current={page==='learn' ? 'page' : undefined}
+          onClick={() => setPage("learn")}
+        >
+          <BookOpen size={21} />
+          Playbook
+        </button>
+      </nav>
+      {toast && (
+        <div className="toast" role="status">
+          <CheckCheck size={18} />
+          {toast}
+          <button
+            onClick={() => setToast("")}
+            aria-label="Dismiss notification"
+          >
+            <X size={15} />
+          </button>
+        </div>
+      )}
+      <EditorBoundary key={sheet?.type || 'closed'} onClose={()=>setSheet(null)}><Suspense fallback={<Modal title="Opening hand editor…" onClose={()=>setSheet(null)}><p className="muted">Your table is kept while the editor loads.</p></Modal>}>
+      {sheet?.type === "cards" && (
+        <CardEditor
+          table={table}
+          initialHero={sheet.hero}
+          initialIndex={sheet.index}
+          onApply={update}
+          onClose={() => setSheet(null)}
+        />
+      )}
+      {sheet?.type === "setup" && (
+        <Setup
+          table={table}
+          player={sheet.player}
+          context={sheet.context}
+          onApply={update}
+          onClose={() => setSheet(null)}
+        />
+      )}
+      {sheet?.type === "scan" && (
+        <PhotoEntry
+          table={table}
+          onApply={update}
+          onClose={() => setSheet(null)}
+        />
+      )}
+      {sheet?.type === "new" && (
+        <Modal
+          title="A fresh start?"
+          eyebrow="THE NEXT HAND"
+          onClose={() => setSheet(null)}
+        >
+          <p className="muted">
+            Clear your cards, pot, and amount to call. Your player profiles and
+            stakes stay. Save this hand first if you want to keep it.
+          </p>
+          <div className="modal-actions">
+            <button className="secondary-button" onClick={() => setSheet(null)}>
+              Keep playing
+            </button>
+            <button className="primary-button" onClick={clear}>
+              Start new hand <ArrowRight size={16} />
+            </button>
+          </div>
+        </Modal>
+      )}
+      {sheet?.type === "method" && (
+        <Modal
+          title="An estimate. Not a crystal ball."
+          eyebrow="HOW RIVER THINKS"
+          onClose={() => setSheet(null)}
+        >
+          <div className="method-content">
+            <p>
+              River simulates 4,500 possible deals in a background worker,
+              evaluates the best five-card hand, and shares tied pots correctly.
+              Equity is an estimate and can vary by a few percentage points.
+            </p>
+            <h3>The players matter.</h3>
+            <p>
+              River uses the same profile ranges and decision rules as the
+              native app: unknown, recreational, regular, tight, and aggressive.
+              Seat position and the actions in table setup narrow those ranges.
+              They are assumptions, not observed cards.
+            </p>
+            <h3>From equity to a decision.</h3>
+            <p>
+              The price to call is your extra call ÷ (contestable pot + call), after capping your all-in and removing uncalled chips. You need at least this much equity to break even at showdown. The showdown call estimate (Call EV) is equity × (contestable pot + call) − call. It assumes no further betting or rake; it is not your real profit from a call on earlier streets.
+            </p>
+            <p>
+              GTO means game-theory optimal: a balanced strategy designed not to be exploited. River is not a GTO solver. Bet and raise sizes use a value-oriented heuristic with legal minimums and effective stacks.
+            </p>
+            <h3>What this doesn’t know.</h3>
+            <p>
+              Full betting sequences, exact fold equity, rake, side pots,
+              exact equity realization, and tournament ICM are not modeled. Opponent stacks cap legal sizing. A multiway all-in with
+              unequal contributions needs a dedicated side-pot calculator.
+            </p>
+            <div className="notice">
+              <Info size={16} />
+              <p>
+                For learning and reviewing hands. Recommendations are not
+                promises of profit.
+              </p>
+            </div>
+          </div>
+          <button
+            className="primary-button full-width"
+            onClick={() => setSheet(null)}
+          >
+            Back to the table <ArrowRight size={16} />
+          </button>
+        </Modal>
+      )}
+      </Suspense></EditorBoundary>
+      {confirmHand && (
+        <Modal title="Revisit this hand?" onClose={() => setConfirmHand(null)}>
+          <p className="muted">
+            This replaces your current table. Your saved library is unchanged.
+          </p>
+          <div className="modal-actions">
+            <button
+              className="secondary-button"
+              onClick={() => setConfirmHand(null)}
+            >
+              Cancel
+            </button>
+            <button
+              className="primary-button"
+              onClick={() => {
+                setTable(clone(confirmHand.table));
+                setPage("table");
+                setToast("Saved hand restored.");
+              }}
+            >
+              Restore hand <Copy size={16} />
+            </button>
+          </div>
+        </Modal>
+      )}
+      {sheet?.type === 'spot' && <Modal title="Open this spot at the table?" onClose={() => setSheet(null)}>
+        <p className="muted">This replaces your current table. Save any hand you want to keep before continuing. Your saved library is unchanged.</p>
+        <div className="modal-actions"><button className="secondary-button" onClick={() => setSheet(null)}>Keep current table</button><button className="primary-button" onClick={() => {
+          setTable(clone(sheet.table)); setContextDirty(false); setPage('table');
+          setToast('Shared spot loaded. Review the opponent assumptions in betting context.');
+        }}>Open spot <ArrowUpRight size={16}/></button></div>
+      </Modal>}
+      {deleteHand && (
+        <Modal title="Let this hand go?" onClose={() => setDeleteHand(null)}>
+          <p className="muted">
+            The hand and its study note will be removed from your saved library.
+          </p>
+          <div className="modal-actions">
+            <button
+              className="secondary-button"
+              onClick={() => setDeleteHand(null)}
+            >
+              Keep it
+            </button>
+            <button
+              className="primary-button"
+              onClick={() => {
+                changeHands((h) => h.filter((x) => x.id !== deleteHand));
+                setDeleteHand(null);
+                setToast("Hand removed from your library.");
+              }}
+            >
+              Delete hand <Trash2 size={16} />
+            </button>
+          </div>
+        </Modal>
+      )}
+    </>
+  );
+}
