@@ -7,6 +7,7 @@ struct SavedHandDetailView: View {
     @State private var loading = true
     @State private var error: String?
     @State private var editing = false
+    @State private var editingTags = false
     @State private var restoring = false
     @State private var share: HandSharePayload?
     @State private var shareError = false
@@ -26,6 +27,19 @@ struct SavedHandDetailView: View {
                             Spacer()
                             HStack(spacing: 6) {
                                 ForEach(Array(hand.table.hero.enumerated()), id: \.offset) { _, card in PlayingCardView(card: card, width: 48) }
+                            }
+                        }
+                        PaperPanel {
+                            VStack(alignment: .leading, spacing: 12) {
+                                HStack {
+                                    Eyebrow(text: "Your tags")
+                                    Spacer()
+                                    Button(hand.tags.isEmpty ? "Add tags" : "Edit tags", systemImage: "tag") { editingTags = true }
+                                        .font(.subheadline.weight(.semibold))
+                                }
+                                if hand.tags.isEmpty {
+                                    Text("Keep the lesson easy to find.").font(.subheadline).foregroundStyle(Palette.muted)
+                                } else { TagLabels(tags: hand.tags) }
                             }
                         }
                         PrimaryButton(title: "Share this hand", icon: "square.and.arrow.up") {
@@ -87,6 +101,7 @@ struct SavedHandDetailView: View {
         }.navigationTitle("Hand review").navigationBarTitleDisplayMode(.inline)
             .task(id: retryID) { await loadAdvice() }
             .sheet(isPresented: $editing) { if let hand { ActualPlayEditor(hand: hand) } }
+            .sheet(isPresented: $editingTags) { if let hand { HandTagEditor(hand: hand) } }
             .sheet(item: $share) { HandActivitySheet(payload: $0) }
             .alert("Couldn’t create this card", isPresented: $shareError) { Button("OK", role: .cancel) {} } message: { Text("Try sharing this hand again.") }
             .confirmationDialog("Restore this hand?", isPresented: $restoring, titleVisibility: .visible) {

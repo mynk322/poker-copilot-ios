@@ -9,11 +9,16 @@ struct SavedHandRow: View {
                 ForEach(Array(hand.table.hero.enumerated()), id: \.offset) { _, card in PlayingCardView(card: card, width: 32) }
             }
             VStack(alignment: .leading, spacing: 6) {
-                Text("\(hand.table.street.title) · \(hand.table.money(hand.table.pot)) pot")
+                Text("\(hand.table.heroPosition) · \(hand.table.street.title)")
                     .font(.system(size: 15, weight: .semibold)).foregroundStyle(Palette.ink)
+                Text("\(hand.startingHandType) · \(hand.table.money(hand.table.pot)) pot").font(.caption).foregroundStyle(Palette.muted)
                 Text(hand.actualAction == nil ? "Record your play & review" : "You: \(hand.actualTitle)")
                     .font(.caption).foregroundStyle(Palette.muted)
                 Text(hand.date, format: .dateTime.month(.abbreviated).day()).font(.caption2).foregroundStyle(Palette.muted)
+                if !hand.tags.isEmpty {
+                    Text(hand.tags.joined(separator: " · ")).font(.caption2.weight(.semibold)).foregroundStyle(Palette.green)
+                        .lineLimit(2)
+                }
             }
         }.padding(.vertical, 6)
     }

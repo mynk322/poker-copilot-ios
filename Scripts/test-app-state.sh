@@ -7,6 +7,8 @@ swiftc -parse-as-library -I "$test_dir" -L "$test_dir" -lPokerEngine PokerCopilo
 DYLD_LIBRARY_PATH="$test_dir" "$test_dir/state-tests"
 swiftc -parse-as-library -I "$test_dir" -L "$test_dir" -lPokerEngine PokerCopilot/Models/*.swift Tests/SessionRegression.swift -o "$test_dir/session-tests"
 DYLD_LIBRARY_PATH="$test_dir" "$test_dir/session-tests"
+swiftc -parse-as-library -I "$test_dir" -L "$test_dir" -lPokerEngine PokerCopilot/Models/*.swift Tests/SavedHandInsightsRegression.swift -o "$test_dir/insights-tests"
+DYLD_LIBRARY_PATH="$test_dir" "$test_dir/insights-tests"
 swiftc -parse-as-library -I "$test_dir" -L "$test_dir" -lPokerEngine PokerCopilot/Models/*.swift PokerCopilot/Views/Theme.swift PokerCopilot/Views/EngineAdvicePanel.swift Tests/EngineBridgeRegression.swift -o "$test_dir/bridge-tests"
 DYLD_LIBRARY_PATH="$test_dir" "$test_dir/bridge-tests"
 swiftc -O -parse-as-library -I "$test_dir" -L "$test_dir" -lPokerEngine PokerCopilot/Models/DailyTrainer.swift Tests/TrainerRegression.swift -o "$test_dir/trainer-tests"
