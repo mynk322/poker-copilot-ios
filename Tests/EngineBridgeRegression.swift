@@ -119,6 +119,7 @@ struct EngineBridgeRegression {
         try await verifyWhatIf()
         try verifyFoldedInvestment()
         try verifyUntaggedBlindWager()
+        try await verifyHeroStack()
         print("What-if passed: opponent isolation, sizing, normalized baseline, reproducible EV, validation, and reset")
     }
 
@@ -214,5 +215,18 @@ struct EngineBridgeRegression {
         scenario = WhatIfScenario(original: shortBlind.game, foldedInvestment: shortBlind.foldedInvestment)
         scenario.toCall = "0"
         precondition((try? scenario.game()) == nil, "Do not erase a short posted blind")
+    }
+
+    private static func verifyHeroStack() async throws {
+        var table = TableState()
+        table.players = [TablePlayer(name: "Bettor", committed: 8)]
+        let decision = table.engineDecision!
+        var scenario = WhatIfScenario(original: decision.game, foldedInvestment: decision.foldedInvestment)
+        scenario.heroStack = "0"
+        precondition((try? scenario.game()) == nil, "A player with no chips behind cannot make a decision")
+        scenario.heroStack = "1"
+        let shortStack = try scenario.game()
+        let advice = try await Advisor.recommendAsync(shortStack, options: EquityOptions(maxExactTrials: 0, iterations: 2_000, seed: 42, parallel: false))
+        precondition(advice.action == .allIn && advice.amount == 1, "A genuine short-stack all-in call remains available")
     }
 }

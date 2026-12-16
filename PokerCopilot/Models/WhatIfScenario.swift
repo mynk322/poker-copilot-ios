@@ -38,6 +38,7 @@ struct WhatIfScenario {
         let pot = try Self.amount(pot, original: original.pot)
         let toCall = try Self.amount(toCall, original: original.toCall)
         let heroStack = try Self.amount(heroStack, original: original.heroStack)
+        guard heroStack > 0 else { throw InputError.emptyHeroStack }
         var game = original
         for index in game.opponents.indices {
             if let profile = profiles[index] { game.opponents[index].profile = profile.profile }
@@ -93,13 +94,14 @@ struct WhatIfScenario {
     }
 
     enum InputError: LocalizedError {
-        case invalidAmount, callBelowMinimum, potTooSmall
+        case invalidAmount, callBelowMinimum, potTooSmall, emptyHeroStack
 
         var errorDescription: String? {
             switch self {
             case .invalidAmount: "Enter non-negative amounts with up to two decimal places."
             case .callBelowMinimum: "The call must cover the remaining recorded wager or blind."
             case .potTooSmall: "The pot must be positive and include the call you’re facing and the chips already committed."
+            case .emptyHeroStack: "Enter a hero stack above zero to explore a decision."
             }
         }
     }

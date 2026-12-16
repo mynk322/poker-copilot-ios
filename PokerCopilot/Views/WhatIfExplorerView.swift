@@ -6,11 +6,11 @@ struct WhatIfExplorerView: View {
 
     var body: some View {
         Group {
-            if let decision = table.engineDecision {
+            if let decision = table.engineDecision, decision.game.heroStack > 0 {
                 WhatIfComparison(table: table, original: decision.game, foldedInvestment: decision.foldedInvestment)
             } else {
                 ContentUnavailableView("No decision to explore", systemImage: "slider.horizontal.3",
-                                       description: Text("A saved spot needs complete cards, an active opponent and a valid pot for a comparison."))
+                                       description: Text("A saved spot needs complete cards, an active opponent, chips behind and a valid pot for a comparison."))
             }
         }
         .background(Palette.canvas)
