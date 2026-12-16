@@ -59,6 +59,7 @@ struct LeakDrillsView: View {
     @EnvironmentObject private var drills: LeakDrillStore
     @State private var index = 0
     @State private var correct = 0
+    @State private var skipped = 0
     @State private var choice: TrainerAction?
     @State private var evaluation: TrainerEvaluation?
     @State private var failed = false
@@ -106,7 +107,7 @@ struct LeakDrillsView: View {
                 Label(mastery, systemImage: "checkmark.seal").font(.caption.weight(.semibold)).foregroundStyle(Palette.green)
             }
             ProgressView(value: Double(index + (choice == nil ? 0 : 1)), total: Double(deck.spots.count)).tint(Palette.green)
-                .accessibilityLabel("Spots answered")
+                .accessibilityLabel("Round progress")
         }
     }
 
@@ -159,7 +160,13 @@ struct LeakDrillsView: View {
             Eyebrow(text: "What would you do?")
             if failed {
                 Text("This spot couldn’t be prepared. Your progress is safe.").font(.subheadline).foregroundStyle(Palette.muted)
-                PrimaryButton(title: "Try again", icon: "arrow.clockwise") { failed = false; retry += 1 }
+                HStack(spacing: 12) {
+                    PrimaryButton(title: "Try again", icon: "arrow.clockwise") { failed = false; retry += 1 }
+                    Button("Skip spot", action: skip)
+                        .font(.subheadline.weight(.semibold)).foregroundStyle(Palette.green)
+                        .padding(.horizontal, 12).frame(minHeight: 44)
+                        .accessibilityIdentifier("leak-drill-skip")
+                }
             } else {
                 if evaluation == nil {
                     ProgressView("Preparing this spot…").font(.caption).tint(Palette.green)
@@ -232,7 +239,14 @@ struct LeakDrillsView: View {
             Text("A little sharper.").font(.system(.largeTitle, design: .serif)).accessibilityAddTraits(.isHeader)
             PaperPanel {
                 VStack(alignment: .leading, spacing: 8) {
-                    Text("\(correct)/\(deck.spots.count) correct this round").font(.headline)
+                    if index == skipped {
+                        Text("No spots answered this round").font(.headline)
+                    } else {
+                        Text("\(correct)/\(index - skipped) correct this round").font(.headline)
+                    }
+                    if skipped > 0 {
+                        Text("\(skipped) skipped").font(.subheadline).foregroundStyle(Palette.muted)
+                    }
                     Text("\(mastery) · \(drills.accuracy) all-time accuracy").font(.subheadline).foregroundStyle(Palette.green)
                     Text("Master a spot with two correct answers. Your progress is saved separately from your hand journal.")
                         .font(.subheadline).foregroundStyle(Palette.muted)
@@ -240,6 +254,7 @@ struct LeakDrillsView: View {
             }
             PrimaryButton(title: "Drill again", icon: "arrow.clockwise") {
                 correct = 0
+                skipped = 0
                 resetSpot()
                 index = 0
             }.accessibilityIdentifier("leak-drill-again")
@@ -256,6 +271,12 @@ struct LeakDrillsView: View {
     private func next() {
         resetSpot()
         index += 1
+    }
+
+    private func skip() {
+        guard failed else { return }
+        skipped += 1
+        next()
     }
 
     private func resetSpot() {
