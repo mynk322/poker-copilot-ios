@@ -15,6 +15,7 @@ export function PreflopChart() {
   const [selected, setSelected] = useState("AKs");
   const [largeCells, setLargeCells] = useState(() => window.matchMedia('(max-width: 600px)').matches);
   const coach = useRef<HTMLElement>(null);
+  const selectionSummary = useRef<HTMLDivElement>(null);
   const cells = useRef<(HTMLButtonElement | null)[]>([]);
   const updateSpot = (patch: Partial<RangeSpot>) => setSpot(previous => normalizeSpot({ ...previous, ...patch }));
   const positions = availablePositions(spot.size, spot.scenario);
@@ -23,6 +24,19 @@ export function PreflopChart() {
   const action = recommendHand(selected, spot);
   const info = POSITION_INFO[spot.position];
   const seatLabel = spot.size === 2 && spot.position === "SB" ? "SB / BTN" : spot.position;
+
+  const focusCell = (index: number, block: ScrollLogicalPosition = 'nearest') => {
+    const cell = cells.current[index];
+    if (!cell) return;
+    cell.focus({ preventScroll: true });
+    cell.scrollIntoView({ block, inline: 'nearest' });
+    // Native focus scrolling does not account for the sticky selection summary.
+    const summary = selectionSummary.current;
+    if (summary?.offsetHeight) {
+      const gap = cell.getBoundingClientRect().top - summary.getBoundingClientRect().bottom - 8;
+      if (gap < 0) window.scrollBy(0, gap);
+    }
+  };
 
   const navigate = (event: KeyboardEvent<HTMLButtonElement>, index: number) => {
     const row = Math.floor(index / 13), col = index % 13;
@@ -35,7 +49,7 @@ export function PreflopChart() {
     if (next === null) return;
     event.preventDefault();
     setSelected(HAND_CLASSES[next]);
-    cells.current[next]?.focus();
+    focusCell(next);
   };
 
   return <section className="preflop-study" aria-labelledby="preflop-title">
@@ -58,7 +72,7 @@ export function PreflopChart() {
           <div className="range-matrix-heading"><h3>{seatLabel} <span>· {spot.scenario === "open" ? "first in" : `vs ${spot.opener} open`}</span></h3><span>169 starting hands</span></div>
           <div className="range-legend" aria-label="Range breakdown by card combinations">{ACTIONS.map(item => <span key={item}><i className={`range-dot range-${item.toLowerCase()}`} /><strong>{item}</strong><span>{(counts[item] / 1326 * 100).toFixed(1)}%</span></span>)}</div>
           <div className="range-view-controls"><button type="button" aria-pressed={largeCells} onClick={() => setLargeCells(value => !value)}>{largeCells ? 'Fit whole chart' : 'Larger cells'}</button><span>{largeCells ? 'Scroll sideways to explore all hands.' : 'Whole-chart overview. Enlarge for easier tapping.'}</span></div>
-          <div className="range-selection-summary" aria-live="polite"><strong>{selected}</strong><span className={`range-action-badge range-${action.toLowerCase()}`}>{action}</span><button type="button" onClick={() => { coach.current?.focus({ preventScroll: true }); coach.current?.scrollIntoView({ block: 'start' }); }}>Hand & position <ArrowUpRight size={14} /></button></div>
+          <div ref={selectionSummary} className="range-selection-summary" aria-live="polite"><strong>{selected}</strong><span className={`range-action-badge range-${action.toLowerCase()}`}>{action}</span><button type="button" onClick={() => { coach.current?.focus({ preventScroll: true }); coach.current?.scrollIntoView({ block: 'start' }); }}>Hand & position <ArrowUpRight size={14} /></button></div>
           <div className={`range-scroll ${largeCells ? 'large-cells' : ''}`} role="region" aria-label="Starting hand chart; scroll horizontally when enlarged" tabIndex={0}>
             <div className="range-rank-labels" aria-hidden="true"><span />{RANKS.map(rank => <span key={rank}>{rank}</span>)}</div>
             <div className="range-matrix-wrap"><div className="range-side-labels" aria-hidden="true">{RANKS.map(rank => <span key={rank}>{rank}</span>)}</div>
@@ -76,7 +90,7 @@ export function PreflopChart() {
           <div className="range-hand-detail"><p className="eyebrow">YOUR SELECTED HAND</p><div className="range-hand-title"><h3>{selected}</h3><span className={`range-action-badge range-${action.toLowerCase()}`}>{action === "Raise" && <ArrowUpRight size={15} />}{action}{action === "Raise" && spot.scenario === "facing" ? " · 3-bet" : ""}</span></div><p className="range-category">{handCategory(selected)} <span>· {comboCount(selected)} combinations</span></p><p className="range-explanation">{handExplanation(selected, spot)}</p></div>
           <div className="range-position-coach"><p className="eyebrow">THE POSITION COACH</p><div className="range-seat"><span>{seatLabel}</span><h3>{spot.size === 2 && spot.position === "SB" ? "Small blind / Button" : info.name}</h3></div><p>{spot.size === 2 && spot.position === "SB" ? "You act first preflop, but last after the flop. With only one opponent, open much wider than at a full table." : info.tip}</p></div>
           <p className="range-coach-footnote">Better starting hands are a habit.<br /><em>Position is your edge.</em></p>
-          <button type="button" className="range-back-to-chart" onClick={() => { const cell = cells.current[HAND_CLASSES.indexOf(selected)]; cell?.focus({ preventScroll: true }); cell?.scrollIntoView({ block: 'center', inline: 'nearest' }); }}>Back to selected hand</button>
+          <button type="button" className="range-back-to-chart" onClick={() => focusCell(HAND_CLASSES.indexOf(selected), 'center')}>Back to selected hand</button>
         </aside>
       </div>
       <details className="range-method"><summary>What this chart assumes</summary><p>Authored study presets for 100 BB no-limit Hold’em cash games, no ante, no rake and no limpers. Open Raise uses a raise-or-fold plan. Facing an Open assumes one 2.5 BB raise with no callers; Raise means a 3-bet, not an all-in. SB uses a simplified 3-bet-or-fold defense. Percentages count the 1,326 possible card combinations (pairs: 6, suited: 4, offsuit: 12), not just colored cells.</p><p>These are simplified pure-action starting points, not GTO charts or solver frequencies, and are separate from the table advisor. They omit mixed strategies, squeezes, stack-size adjustments and tournament ICM. Adjust to the actual opener, sizing and table; a chart does not guarantee profit.</p></details>
