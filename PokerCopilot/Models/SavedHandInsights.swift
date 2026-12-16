@@ -39,14 +39,18 @@ struct SavedHandFilter {
         // Future board cards are deliberately excluded when studying an earlier street.
         let cards = hand.table.hero.compactMap { $0 } + hand.table.board.prefix(hand.table.street.cardCount).compactMap { $0 }
         let cardText = cards.map { "\($0.id) \($0.spoken)" }.joined(separator: " ")
-        let metadata = HandTags.key(([hand.table.heroPosition, hand.table.street.title, hand.startingHandType] + hand.tags).joined(separator: " "))
+        let metadataFields = [hand.table.heroPosition, hand.table.street.title, hand.startingHandType] + hand.tags
+        let metadata = HandTags.key(metadataFields.joined(separator: " "))
+        // Canonicalize tag card phrases exactly like queries, but never match a card
+        // code inside an unrelated word (e.g. As inside Cash).
+        let metadataTerms = Set(metadataFields.flatMap(Self.searchTerms))
         let haystack = metadata + " " + HandTags.key(cardText)
         let queryText = HandTags.key(query).trimmingCharacters(in: .whitespacesAndNewlines)
         if !queryText.isEmpty, hand.tags.contains(where: { HandTags.key($0).contains(queryText) }) { return true }
         let visibleCodes = Set(cards.map { HandTags.key($0.id) })
         return Self.searchTerms(query).allSatisfy { term in
             if let codes = Self.cardCodes(term) {
-                return codes.allSatisfy { visibleCodes.contains($0) } || metadata.contains(term)
+                return codes.allSatisfy { visibleCodes.contains($0) } || metadataTerms.contains(term)
             }
             return haystack.contains(term)
         }
