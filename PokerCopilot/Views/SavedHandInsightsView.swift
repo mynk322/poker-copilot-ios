@@ -126,6 +126,7 @@ struct SavedHandFiltersView: View {
 }
 
 struct PerformanceBreakdownCard: View {
+    @EnvironmentObject private var store: TableStore
     let hands: [SavedHand]
     let sessions: [PokerSession]
     var isFiltered: Bool
@@ -144,6 +145,7 @@ struct PerformanceBreakdownCard: View {
                     Spacer(minLength: 0)
                     Image(systemName: "chart.bar.xaxis").font(.title2).foregroundStyle(Palette.gold).padding(.top, 6)
                 }
+                SavedHandsLeakDrillLink(deck: LeakDrillDeck.build(from: store.saved))
                 VStack(alignment: .leading, spacing: 8) {
                     Text("SESSION P&L · ALL LOGGED SESSIONS").font(.system(size: 10, weight: .bold)).foregroundStyle(Palette.muted)
                     if sessions.isEmpty {
