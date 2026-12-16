@@ -110,6 +110,22 @@ struct SavedHand: Codable, Identifiable {
     var advice: HandAdvice? = nil
     var actualAction: ReviewAction? = nil
     var actualAmount: Double? = nil
+    var tags: [String] = []
+
+    enum CodingKeys: String, CodingKey { case id, date, table, advice, actualAction, actualAmount, tags }
+
+    init(table: TableState) { self.table = table }
+
+    init(from decoder: Decoder) throws {
+        let values = try decoder.container(keyedBy: CodingKeys.self)
+        id = try values.decode(UUID.self, forKey: .id)
+        date = try values.decode(Date.self, forKey: .date)
+        table = try values.decode(TableState.self, forKey: .table)
+        advice = try values.decodeIfPresent(HandAdvice.self, forKey: .advice)
+        actualAction = try values.decodeIfPresent(ReviewAction.self, forKey: .actualAction)
+        actualAmount = try values.decodeIfPresent(Double.self, forKey: .actualAmount)
+        tags = HandTags.normalized(try values.decodeIfPresent([String].self, forKey: .tags) ?? [])
+    }
 }
 
 @MainActor
@@ -174,12 +190,22 @@ final class TableStore: ObservableObject {
     func saveHand() { saved.insert(SavedHand(table: table), at: 0) }
     func updateHand(_ hand: SavedHand) {
         guard let index = saved.firstIndex(where: { $0.id == hand.id }) else { return }
+        var hand = hand
+        hand.tags = HandTags.normalized(hand.tags)
         saved[index] = hand
+    }
+    func updateTags(_ tags: [String], for handID: UUID) {
+        guard var hand = saved.first(where: { $0.id == handID }) else { return }
+        hand.tags = tags
+        updateHand(hand)
+    }
+    func deleteHands(ids: Set<UUID>) {
+        saved.removeAll { ids.contains($0.id) }
+        for index in sessions.indices { sessions[index].handIDs.removeAll { ids.contains($0) } }
     }
     func deleteHands(at offsets: IndexSet) {
         let ids = Set(offsets.map { saved[$0].id })
-        saved.remove(atOffsets: offsets)
-        for index in sessions.indices { sessions[index].handIDs.removeAll { ids.contains($0) } }
+        deleteHands(ids: ids)
     }
     func saveSession(_ session: PokerSession) {
         guard session.isValid else { return }

@@ -39,6 +39,14 @@ Advice updates off the main thread when valid cards and decision inputs change. 
 
 ## Session journal & hand sharing
 
+### Find the lesson in your saved hands
+
+Open a saved hand and choose **Add tags** for 3-Bet Pot, Bluff, Value, Cooler, Mistake, or a custom label (up to 32 characters). Tags can be removed or edited later; Cancel discards edits. Search the Hands library with tags, positions, streets, or visible card text (`As Qs`, `A♠`, `10s`, or `Ace of spades`). **Filters** combines a tag, position, and street with your search. Deleting a filtered hand removes only that hand and its session links.
+
+The **Performance & Leak Breakdown** card shows all logged session P&L separately by currency. Expand it for advice-match and action-difference rates by position, saved street, or starting-hand type (pocket pair, suited, offsuit). Hand counts and rates follow the current search and filters; session P&L remains explicitly unfiltered and is never attributed to a particular position or hand. Only hands with both saved advice and a recorded actual action enter the rates; missing reviews show a dash, not a misleading zero. Rates compare actions, not sizing. A difference is a study prompt, not a proven mistake or a measure of profit lost.
+
+Tags and review data persist locally in the existing saved-hand store. Libraries from before tags (including the original three-field hand format) decode with empty tags, preserving IDs, dates, advice, recorded play, and session links. Tags are not included in shared cards or replay URLs.
+
 In **Saved hands**, switch to **Sessions** or tap **+** to log a session: date, stakes, currency, total buy-in (including rebuys), and cash-out. Net P&L uses decimal arithmetic; results in different currencies are never added together. Link saved hands in the same currency, open a hand, and **Record play** to compare your actual action and optional sizing with River’s saved review. Session reviews surface the most frequent action difference as a study focus—not a proven mistake or an estimate of lost profit. You can edit sessions, change linked hands, or delete a session without deleting its hands. All journal data remains on the device, and existing saved hands migrate automatically.
 
 From a hand review, **Share this hand** opens the iOS share sheet in one tap with a high-resolution ivory/emerald/gold “What would you do?” card and a browser replay link. The link includes the visible cards, decision amounts, blinds, seats, opponent reads, and street context using query parameters. It omits future board cards, player names, local IDs, session results, and actual-play notes. The replay base is currently `https://river-poker--r0m9gmkz.preview.devinapps.com`; recipients may need preview access while this remains a Devin preview URL. Sharing does not publish the app or upload the journal.

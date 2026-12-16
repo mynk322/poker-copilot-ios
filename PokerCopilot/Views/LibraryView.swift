@@ -4,6 +4,9 @@ struct LibraryView: View {
     @EnvironmentObject private var store: TableStore
     @State private var showingSessions = false
     @State private var newSession: PokerSession?
+    @State private var filter = SavedHandFilter()
+    @State private var showingFilters = false
+    private var filteredHands: [SavedHand] { store.saved.filter { filter.matches($0) } }
     var body: some View {
         NavigationStack {
             VStack(spacing: 0) {
@@ -13,18 +16,8 @@ struct LibraryView: View {
                 }.pickerStyle(.segmented).padding(.horizontal, 22).padding(.vertical, 12)
                 if showingSessions {
                     SessionLibraryView { newSession = PokerSession(currency: store.table.currency) }
-                } else if store.saved.isEmpty {
-                    ContentUnavailableView("Worth another look", systemImage: "bookmark", description: Text("Save a hand from your table, then review your play or share the spot with a friend."))
                 } else {
-                    List {
-                        Section {
-                            Text("Your decisions. A little clearer each time.").font(.system(size: 23, design: .serif)).listRowBackground(Color.clear).listRowSeparator(.hidden)
-                        }
-                        ForEach(store.saved) { hand in
-                            NavigationLink { SavedHandDetailView(handID: hand.id) } label: { SavedHandRow(hand: hand) }
-                                .listRowBackground(Color.white)
-                        }.onDelete { store.deleteHands(at: $0) }
-                    }.scrollContentBackground(.hidden).contentMargins(.bottom, 100, for: .scrollContent)
+                    handsLibrary
                 }
             }.background(Palette.canvas).navigationTitle("Saved hands")
                 .toolbar {
@@ -35,6 +28,68 @@ struct LibraryView: View {
                     }
                 }
                 .sheet(item: $newSession) { SessionEditorView(session: $0) }
+                .sheet(isPresented: $showingFilters) { SavedHandFiltersView(filter: $filter, hands: store.saved) }
+        }
+    }
+
+    private var handsLibrary: some View {
+        VStack(spacing: 0) {
+            HStack(spacing: 10) {
+                HStack {
+                    Image(systemName: "magnifyingglass").foregroundStyle(Palette.muted)
+                    TextField("Tags, position, street, cards…", text: $filter.query)
+                        .font(.subheadline).autocorrectionDisabled().textInputAutocapitalization(.never)
+                        .accessibilityLabel("Search saved hands")
+                    if !filter.query.isEmpty {
+                        Button { filter.query = "" } label: { Image(systemName: "xmark.circle.fill") }
+                            .accessibilityLabel("Clear search")
+                    }
+                }.padding(12).background(.white, in: RoundedRectangle(cornerRadius: 14))
+                Button { showingFilters = true } label: {
+                    Image(systemName: "line.3.horizontal.decrease").font(.title3)
+                        .overlay(alignment: .topTrailing) {
+                            if filter.count > 0 { Circle().fill(Palette.gold).frame(width: 7, height: 7).offset(x: 5, y: -4) }
+                        }.padding(13).background(.white, in: RoundedRectangle(cornerRadius: 14))
+                }.accessibilityLabel("Filters\(filter.count > 0 ? ", \(filter.count) active" : "")")
+            }.padding(.horizontal, 22).padding(.bottom, 8)
+            if filter.isActive {
+                HStack {
+                    Text([filter.tag, filter.position, filter.street?.title].compactMap { $0 }.joined(separator: " · "))
+                        .font(.caption).foregroundStyle(Palette.green).lineLimit(2)
+                    Spacer()
+                    Button("Clear all") { filter = SavedHandFilter() }.font(.caption.weight(.semibold))
+                }.padding(.horizontal, 22).padding(.bottom, 8)
+            }
+            List {
+                Section {
+                    PerformanceBreakdownCard(hands: filteredHands, sessions: store.sessions, isFiltered: filter.isActive)
+                        .listRowInsets(EdgeInsets(top: 8, leading: 0, bottom: 12, trailing: 0))
+                }.listRowBackground(Color.clear).listRowSeparator(.hidden)
+                Section {
+                    if store.saved.isEmpty {
+                        ContentUnavailableView("Worth another look", systemImage: "bookmark", description: Text("Save a hand from your table, then add tags and record your play."))
+                            .listRowBackground(Color.clear)
+                    } else if filteredHands.isEmpty {
+                        ContentUnavailableView {
+                            Label("No hands found", systemImage: "magnifyingglass")
+                        } description: {
+                            Text("Try another card or loosen your filters.")
+                        } actions: {
+                            Button("Clear search & filters") { filter = SavedHandFilter() }
+                        }.listRowBackground(Color.clear)
+                    }
+                    ForEach(filteredHands) { hand in
+                        NavigationLink { SavedHandDetailView(handID: hand.id) } label: { SavedHandRow(hand: hand) }
+                            .listRowBackground(Color.white)
+                    }.onDelete { offsets in
+                        let hands = filteredHands
+                        store.deleteHands(ids: Set(offsets.map { hands[$0].id }))
+                    }
+                } header: {
+                    Text("\(filteredHands.count) of \(store.saved.count) saved hands")
+                }
+            }.scrollContentBackground(.hidden).scrollDismissesKeyboard(.interactively)
+                .contentMargins(.bottom, 100, for: .scrollContent)
         }
     }
 }
