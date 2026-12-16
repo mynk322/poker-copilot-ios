@@ -374,7 +374,9 @@ button:not(:disabled):active { transform: scale(0.97); }
   .live-title { display: contents; }
   .live-title h1 { grid-column: 1; grid-row: 1; }
   .live-title p { grid-column: 1 / -1; grid-row: 2; }
-  .live-tools { grid-column: 2; grid-row: 1; flex-wrap: nowrap; gap: 4px; }
+  .live-tools { grid-column: 1 / -1; grid-row: 3; flex-wrap: nowrap; gap: 6px; justify-content: space-between; margin-top: 8px; }
+  .live-tools .tool { flex: 1; justify-content: center; }
+  .live-tools .tool.strong { flex: 2.2; }
   .live-title h1 { font-size: 30px; }
   .live-title p { font-size: 14px; margin-top: 0; }
   .tool { min-height: 44px; padding: 0 12px; font-size: 15px; }
@@ -550,3 +552,8 @@ button:not(:disabled):active { transform: scale(0.97); }
 .luck-row small { grid-column: 1 / -1; font-size: 12px; }
 .luck-note { font-size: 12.5px; line-height: 1.55; margin-top: 10px; }
 @media (max-width: 680px) { .luck-row { grid-template-columns: 84px 1fr 64px; } }
+.primary-button.danger { background: var(--red); }
+.primary-button.danger:hover { background: #943c37; }
+.reset-copy { font-size: 16px; line-height: 1.6; }
+.reset-copy b { color: var(--text); }
+.tool { white-space: nowrap; }

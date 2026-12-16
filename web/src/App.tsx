@@ -75,6 +75,8 @@ type Sheet =
   | { type: "scan" }
   | { type: "new" }
   | { type: "settings" }
+  | { type: "reset" }
+  | { type: "fresh" }
   | { type: "method" }
   | { type: "restore"; hand: SavedHand }
   | { type: "spot"; table: TableState }
@@ -751,6 +753,7 @@ export default function App() {
             onAssume={!assume && /range needed|explicit ranges/i.test(analysisError) ? () => setAssume(true) : null}
             onNextHand={() => setSheet({ type: "new" })}
             onSettings={() => setSheet({ type: "settings" })}
+            onReset={() => setSheet({ type: "reset" })}
             onSave={save}
             hidden={hidden}
             onHide={hide}
@@ -1033,15 +1036,32 @@ export default function App() {
           onClose={() => setSheet(null)}
         />
       )}
-      {(sheet?.type === "new" || sheet?.type === "settings") && (
+      {sheet?.type === "reset" && live && (
+        <Modal title="Start a fresh table?" eyebrow="RESET" onClose={() => setSheet(null)}>
+          <p className="muted reset-copy">
+            This clears every player’s name, style and chips, all buy-ins and the luck meter, and starts again from hand #1.
+            You’ll keep <b>{live.seats.length} players</b> and the {live.config.smallBlind}/{live.config.bigBlind} blinds, and can change anything in the next step.
+            Saved hands are not affected.
+          </p>
+          <div className="modal-actions">
+            <button className="secondary-button" onClick={() => setSheet(null)}>Keep this table</button>
+            <button className="primary-button danger" onClick={() => setSheet({ type: "fresh" })}>
+              Reset table <ArrowRight size={16} />
+            </button>
+          </div>
+        </Modal>
+      )}
+      {(sheet?.type === "new" || sheet?.type === "settings" || sheet?.type === "fresh") && (
         <SetupWizard
           live={live}
-          mode={sheet.type === "new" && live ? "next" : "new"}
+          mode={sheet.type === "fresh" ? "reset" : sheet.type === "settings" ? (live ? "settings" : "new") : live ? "next" : "new"}
           onClose={() => setSheet(null)}
           onStart={(h) => {
+            const fresh = sheet.type === "fresh";
             changeLive(h);
             setPage("table");
-            setToast(h.handNo === 1 ? "Table set. Shuffle up and deal." : `Hand #${h.handNo}. The button moved one seat.`);
+            if (fresh) { setToast("Fresh table. Everyone starts with a new stack."); setToastUndo(true); }
+            else setToast(h.handNo === 1 ? "Table set. Shuffle up and deal." : `Hand #${h.handNo}. The button moved one seat.`);
           }}
         />
       )}

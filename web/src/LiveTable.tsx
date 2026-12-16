@@ -15,6 +15,7 @@ import {
   Minus,
   RotateCcw,
   Settings2,
+  ListRestart,
   SkipForward,
   Sparkles,
   Undo2,
@@ -242,16 +243,18 @@ export function SetupWizard({
   onClose,
 }: {
   live: LiveHand | null;
-  mode: "new" | "next";
+  mode: "new" | "next" | "settings" | "reset";
   onStart: (h: LiveHand) => void;
   onClose: () => void;
 }) {
   const base: LiveConfig = live?.config ?? { players: 6, smallBlind: 1, bigBlind: 2, buyIn: 200, currency: "CHIPS" };
+  // next: same game, button moves · settings: same game, edit blinds/players · reset/new: a fresh table
+  const carry = !!live && (mode === "next" || mode === "settings");
   const [step, setStep] = useState(mode === "next" && live ? 1 : 0);
   const [dir, setDir] = useState(1);
   const [config, setConfig] = useState<LiveConfig>(base);
-  const [seats, setSeats] = useState<LiveSeat[]>(() => (live && mode === "next" ? live.seats.map((s) => ({ ...s })) : newSeats(base, live?.seats)));
-  const [dealer, setDealer] = useState(() => (live ? (mode === "next" ? (live.dealer + 1) % live.seats.length : live.dealer) : dealerForHeroPosition(base.players, "BTN")));
+  const [seats, setSeats] = useState<LiveSeat[]>(() => (carry && live ? live.seats.map((s) => ({ ...s })) : newSeats(base)));
+  const [dealer, setDealer] = useState(() => (carry && live ? (live.dealer + 1) % live.seats.length : dealerForHeroPosition(base.players, "BTN")));
   const [cards, setCards] = useState<Card[]>([]);
   const [custom, setCustom] = useState(!BLIND_PRESETS.some(([s, b]) => s === base.smallBlind && b === base.bigBlind));
   const [showPlayers, setShowPlayers] = useState(false);
@@ -272,12 +275,12 @@ export function SetupWizard({
     setStep(next);
   };
   const begin = (hero: Card[]) => {
-    const h = startHand(config, dealer % count, [hero[0] ?? null, hero[1] ?? null], seats.length === count ? seats : newSeats(config, seats), mode === "next" && live ? live.handNo + 1 : 1, mode === "next" && live ? carrySession(live) : []);
+    const h = startHand(config, dealer % count, [hero[0] ?? null, hero[1] ?? null], seats.length === count ? seats : newSeats(config, seats), carry && live ? live.handNo + 1 : 1, carry && live ? carrySession(live) : []);
     onStart(h);
   };
   const titles = ["Set the table", "Where are you sitting?", "Your cards"];
   return (
-    <Modal title={titles[step]} eyebrow={mode === "next" && live ? `HAND #${live.handNo + 1}` : `NEW TABLE · STEP ${step + 1} OF 3`} onClose={onClose} wide>
+    <Modal title={titles[step]} eyebrow={carry && live ? `HAND #${live.handNo + 1}${mode === "settings" ? " · TABLE SETTINGS" : ""}` : `${mode === "reset" ? "FRESH TABLE" : "NEW TABLE"} · STEP ${step + 1} OF 3`} onClose={onClose} wide>
       <div className="wizard-dots" aria-hidden="true">
         {titles.map((_, i) => (
           <span key={i} className={i === step ? "on" : i < step ? "done" : ""} />
@@ -310,7 +313,7 @@ export function SetupWizard({
                       setCustom(false);
                       const buyIn = config.buyIn === config.bigBlind * 100 || !live ? b * 100 : config.buyIn;
                       setConfig({ ...config, smallBlind: s, bigBlind: b, buyIn });
-                      setSeats((prev) => prev.map((x) => ({ ...x, stack: mode === "new" ? buyIn : x.stack })));
+                      setSeats((prev) => prev.map((x) => ({ ...x, stack: carry ? x.stack : buyIn })));
                     }}
                   >
                     {s}/{b}
@@ -346,7 +349,7 @@ export function SetupWizard({
                     onChange={(e) => {
                       const buyIn = Number(e.target.value);
                       setConfig({ ...config, buyIn });
-                      setSeats((prev) => prev.map((x) => ({ ...x, stack: buyIn })));
+                      if (!carry) setSeats((prev) => prev.map((x) => ({ ...x, stack: buyIn })));
                     }}
                   />
                 </label>
@@ -359,7 +362,7 @@ export function SetupWizard({
                       onClick={() => {
                         const buyIn = m * config.bigBlind;
                         setConfig({ ...config, buyIn });
-                        setSeats((prev) => prev.map((x) => ({ ...x, stack: buyIn })));
+                        if (!carry) setSeats((prev) => prev.map((x) => ({ ...x, stack: buyIn })));
                       }}
                     >
                       {m} BB
@@ -702,6 +705,7 @@ export function LiveTableView({
   onAssume,
   onNextHand,
   onSettings,
+  onReset,
   onSave,
   hidden,
   onHide,
@@ -718,6 +722,7 @@ export function LiveTableView({
   onAssume: (() => void) | null;
   onNextHand: () => void;
   onSettings: () => void;
+  onReset: () => void;
   onSave: () => void;
   hidden: boolean;
   onHide: (v: boolean) => void;
@@ -1026,6 +1031,9 @@ export function LiveTableView({
           </button>
           <button type="button" className="tool" onClick={onSettings} aria-label="Table settings">
             <Settings2 size={17} /> <span>Table</span>
+          </button>
+          <button type="button" className="tool" onClick={onReset} aria-label="Reset to a new table">
+            <ListRestart size={17} /> <span>Reset</span>
           </button>
           <button type="button" className="tool strong" onClick={onNextHand}>
             <RotateCcw size={16} /> <span>New hand</span>
