@@ -114,7 +114,8 @@ struct SavedHandFiltersView: View {
                     Text("Filters work together with search. Try As Qs, A♠, flop, or a tag name. Only cards visible at the saved street are searched.")
                 }
                 Section {
-                    Text("\(hands.filter { filter.matches($0) }.count) matching hands").foregroundStyle(Palette.green)
+                    let count = hands.filter { filter.matches($0) }.count
+                    Text("\(count) matching \(count == 1 ? "hand" : "hands")").foregroundStyle(Palette.green)
                     Button("Clear search & filters") { filter = SavedHandFilter() }
                 }
             }.scrollContentBackground(.hidden).background(Palette.canvas)
