@@ -88,6 +88,9 @@ struct SessionEditorView: View {
         guard let buy = MoneyEntry.parse(buyIn), buy > 0, MoneyEntry.parse(cashOut) != nil else { return false }
         return !draft.stakes.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
     }
+    private var selectedHandCount: Int {
+        store.saved.filter { $0.table.currency == draft.currency && draft.handIDs.contains($0.id) }.count
+    }
     var body: some View {
         NavigationStack {
             Form {
@@ -97,7 +100,7 @@ struct SessionEditorView: View {
                     TextField("Stakes, e.g. 1 / 2 NLH", text: $draft.stakes)
                     Picker("Currency", selection: $draft.currency) {
                         ForEach(Array(Set(["USD", "EUR", "GBP", "INR", "CAD", "AUD", draft.currency])).sorted(), id: \.self) { Text($0).tag($0) }
-                    }.onChange(of: draft.currency) { _, _ in draft.handIDs = [] }
+                    }
                 }
                 Section {
                     moneyField("Total buy-in", text: $buyIn)
@@ -125,7 +128,7 @@ struct SessionEditorView: View {
                         })) { SavedHandRow(hand: hand) }
                         .tint(Palette.green)
                     }
-                } header: { Text("Link hands · \(draft.handIDs.count) selected") } footer: {
+                } header: { Text("Link hands · \(selectedHandCount) selected") } footer: {
                     Text("Link the decisions worth studying. Record your actual action on each hand to unlock a leak review. Only hands in the session’s currency are shown.")
                 }
                 if !valid { Text("Enter a buy-in above zero, a non-negative cash-out, and your stakes.").font(.caption).foregroundStyle(Palette.red) }
