@@ -66,12 +66,12 @@ struct DailyTrainerView: View {
                         }
                         modelNote
                     }
-                }.padding(22).frame(maxWidth: 600).frame(maxWidth: .infinity)
+                }.padding(22).frame(maxWidth: 600).frame(maxWidth: .infinity).id("trainer-top")
             }
             .onChange(of: day.answers.count) { _, _ in
                 withAnimation { proxy.scrollTo("feedback", anchor: .top) }
             }
-            .onChange(of: day.index) { _, _ in proxy.scrollTo("progress", anchor: .top) }
+            .onChange(of: day.index) { _, _ in proxy.scrollTo("trainer-top", anchor: .top) }
         }
         .background(Palette.canvas).foregroundStyle(Palette.ink)
         .navigationTitle("Daily spot trainer").navigationBarTitleDisplayMode(.inline)
