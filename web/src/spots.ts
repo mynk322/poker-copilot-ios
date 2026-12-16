@@ -115,7 +115,7 @@ export function spotSeed(table: TableState) {
 // Explicit user opt-in: only fill the river betting ranges the engine requires.
 // Callers/checkers keep their profile-driven ranges, and entered reads win.
 export function assumeMissingRiverBettingRanges(table: TableState): TableState {
-  if (table.street !== 3 || table.toCall <= 0) return table;
+  if (table.street !== 3 || normalizedTable(table).toCall <= 0) return table;
   const active = table.players.filter(p => p.active);
   const labeled = active.filter(p => ['bet', 'raised'].includes(p.action || ''));
   const bettors = new Set(labeled.length ? labeled : active.filter(p => !['called', 'checked'].includes(p.action || '')));

@@ -90,6 +90,13 @@ test('river range opt-in fills only missing bettor reads and preserves profile-d
   assert.equal(assumeMissingRiverBettingRanges(t).players[1].range, undefined);
   t.toCall = 0;
   assert.equal(assumeMissingRiverBettingRanges(t), t);
+  // Native links may leave call at zero and encode the wager in commitments.
+  t.players[0].committed = 8;
+  assert.throws(() => analyze(t, 20, seeded(5)), /River value\/bluff range needed/);
+  const inferred = assumeMissingRiverBettingRanges(t);
+  assert.equal(inferred.players[0].range, '*');
+  assert.deepEqual(inferred.players.slice(1), t.players.slice(1));
+  assert.doesNotThrow(() => analyze(inferred, 20, seeded(5)));
 });
 test('daily hands are deterministic, legal and reproducibly analyzed across refreshes', () => {
   const a = dailySpots('2026-12-16'), b = dailySpots('2026-12-16');
