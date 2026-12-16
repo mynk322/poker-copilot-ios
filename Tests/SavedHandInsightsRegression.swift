@@ -48,6 +48,11 @@ struct SavedHandInsightsRegression {
         precondition(!SavedHandFilter(query: "as", tag: "Bluff", position: "BB").matches(original))
         precondition(!SavedHandFilter(street: .river).matches(original))
         precondition(!SavedHandFilter(query: "not found").matches(original))
+        var numberedTag = original
+        numberedTag.tags = ["Session 9"]
+        precondition(!SavedHandFilter(query: "Session 10").matches(numberedTag), "Numeric tag text must never be rewritten as a card rank")
+        numberedTag.tags = ["Session 10"]
+        precondition(SavedHandFilter(query: "Session 10").matches(numberedTag))
 
         var difference = original
         difference.id = UUID()
