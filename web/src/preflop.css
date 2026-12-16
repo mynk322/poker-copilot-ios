@@ -81,6 +81,10 @@
 .range-scroll.large-cells .range-matrix { gap:3px; }
 .range-scroll.large-cells .range-cell { min-width:44px; min-height:44px; font-size:12px; }
 .range-scroll.large-cells .range-cell-action { font-size:8px; margin-top:4px; }
+@media (max-width:600px) {
+  .range-scroll:not(.large-cells) .range-rank-labels,
+  .range-scroll:not(.large-cells) .range-matrix-wrap { min-width:0; }
+}
 @media (max-width:950px) {
   .range-selection-summary { display:flex; align-items:center; gap:12px; position:sticky; top:8px; z-index:4; background:var(--surface); border:1px solid var(--border); border-radius:10px; padding:7px 10px; margin-bottom:16px; box-shadow:0 3px 12px #173d3012; }
   .range-selection-summary > strong { font:32px var(--serif); }
