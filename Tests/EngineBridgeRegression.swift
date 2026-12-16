@@ -74,6 +74,21 @@ struct EngineBridgeRegression {
         table.pot = 2.5
         let shortBlind = table.engineState!
         precondition(shortBlind.toCall == 0.5 && shortBlind.pot == 2.5, "A short all-in blind must not be increased to the full big blind")
+        var unknownAllIn = TableState()
+        unknownAllIn.street = .preflop
+        unknownAllIn.dealerSeat = 0
+        unknownAllIn.heroCommitted = 0
+        unknownAllIn.toCall = 2
+        unknownAllIn.pot = 2.5
+        unknownAllIn.players = [TablePlayer(name: "Short SB", stack: 0), TablePlayer(name: "Funded BB")]
+        unknownAllIn.players[0].preflopAction = "limped"
+        precondition(unknownAllIn.engineState!.pot == 2.5, "An unknown short all-in limp must not inflate an entered pot")
+        unknownAllIn.players[0].preflopAction = nil
+        precondition(unknownAllIn.engineState!.pot == 2.5 && unknownAllIn.engineState!.opponents[0].committed == 0,
+                     "Do not invent a full blind for an all-in player with unknown investment")
+        unknownAllIn.players[0].committed = 0.5
+        precondition(unknownAllIn.engineState!.pot == 2.5 && unknownAllIn.engineState!.opponents[0].committed == 0.5,
+                     "Known all-in blind amounts must still be forwarded")
         table.players = [TablePlayer(name: "Small blind", isInHand: false), TablePlayer(name: "Big blind")]
         table.dealerSeat = 0
         table.pot = 0

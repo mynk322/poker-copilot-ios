@@ -144,13 +144,13 @@ extension TableState {
             let opponentPosition = seatsAfterButton(index + 1).map { Position.position(seatsAfterButton: $0, players: count) }
             let preflopAction = PreflopAction(rawValue: player.preflopAction ?? "unknown") ?? .unknown
             let entered = player.committed ?? 0
-            let committed = street == .preflop && entered == 0 && preflopAction == .unknown ? opponentPosition.map(blind) ?? 0 : entered
+            let committed = street == .preflop && entered == 0 && player.stack > 0 && preflopAction == .unknown ? opponentPosition.map(blind) ?? 0 : entered
             let opponent = Opponent(profile: PlayerProfile(style: player.style.engineStyle),
                      position: opponentPosition,
                      preflopAction: preflopAction,
                      streetAction: StreetAction(rawValue: player.streetAction ?? "none") ?? .none,
                      stack: player.stack, committed: committed)
-            let minimumInvestment = committed > 0 ? committed : street == .preflop ? opponentPosition.map(blind) ?? 0 : 0
+            let minimumInvestment = committed > 0 ? committed : street == .preflop && player.stack > 0 ? opponentPosition.map(blind) ?? 0 : 0
             return (isInHand: player.isInHand, opponent: opponent, minimumInvestment: minimumInvestment)
         }
         let minimumPot = investment + seats.reduce(0) { $0 + $1.minimumInvestment }
