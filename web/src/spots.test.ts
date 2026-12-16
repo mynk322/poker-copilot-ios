@@ -64,6 +64,14 @@ test('invalid and incomplete links fail closed rather than silently using an exa
     assert.ok(readSpot(search)?.error, search);
   }
 });
+test('detailed river links preserve profiles instead of silently replacing them with uniform ranges', () => {
+  const t = exampleTable(); t.street = 3; t.toCall = 0; t.board = ['Qh', '8c', '2s', '7d', 'Jd'];
+  t.players = [{ ...t.players[0], style: 'Tight', preflop: 'raised', action: 'checked' }];
+  const restored = readSpot(new URL(spotURL(t, 'https://river.example')).search);
+  assert.ok(restored?.table); assert.equal(restored.table.players[0].range, undefined);
+  assert.equal(restored.table.players[0].style, 'Tight');
+  assert.equal(analyze(restored.table, 100, seeded(4)).equity, analyze(t, 100, seeded(4)).equity);
+});
 test('daily hands are deterministic, legal and reproducibly analyzed across refreshes', () => {
   const a = dailySpots('2026-12-16'), b = dailySpots('2026-12-16');
   assert.equal(a.length, 5); assert.deepEqual(a, b);

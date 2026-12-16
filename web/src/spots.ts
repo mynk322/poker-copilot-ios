@@ -63,7 +63,7 @@ export function readSpot(search: string): SharedSpot | null {
       table.players = players.map((v, i) => ({ id: `spot-${i}`, name: `Player ${i + 1}`,
         style: v.style ?? 'Unknown', stack: v.stack ?? stack, active: v.isInHand ?? true,
         preflop: v.preflopAction ?? undefined, action: v.streetAction ?? undefined,
-        committed: v.committed ?? undefined, range: v.range ?? (street === 3 ? '*' : undefined) }));
+        committed: v.committed ?? undefined, range: v.range ?? undefined }));
     }
     if (!validTable(table)) throw new Error('This link contains invalid or duplicate cards or table context.');
     const error = tableError(table);
