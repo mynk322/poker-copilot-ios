@@ -21,7 +21,7 @@ test('shared spots default to the public Pages URL', () => {
   const spot = readSpot(core);
   assert.ok(spot?.table);
   const url = new URL(spotURL(spot.table));
-  assert.equal(url.origin + url.pathname, 'https://mynk322.github.io/poker-copilot-ios/');
+  assert.equal(url.origin + url.pathname, 'https://river.mynk322.in/');
   for (const [name, value] of new URLSearchParams(core)) assert.equal(url.searchParams.get(name), value);
 });
 test('all streets round-trip and future cards and private names never leave the browser', () => {

@@ -5,3 +5,5 @@ dist/
 public/ocr/
 public/recognition/runtime.wasm.*
 .releases/
+.vercel
+.env*
