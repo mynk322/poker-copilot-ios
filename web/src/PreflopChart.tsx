@@ -30,12 +30,15 @@ export function PreflopChart() {
     if (!cell) return;
     cell.focus({ preventScroll: true });
     cell.scrollIntoView({ block, inline: 'nearest' });
-    // Native focus scrolling does not account for the sticky selection summary.
+    // Native scrolling ignores the summary above and fixed phone navigation below.
     const summary = selectionSummary.current;
-    if (summary?.offsetHeight) {
-      const gap = cell.getBoundingClientRect().top - summary.getBoundingClientRect().bottom - 8;
-      if (gap < 0) window.scrollBy(0, gap);
-    }
+    const navigation = document.querySelector<HTMLElement>('.mobile-nav');
+    const visibleTop = summary?.offsetHeight ? Math.max(8, summary.getBoundingClientRect().bottom + 8) : 8;
+    const visibleBottom = (navigation?.offsetHeight ? navigation.getBoundingClientRect().top : window.innerHeight) - 8;
+    const rect = cell.getBoundingClientRect();
+    const offset = rect.top < visibleTop ? rect.top - visibleTop
+      : rect.bottom > visibleBottom ? rect.bottom - visibleBottom : 0;
+    if (offset) window.scrollBy(0, offset);
   };
 
   const navigate = (event: KeyboardEvent<HTMLButtonElement>, index: number) => {
