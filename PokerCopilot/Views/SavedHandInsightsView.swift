@@ -138,6 +138,7 @@ struct PerformanceBreakdownCard: View {
                     VStack(alignment: .leading, spacing: 7) {
                         Eyebrow(text: "Your game, a little clearer")
                         Text("Performance &\nLeak Breakdown").font(.system(size: 25, design: .serif)).foregroundStyle(Palette.ink)
+                            .lineLimit(nil).fixedSize(horizontal: false, vertical: true)
                     }
                     Spacer(minLength: 0)
                     Image(systemName: "chart.bar.xaxis").font(.title2).foregroundStyle(Palette.gold).padding(.top, 6)
@@ -211,7 +212,7 @@ struct PerformanceBreakdownCard: View {
         VStack(alignment: .leading, spacing: 4) {
             Text(rateText(rate)).font(.system(size: 28, weight: .medium, design: .rounded)).foregroundStyle(Palette.green)
             Text(title).font(.caption.weight(.semibold)).foregroundStyle(Palette.ink)
-            Text("\(count) hands").font(.caption2).foregroundStyle(Palette.muted)
+            Text("\(count) \(count == 1 ? "hand" : "hands")").font(.caption2).foregroundStyle(Palette.muted)
         }.frame(maxWidth: .infinity, alignment: .leading)
     }
 }
