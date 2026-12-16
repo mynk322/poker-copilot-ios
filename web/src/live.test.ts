@@ -129,6 +129,21 @@ test("live tables are valid advisor input and persist", () => {
   assert.ok(validLive(JSON.parse(JSON.stringify(h))));
 });
 
+test("a mistaken buy-in can be removed, but never below the chips actually held", async () => {
+  const { rebuy, removeBuyIn, canRemoveBuyIn } = await import("./live");
+  let h = startHand({ ...config, players: 3 }, 0);
+  assert.equal(canRemoveBuyIn(h, 0), false, "the first buy-in can't be removed");
+  h = rebuy(h, 0);
+  assert.equal(canRemoveBuyIn(h, 0), true);
+  h = removeBuyIn(h, 0);
+  assert.equal(h.seats[0].buyIns, 1);
+  assert.equal(h.seats[0].stack, 200, "button posts nothing three-handed");
+  h = rebuy(h, 0);
+  h.seats[0].stack = 150; // lost chips since the rebuy
+  assert.equal(canRemoveBuyIn(h, 0), false);
+  assert.equal(removeBuyIn(h, 0), h);
+});
+
 test("a second buy-in adds chips and is counted; busted seats rebuy on the next hand", async () => {
   const { rebuy, net } = await import("./live");
   let h = startHand({ ...config, players: 3 }, 0);

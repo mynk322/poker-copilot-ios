@@ -12,6 +12,7 @@ import {
   LoaderCircle,
   Pencil,
   Plus,
+  Minus,
   RotateCcw,
   Settings2,
   SkipForward,
@@ -19,6 +20,8 @@ import {
   Undo2,
 } from "lucide-react";
 import { Modal, PlayingCard } from "./components";
+import { luckLine, luckTable, summarise, winnersFromCards } from "./luck";
+import type { LuckRow } from "./luck";
 import { Chip, ChipStack, DealerButton, HowCalculated, Sprites, Tips, tipsFor } from "./Insights";
 import { GLOSSARY, Term } from "./glossary";
 import {
@@ -36,6 +39,9 @@ import {
   nextDefault,
   pot,
   rebuy,
+  removeBuyIn,
+  canRemoveBuyIn,
+  carrySession,
   positionOf,
   positionsFor,
   settle,
@@ -86,6 +92,14 @@ function friendlyError(error: string) {
     return `There’s been a lot of re-raising. ${names(/ranges for (.+?) in/)} likely holds a narrow, strong range that River can’t infer from style alone.`;
   return error;
 }
+const STYLE_HINTS: Record<Style, string> = {
+  Unknown: "No read yet. River assumes an average player.",
+  Newbie: "Brand new: plays any ace, pair, picture cards or suited hand, calls a lot, rarely raises or bluffs. Bet your good hands; don’t bluff them.",
+  Recreational: "Plays for fun: many hands, lots of calling, not many raises.",
+  Regular: "Solid, thinking player: fairly few hands, mostly raises.",
+  Tight: "Plays very few hands. When they bet, they usually have it.",
+  Aggressive: "Bets and raises a lot, including bluffs.",
+};
 const reduced = () => typeof matchMedia !== "undefined" && matchMedia("(prefers-reduced-motion: reduce)").matches;
 const r2 = (n: number) => Math.round(n * 100) / 100;
 
@@ -258,7 +272,7 @@ export function SetupWizard({
     setStep(next);
   };
   const begin = (hero: Card[]) => {
-    const h = startHand(config, dealer % count, [hero[0] ?? null, hero[1] ?? null], seats.length === count ? seats : newSeats(config, seats), mode === "next" && live ? live.handNo + 1 : 1);
+    const h = startHand(config, dealer % count, [hero[0] ?? null, hero[1] ?? null], seats.length === count ? seats : newSeats(config, seats), mode === "next" && live ? live.handNo + 1 : 1, mode === "next" && live ? carrySession(live) : []);
     onStart(h);
   };
   const titles = ["Set the table", "Where are you sitting?", "Your cards"];
@@ -691,6 +705,7 @@ export function LiveTableView({
   onSave,
   hidden,
   onHide,
+  notify,
 }: {
   h: LiveHand;
   onLive: (h: LiveHand) => void;
@@ -706,8 +721,22 @@ export function LiveTableView({
   onSave: () => void;
   hidden: boolean;
   onHide: (v: boolean) => void;
+  notify: (text: string, withUndo?: boolean) => void;
 }) {
   const money = makeMoney(h.config.currency);
+  const [buyInFor, setBuyInFor] = useState<number | null>(null);
+  const [showFor, setShowFor] = useState<number | null>(null);
+  const lastHand = useMemo(() => (h.stage === "over" ? summarise(h, h.shown ?? [], h.heroEq) : null), [h]);
+  const luckRows = useMemo(() => luckTable([...(h.session ?? []), ...(lastHand ? [lastHand] : [])], h.seats.length), [h.session, lastHand, h.seats.length]);
+  const who = (i: number) => (i === heroSeat ? "You" : h.seats[i].name);
+  const addBuyIn = (i: number) => {
+    onLive(rebuy(h, i));
+    notify(`${who(i)} bought in again (+${money(h.config.buyIn)}).`, true);
+  };
+  const dropBuyIn = (i: number) => {
+    onLive(removeBuyIn(h, i));
+    notify(`Removed ${i === heroSeat ? "your" : `${who(i)}’s`} last buy-in (−${money(h.config.buyIn)}).`, true);
+  };
   const [sizing, setSizing] = useState(false);
   const [boardDraft, setBoardDraft] = useState<Card[]>([]);
   const [winners, setWinners] = useState<number[]>([]);
@@ -720,6 +749,14 @@ export function LiveTableView({
     setBoardDraft([]);
     setWinners([]);
   }, [turnKey]);
+  const shownKey = JSON.stringify(h.shown ?? null);
+  useEffect(() => {
+    if (h.stage !== "showdown") return;
+    const shown = h.seats.map((_, i) => (i === heroSeat ? (h.hero.every(Boolean) ? (h.hero as Card[]) : null) : h.shown?.[i] ?? null));
+    const auto = winnersFromCards(h, shown);
+    if (auto) setWinners(auto);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [shownKey, h.stage]);
   useEffect(() => {
     // Keep the controls for this turn on screen (phones stack the dock under the table).
     const id = window.setTimeout(() => {
@@ -741,7 +778,12 @@ export function LiveTableView({
   const heroCardsKnown = h.hero.every(Boolean);
   const visibleBoard = h.board.slice(0, [0, 3, 4, 5][h.street]).filter((c): c is Card => !!c);
   const made = heroCardsKnown ? describeHand(h.hero as Card[], visibleBoard) : "";
-  const record = (kind: "fold" | "check" | "call" | "raise", to?: number) => onLive(act(h, kind, to));
+  const record = (kind: "fold" | "check" | "call" | "raise", to?: number) => {
+    const next = act(h, kind, to);
+    // Remember River's win chance at the hero's last decision, for the luck meter.
+    if (next !== h && heroTurn && result && !loading) next.heroEq = result.equity;
+    onLive(next);
+  };
   const contenders = h.seats.flatMap((s, i) => (s.folded ? [] : [i]));
   const runout = h.stage === "deal" && h.seats.filter((s) => !s.folded && s.stack > 0).length <= 1;
 
@@ -885,7 +927,23 @@ export function LiveTableView({
           <Term k="showdown">SHOWDOWN</Term>
         </p>
         <h2>Who won the pot?</h2>
-        <p className="dock-sub">Pick one winner, or several if they split it.</p>
+        <p className="dock-sub">
+          Optional: tap what each player showed. River then picks the winner and tracks who’s been lucky.
+        </p>
+        <div className="shown-grid">
+          {contenders.map((i) => {
+            const cards = i === heroSeat ? (h.hero.every(Boolean) ? (h.hero as Card[]) : null) : h.shown?.[i] ?? null;
+            return (
+              <button type="button" key={i} className={`shown ${cards ? "has" : ""}`} onClick={() => setShowFor(i)} aria-label={`${i === heroSeat ? "My" : `${h.seats[i].name}’s`} cards: ${cards ? cards.join(" ") : "not shown"}. Edit`}>
+                <span className="shown-name">{i === heroSeat ? "Me" : h.seats[i].name}</span>
+                <span className="shown-cards">
+                  {cards ? (hidden && i === heroSeat ? <><CardBack small /><CardBack small /></> : cards.map((c) => <span key={c} className="mini-card">{c[0] === "T" ? "10" : c[0]}<i className={"hd".includes(c[1]) ? "red" : ""}>{SYMBOLS[c[1]]}</i></span>)) : <span className="shown-add"><Plus size={14} /> cards</span>}
+                </span>
+              </button>
+            );
+          })}
+        </div>
+        <p className="dock-sub">Winner (pick several for a split pot):</p>
         <div className="winner-grid">
           {contenders.map((i) => (
             <button
@@ -900,7 +958,7 @@ export function LiveTableView({
             </button>
           ))}
         </div>
-        <button type="button" className="primary-button full-width" disabled={!winners.length} onClick={() => onLive(settle(h, winners))}>
+        <button type="button" className="primary-button full-width big" disabled={!winners.length} onClick={() => onLive(settle(h, winners))}>
           {winners.length > 1 ? "Split" : "Award"} {money(pot(h))} <Crown size={16} />
         </button>
       </>
@@ -915,6 +973,7 @@ export function LiveTableView({
           <Crown size={26} /> {names.join(" & ") || "Pot awarded"} {names.length === 1 && names[0] !== "You" ? "wins" : "win"}{" "}
           {money(won.reduce((s, i) => s + (h.payouts?.[i] ?? 0), 0))}
         </h2>
+        {lastHand && luckLine(lastHand, money) && <p className="luck-line">{luckLine(lastHand, money)}</p>}
         {h.seats.some((s) => s.stack === 0) && (
           <div className="busted">
             <p className="dock-sub">
@@ -924,7 +983,7 @@ export function LiveTableView({
               {h.seats.flatMap((s, i) =>
                 s.stack === 0
                   ? [
-                      <button type="button" key={s.id} className="pill wide" onClick={() => onLive(rebuy(h, i))}>
+                      <button type="button" key={s.id} className="pill wide rebuy-pill" onClick={() => addBuyIn(i)}>
                         <Plus size={14} /> {i === heroSeat ? "Me" : s.name}
                       </button>,
                     ]
@@ -1013,16 +1072,19 @@ export function LiveTableView({
                 </b>
               </span>
             </div>
-            <button type="button" className="rebuy-btn" onClick={() => onLive(rebuy(h, heroSeat))} aria-label={`Add a buy-in of ${money(h.config.buyIn)} for me`}>
+            <div className="hero-actions">
+            <button type="button" className="rebuy-btn" onClick={() => setBuyInFor(heroSeat)} aria-label="My buy-ins">
               <Plus size={16} />
               <span>Buy-in</span>
             </button>
             <button type="button" className="hide-toggle" onClick={() => onHide(!hidden)} aria-label={hidden ? "Show my cards" : "Hide my cards"}>
               {hidden ? <Eye size={19} /> : <EyeOff size={19} />}
             </button>
+            </div>
           </div>
         </section>
       </div>
+      <LuckMeter rows={luckRows} money={money} />
       <details className="hand-log">
         <summary>
           Hand history <span>{h.log.filter((a) => a.kind !== "post").length} actions</span>
@@ -1047,9 +1109,13 @@ export function LiveTableView({
           buyIn={h.config.buyIn}
           result={net(h, seatEdit)}
           onRebuy={() => {
-            onLive(rebuy(h, seatEdit));
+            addBuyIn(seatEdit);
             setSeatEdit(null);
           }}
+          onRemoveBuyIn={canRemoveBuyIn(h, seatEdit) ? () => {
+            dropBuyIn(seatEdit);
+            setSeatEdit(null);
+          } : null}
           money={money}
           onClose={() => setSeatEdit(null)}
           onSave={(patch) => {
@@ -1059,6 +1125,52 @@ export function LiveTableView({
             setSeatEdit(null);
           }}
         />
+      )}
+      {showFor !== null && (
+        <Modal title={showFor === heroSeat ? "Your cards" : `${h.seats[showFor].name} showed…`} eyebrow="SHOWDOWN" onClose={() => setShowFor(null)}>
+          <ShownEditor
+            initial={showFor === heroSeat ? h.hero.filter((c): c is Card => !!c) : h.shown?.[showFor] ?? []}
+            used={new Set<Card>([...h.board.filter((c): c is Card => !!c), ...(showFor === heroSeat ? [] : h.hero.filter((c): c is Card => !!c)), ...(h.shown ?? []).flatMap((x, j) => (j === showFor || !x ? [] : x))])}
+            onDone={(cards) => {
+              const next = structuredClone(h);
+              if (showFor === heroSeat) next.hero = [cards[0] ?? null, cards[1] ?? null];
+              else {
+                next.shown = next.shown ?? h.seats.map(() => null);
+                next.shown[showFor] = cards.length === 2 ? cards : null;
+              }
+              onLive(next);
+              setShowFor(null);
+            }}
+          />
+        </Modal>
+      )}
+      {buyInFor !== null && (
+        <Modal title={buyInFor === heroSeat ? "Your buy-ins" : `${who(buyInFor)}’s buy-ins`} eyebrow="BUY-INS" onClose={() => setBuyInFor(null)}>
+          <div className="wizard-body">
+            <p className="dock-sub">
+              {h.seats[buyInFor].buyIns ?? 1} <Term k="buyIn">buy-in</Term>
+              {(h.seats[buyInFor].buyIns ?? 1) > 1 ? "s" : ""} so far ({money((h.seats[buyInFor].buyIns ?? 1) * h.config.buyIn)}), now {money(h.seats[buyInFor].stack)} in chips. Result{" "}
+              <b className={net(h, buyInFor) >= 0 ? "up" : "down"}>
+                {net(h, buyInFor) >= 0 ? "+" : "−"}
+                {money(Math.abs(net(h, buyInFor)))}
+              </b>
+              .
+            </p>
+            <div className="modal-actions buyin-actions">
+              {canRemoveBuyIn(h, buyInFor) && (
+                <button type="button" className="secondary-button" onClick={() => { dropBuyIn(buyInFor); setBuyInFor(null); }}>
+                  <Minus size={15} /> Remove last ({money(h.config.buyIn)})
+                </button>
+              )}
+              <button type="button" className="secondary-button" onClick={() => setBuyInFor(null)}>
+                Cancel
+              </button>
+              <button type="button" className="primary-button" onClick={() => { addBuyIn(buyInFor); setBuyInFor(null); }}>
+                <Plus size={15} /> Add {money(h.config.buyIn)}
+              </button>
+            </div>
+          </div>
+        </Modal>
       )}
       {heroCards && (
         <Modal title="Your cards" eyebrow="HOLE CARDS" onClose={() => setHeroCards(false)}>
@@ -1072,6 +1184,62 @@ export function LiveTableView({
         </Modal>
       )}
     </div>
+  );
+}
+
+function ShownEditor({ initial, used, onDone }: { initial: Card[]; used: Set<Card>; onDone: (c: Card[]) => void }) {
+  const [cards, setCards] = useState<Card[]>(initial);
+  return (
+    <>
+      <CardPicker count={2} value={cards} used={used} onChange={setCards} onDone={onDone} />
+      <div className="modal-actions">
+        <button type="button" className="secondary-button" onClick={() => onDone([])}>
+          Didn’t show
+        </button>
+        <button type="button" className="primary-button" disabled={cards.length !== 2} onClick={() => onDone(cards)}>
+          <Check size={16} /> Use these cards
+        </button>
+      </div>
+    </>
+  );
+}
+
+function LuckMeter({ rows, money }: { rows: LuckRow[]; money: (n: number) => string }) {
+  if (!rows.length) return null;
+  const max = Math.max(1, ...rows.map((r) => Math.abs(r.luck)));
+  const luckiest = rows[0];
+  const unluckiest = rows[rows.length - 1];
+  return (
+    <details className="luck">
+      <summary>
+        Luck meter <span>{rows.reduce((s, r) => s + r.showdowns, 0)} showdown results</span>
+      </summary>
+      <p className="luck-head">
+        {rows.length > 1 && luckiest.luck > 0 && <>Luckiest: <b>{luckiest.name}</b> (+{money(Math.round(luckiest.luck))}). </>}
+        {rows.length > 1 && unluckiest.luck < 0 && <>Unluckiest: <b>{unluckiest.name}</b> (−{money(Math.round(-unluckiest.luck))}).</>}
+      </p>
+      <div className="luck-rows">
+        {rows.map((r) => (
+          <div className="luck-row" key={r.seat}>
+            <span className="luck-name">{r.name}{r.estimated ? "*" : ""}</span>
+            <span className="luck-bar">
+              <i className={r.luck >= 0 ? "luck-up" : "luck-down"} style={{ width: `${(Math.abs(r.luck) / max) * 50}%` }} />
+            </span>
+            <b className={r.luck >= 0 ? "up" : "down"}>
+              {r.luck >= 0 ? "+" : "−"}
+              {money(Math.round(Math.abs(r.luck)))}
+            </b>
+            <small>
+              {r.showdowns} shown · {r.suckouts} lucky win{r.suckouts === 1 ? "" : "s"} · {r.badBeats} bad beat{r.badBeats === 1 ? "" : "s"}
+            </small>
+          </div>
+        ))}
+      </div>
+      <p className="luck-note">
+        Luck = chips actually won − chips expected from each player’s <Term k="equity">win chance</Term> when the last chips went in. Getting your money in ahead and losing counts as bad luck. Hands only count once the cards are known (tap what players showed at showdown).
+        {rows.some((r) => r.estimated) && " * includes your own hands estimated against River’s assumed ranges when nobody else showed."}
+      </p>
+    </details>
   );
 }
 
@@ -1099,12 +1267,14 @@ function SeatEditor({
   buyIn,
   result,
   onRebuy,
+  onRemoveBuyIn,
 }: {
   seat: LiveSeat;
   label: string;
   buyIn: number;
   result: number;
   onRebuy: () => void;
+  onRemoveBuyIn: (() => void) | null;
   money: (n: number) => string;
   onClose: () => void;
   onSave: (patch: Partial<LiveSeat>) => void;
@@ -1136,6 +1306,9 @@ function SeatEditor({
               </button>
             ))}
           </div>
+          <p className="wizard-note small" key={style}>
+            {STYLE_HINTS[style]}
+          </p>
         </fieldset>
         <label className="wlabel">
           <span>
@@ -1148,9 +1321,16 @@ function SeatEditor({
             <Term k="rebuy">Buy-ins</Term>: <b>{seat.buyIns ?? 1}</b> ({money((seat.buyIns ?? 1) * buyIn)}) · result{" "}
             <b className={result >= 0 ? "up" : "down"}>{result >= 0 ? "+" : "−"}{money(Math.abs(result))}</b>
           </p>
-          <button type="button" className="secondary-button" onClick={onRebuy}>
-            <Plus size={15} /> Add a buy-in ({money(buyIn)})
-          </button>
+          <div className="rebuy-actions">
+            <button type="button" className="secondary-button" onClick={onRebuy}>
+              <Plus size={15} /> Add a buy-in ({money(buyIn)})
+            </button>
+            {onRemoveBuyIn && (
+              <button type="button" className="text-button" onClick={onRemoveBuyIn}>
+                <Minus size={15} /> Remove last buy-in
+              </button>
+            )}
+          </div>
         </div>
         <div className="modal-actions">
           <button type="button" className="secondary-button" onClick={onClose}>

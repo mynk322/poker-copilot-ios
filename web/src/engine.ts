@@ -51,6 +51,42 @@ function record(t: Tally, weight: number, share: number, heroScore: number, next
     t.next.set(nextCard, x);
   }
 }
+/**
+ * Two opponents on the turn or river: every runout × every non-overlapping pair of their
+ * hands, weighted w1·w2 (the same joint distribution the simulation samples).
+ */
+function enumerate2(hero: number[], board: number[], A: { a: number; b: number; weight: number }[], B: { a: number; b: number; weight: number }[], available: number[]): Tally {
+  const t = tally();
+  const runouts = board.length === 5 ? [[]] : available.map((c) => [c]);
+  for (const r of runouts) {
+    const full = [...board, ...r];
+    const mine = evaluate([...hero, ...full]);
+    const hit = (c: { a: number; b: number }) => r.includes(c.a) || r.includes(c.b);
+    const sa = A.filter((c) => !hit(c)).map((c) => ({ ...c, s: evaluate([c.a, c.b, ...full]) }));
+    const sb = B.filter((c) => !hit(c)).map((c) => ({ ...c, s: evaluate([c.a, c.b, ...full]) }));
+    let n = 0, eq = 0, win = 0, tie = 0;
+    for (const x of sa) {
+      for (const y of sb) {
+        if (x.a === y.a || x.a === y.b || x.b === y.a || x.b === y.b) continue;
+        const w = x.weight * y.weight;
+        n += w;
+        if (x.s > mine || y.s > mine) continue;
+        const shared = 1 + (x.s === mine ? 1 : 0) + (y.s === mine ? 1 : 0);
+        eq += w / shared;
+        if (shared === 1) win += w;
+        else tie += w;
+      }
+    }
+    if (!n) continue;
+    t.n += n;
+    t.eq += eq;
+    t.win += win;
+    t.tie += tie;
+    t.cats[Math.floor(mine / 15 ** 5)] += n;
+    if (r.length) t.next.set(r[0], { eq, n });
+  }
+  return t;
+}
 /** Every turn/river completion against every weighted opponent hand: exact for one opponent. */
 function enumerate(hero: number[], board: number[], combos: { a: number; b: number; weight: number }[], available: number[]): Tally {
   const t = tally();
@@ -126,9 +162,11 @@ export function analyze(
   let runoutCount = 0;
   const comboCount = samplers.reduce((sum, x) => sum + x.combos.length, 0);
   const exactCost = samplers.length === 1 ? samplers[0].combos.length * (board.length === 5 ? 1 : board.length === 4 ? 46 : board.length === 3 ? 1081 : Infinity) : Infinity;
-  const exact = samplers.length === 1 && (board.length === 5 || (precise && exactCost <= 1.6e6));
+  const pairCost = samplers.length === 2 ? samplers[0].combos.length * samplers[1].combos.length * (board.length === 5 ? 1 : board.length === 4 ? 46 : Infinity) : Infinity;
+  const exactTwo = precise && pairCost <= 9e7;
+  const exact = (samplers.length === 1 && (board.length === 5 || (precise && exactCost <= 1.6e6))) || exactTwo;
   if (exact) {
-    t = enumerate(hero, board, samplers[0].combos, available);
+    t = exactTwo ? enumerate2(hero, board, samplers[0].combos, samplers[1].combos, available) : enumerate(hero, board, samplers[0].combos, available);
     method = "exact";
     runoutCount = board.length === 5 ? 1 : board.length === 4 ? available.length : (available.length * (available.length - 1)) / 2;
     completed = t.n;
@@ -218,10 +256,10 @@ export function analyze(
     equity,
     win: wins / completed,
     tie: ties / completed,
-    trials: exact ? samplers[0].combos.length : completed,
+    trials: exact ? samplers.reduce((x, s) => x * s.combos.length, 1) : completed,
     breakdown: {
       method,
-      samples: Math.round(exact ? samplers[0].combos.length * Math.max(1, runoutCount) : completed),
+      samples: Math.round(exact ? samplers.reduce((x, s) => x * s.combos.length, 1) * Math.max(1, runoutCount) : completed),
       runouts: runoutCount,
       combos: comboCount,
       margin: exact ? 0 : 1.96 * Math.sqrt(Math.max(equity * (1 - equity), 1e-4) / completed),

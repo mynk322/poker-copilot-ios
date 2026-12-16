@@ -512,3 +512,41 @@ button:not(:disabled):active { transform: scale(0.97); }
 }
 .card-back-btn { padding: 0; line-height: 0; border-radius: 9px; }
 .peek { display: flex; align-items: center; justify-content: center; gap: 8px; min-height: 48px; border-radius: 14px; background: #f6f1e2; color: #7b5c19; font-size: 15px; font-weight: 600; }
+.toast-undo { font-weight: 700; color: var(--gold); padding: 4px 10px; border-radius: 999px; background: #ffffff14; margin-left: 4px; }
+.rebuy-actions { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.buyin-actions { display: flex; flex-wrap: wrap; gap: 8px; justify-content: flex-end; }
+.hero-actions { display: flex; gap: 8px; align-items: center; }
+@media (max-width: 680px) {
+  .hero-bar { gap: 12px; padding: 12px 14px; }
+  .hero-actions { flex-direction: column; gap: 6px; }
+  .rebuy-btn, .hide-toggle { min-width: 44px; width: 44px; min-height: 44px; height: 44px; border-radius: 50%; }
+  .hero-info > span { white-space: nowrap; }
+}
+/* ---------- showdown cards + luck meter ---------- */
+.pill.on:not(:disabled), .pill.on:hover:not(:disabled) { background: var(--accent); color: var(--accent-fg); }
+.shown-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); gap: 8px; }
+.shown { display: flex; flex-direction: column; align-items: flex-start; gap: 6px; padding: 12px 14px; border-radius: 16px; background: #f1f2ea; border: 1px dashed #cfd5c3; text-align: left; }
+.shown.has { border-style: solid; border-color: #d9dccf; background: var(--surface); }
+.shown-name { font-size: 15px; font-weight: 650; }
+.shown-cards { display: flex; gap: 4px; min-height: 40px; align-items: center; }
+.shown-add { display: inline-flex; align-items: center; gap: 4px; font-size: 14px; color: var(--accent); font-weight: 600; }
+.mini-card { display: inline-flex; align-items: center; gap: 1px; padding: 6px 8px; border-radius: 7px; background: #fffdf7; border: 1px solid #dedfd3; font: 20px/1 var(--serif); color: var(--accent); animation: deal var(--mid) var(--ease-out) backwards; }
+.mini-card i { font-style: normal; font-size: 16px; }
+.mini-card i.red { color: var(--red); }
+.luck-line { font-size: 16px; line-height: 1.5; padding: 12px 14px; border-radius: 14px; background: #f6f1e2; border: 1px solid #ece2c4; animation: rise var(--mid) var(--ease-out) backwards; }
+.luck { font-size: 14px; color: var(--text-muted); border-top: 1px solid var(--border); padding-top: 12px; }
+.luck summary { cursor: pointer; font-weight: 600; color: var(--text); font-size: 15px; }
+.luck summary span { font-weight: 400; color: var(--text-muted); margin-left: 6px; }
+.luck-head { margin: 10px 0 6px; color: var(--text); font-size: 15px; }
+.luck-rows { display: flex; flex-direction: column; gap: 8px; }
+.luck-row { display: grid; grid-template-columns: 110px 1fr 80px; grid-template-rows: auto auto; gap: 2px 10px; align-items: center; }
+.luck-name { font-weight: 600; color: var(--text); font-size: 14px; }
+.luck-bar { position: relative; height: 12px; border-radius: 99px; background: #eceee3; }
+.luck-bar::after { content: ""; position: absolute; left: 50%; top: -3px; bottom: -3px; width: 2px; background: #c8ccbd; }
+.luck-bar i { position: absolute; top: 0; bottom: 0; border-radius: 99px; animation: fill 600ms var(--ease-out) backwards; }
+.luck-bar i.luck-up { left: 50%; background: linear-gradient(90deg, var(--gold), #2f7d55); }
+.luck-bar i.luck-down { right: 50%; background: linear-gradient(270deg, var(--gold), var(--red)); }
+.luck-row b { text-align: right; font-size: 15px; }
+.luck-row small { grid-column: 1 / -1; font-size: 12px; }
+.luck-note { font-size: 12.5px; line-height: 1.55; margin-top: 10px; }
+@media (max-width: 680px) { .luck-row { grid-template-columns: 84px 1fr 64px; } }

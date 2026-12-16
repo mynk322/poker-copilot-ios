@@ -2,6 +2,8 @@
 // Seat 0 is always the hero; seats run clockwise, matching TableState.players order.
 import { CURRENCIES, STYLES, localId, seatPosition } from "./types";
 import type { Card, Player, Style, TableState } from "./types";
+import { summarise } from "./luck";
+import type { SessionHand } from "./luck";
 
 export type ActionKind = "post" | "fold" | "check" | "call" | "bet" | "raise";
 export interface LiveSeat {
@@ -46,6 +48,9 @@ export interface LiveHand {
   log: LiveAction[];
   winners?: number[];
   payouts?: number[];
+  shown?: (Card[] | null)[]; // cards opponents showed at showdown (optional)
+  heroEq?: number; // River's win chance at the hero's last decision this hand
+  session?: SessionHand[]; // finished hands this game, for the luck meter
 }
 
 const round = (n: number) => Math.round(n * 100) / 100;
@@ -134,6 +139,7 @@ export function startHand(
   hero: (Card | null)[] = [null, null],
   seats: LiveSeat[] = newSeats(config),
   handNo = 1,
+  session: SessionHand[] = [],
 ): LiveHand {
   const h: LiveHand = {
     v: 1,
@@ -150,6 +156,7 @@ export function startHand(
     lastRaise: config.bigBlind,
     stage: "betting",
     log: [],
+    session,
   };
   const { sb, bb } = blindSeats(n(h), h.dealer);
   post(h, sb, config.smallBlind);
@@ -289,7 +296,7 @@ export function settle(prev: LiveHand, winners: number[]): LiveHand {
 
 export function nextHand(prev: LiveHand, hero: (Card | null)[] = [null, null]): LiveHand {
   // An unfinished hand keeps chips where they are; nothing is awarded on a guess.
-  return startHand(prev.config, (prev.dealer + 1) % n(prev), hero, prev.seats, prev.handNo + 1);
+  return startHand(prev.config, (prev.dealer + 1) % n(prev), hero, prev.seats, prev.handNo + 1, carrySession(prev));
 }
 
 // ---- advisor bridge -------------------------------------------------------
@@ -373,6 +380,7 @@ export function validLive(x: unknown): x is LiveHand {
     Number.isInteger(h.dealer) && h.dealer >= 0 && h.dealer < h.seats.length &&
     ["betting", "deal", "showdown", "over"].includes(h.stage) &&
     Array.isArray(h.log) &&
+    (h.session === undefined || (Array.isArray(h.session) && h.session.every((x) => x && Array.isArray(x.payouts) && Array.isArray(x.equity) && Array.isArray(x.contenders)))) &&
     !!h.config && amount(h.config.smallBlind) && amount(h.config.bigBlind) && h.config.bigBlind > 0 && amount(h.config.buyIn) &&
     (CURRENCIES as readonly string[]).includes(h.config.currency)
   );
@@ -419,9 +427,25 @@ export function rebuy(prev: LiveHand, seat: number, amount = prev.config.buyIn):
   if (h.stage === "betting" && h.toAct === null) advance(h, h.dealer);
   return h;
 }
+/** Undo a mistaken buy-in: only when they still have those chips. */
+export const canRemoveBuyIn = (h: LiveHand, seat: number) => (h.seats[seat].buyIns ?? 1) > 1 && h.seats[seat].stack >= h.config.buyIn - 1e-9;
+export function removeBuyIn(prev: LiveHand, seat: number): LiveHand {
+  if (!canRemoveBuyIn(prev, seat)) return prev;
+  const h = cloneHand(prev);
+  const s = h.seats[seat];
+  s.stack = round(s.stack - h.config.buyIn);
+  s.buyIns = (s.buyIns ?? 1) - 1;
+  return h;
+}
 /** Chips won or lost this session: stack + chips in the pot now − everything bought in. */
 export const net = (h: LiveHand, seat: number) =>
   round(h.seats[seat].stack + (h.stage === "over" ? 0 : h.seats[seat].invested) - (h.seats[seat].buyIns ?? 1) * h.config.buyIn);
+
+/** The session so far, including the hand just finished (if it finished). */
+export function carrySession(prev: LiveHand): SessionHand[] {
+  const done = prev.stage === "over" ? [summarise(prev, prev.shown ?? [], prev.heroEq)] : [];
+  return [...(prev.session ?? []), ...done].slice(-300);
+}
 
 /** "Next": the default move for whoever is to act (check when free, otherwise fold). */
 export function nextDefault(prev: LiveHand): LiveHand {

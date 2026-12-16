@@ -530,6 +530,7 @@ export default function App() {
   const [refining, setRefining] = useState(false);
   const [analysisError, setAnalysisError] = useState("");
   const [toast, setToast] = useState("");
+  const [toastUndo, setToastUndo] = useState(false);
   const [storageError, setStorageError] = useState(false);
   const [live, setLive] = useState<LiveHand | null>(readLive);
   const [undoStack, setUndoStack] = useState<LiveHand[]>([]);
@@ -583,7 +584,7 @@ export default function App() {
     setHands(next);
   };
   useEffect(() => {
-    if (!toast) return;
+    if (!toast) { setToastUndo(false); return; }
     const id = setTimeout(() => setToast(""), 3500);
     return () => clearTimeout(id);
   }, [toast]);
@@ -753,6 +754,7 @@ export default function App() {
             onSave={save}
             hidden={hidden}
             onHide={hide}
+            notify={(text, withUndo = false) => { setToast(text); setToastUndo(withUndo); }}
           />
         ) : page === "table" ? (
           <>
@@ -996,6 +998,7 @@ export default function App() {
         <div className="toast" role="status">
           <CheckCheck size={18} />
           {toast}
+          {toastUndo && <button className="toast-undo" onClick={() => { setToastUndo(false); undo(); }}>Undo</button>}
           <button
             onClick={() => setToast("")}
             aria-label="Dismiss notification"

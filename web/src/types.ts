@@ -30,6 +30,7 @@ export const STREETS = ["Preflop", "Flop", "Turn", "River"] as const;
 export const BOARD_COUNT = [0, 3, 4, 5];
 export const STYLES = [
   "Unknown",
+  "Newbie",
   "Recreational",
   "Regular",
   "Tight",
