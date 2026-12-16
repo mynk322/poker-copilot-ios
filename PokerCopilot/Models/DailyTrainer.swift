@@ -118,7 +118,7 @@ struct TrainerSpot: Sendable {
     let state: GameState
     let seed: UInt64
     var street: String { [0: "Preflop", 3: "Flop", 4: "Turn", 5: "River"][state.board.count]! }
-    var raiseTo: Double { min(state.maximumRaiseTo, max(state.minimumRaiseTo, state.toCall * 2.5)) }
+    var raiseTo: Double { min(state.maximumRaiseTo, max(state.minimumRaiseTo, state.currentBet * 2.5)) }
     var opponent: String { state.opponents[0].profile.style.displayName }
 
     /// This drill compares a deliberately transparent showdown model, not the advisor's strategy heuristic.
@@ -153,7 +153,7 @@ struct TrainerSpot: Sendable {
         // Stable across launches and Swift's randomized Hasher, with new card/spot combinations each local day.
         let seed = day.utf8.reduce(UInt64(14695981039346656037)) { ($0 ^ UInt64($1)) &* 1099511628211 }
         let variants: [[(String, String, String, Double, Double, PokerEngine.PlayerStyle)]] = [
-            [("Facing an open", "AsKd", "", 7.5, 3, .tightAggressive), ("A premium decision", "QsQh", "", 7.5, 3, .looseAggressive), ("Choose your battles", "7s2d", "", 9.5, 4, .rock)],
+            [("Facing an open", "AsKd", "", 4.5, 3, .tightAggressive), ("A premium decision", "QsQh", "", 4.5, 3, .looseAggressive), ("Choose your battles", "7s2d", "", 5.5, 4, .rock)],
             [("One pair, one decision", "AsQd", "Qh8c2s", 16, 4, .looseAggressive), ("An overpair under pressure", "KsKh", "9d5c2s", 18, 6, .callingStation), ("No pair, no draw", "7s6d", "AhKc2s", 24, 12, .rock)],
             [("The price of a draw", "AsJs", "Ks7s2d", 20, 4, .tightAggressive), ("A draw with a price", "QsJs", "Ts9d2s", 24, 8, .looseAggressive), ("Protect your stack", "5s5h", "AcKd9s", 30, 20, .rock)],
             [("One card to come", "AsJs", "Ks7s2d4h", 24, 4, .tightAggressive), ("A set on the turn", "8s8h", "Kd8c2s3h", 30, 10, .callingStation), ("A thin turn decision", "QsJd", "Qh9c5sAh", 28, 12, .rock)],
@@ -167,11 +167,14 @@ struct TrainerSpot: Sendable {
             }
             let hero = cards(v.1)
             let board = cards(v.2)
-            let villain = Opponent(profile: PlayerProfile(style: v.5), position: .bigBlind,
+            // Preflop: button opens, small blind folds, hero responds from the big blind.
+            // Postflop: hero is on the button facing a big-blind lead.
+            let villain = Opponent(profile: PlayerProfile(style: v.5), position: board.isEmpty ? .button : .bigBlind,
                                    preflopAction: board.isEmpty ? .raised : .called,
                                    streetAction: board.isEmpty ? .none : .bet, stack: 100, committed: v.4)
             return TrainerSpot(title: v.0, state: GameState(hero: HoleCards(hero[0], hero[1]), board: board,
-                heroPosition: .button, opponents: [villain], pot: v.3, toCall: v.4, heroStack: 100,
+                heroPosition: board.isEmpty ? .bigBlind : .button, opponents: [villain], pot: v.3,
+                toCall: board.isEmpty ? v.4 - 1 : v.4, heroCommitted: board.isEmpty ? 1 : 0, heroStack: 100,
                 bigBlind: 1, tableSize: 6), seed: seed &+ UInt64(index))
         }
     }

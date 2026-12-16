@@ -99,6 +99,11 @@ struct TrainerRegression {
             for (index, dailySpot) in spots.enumerated() {
                 let s = dailySpot.state
                 precondition(s.board.count == [0, 3, 3, 4, 5][index])
+                if index == 0 {
+                    precondition(s.heroPosition == .bigBlind && s.heroCommitted == 1 && s.opponents[0].position == .button)
+                    precondition(s.opponents[0].preflopAction == .raised && s.toCall == s.opponents[0].committed - 1)
+                    precondition(s.pot == s.opponents[0].committed + 1.5, "Opening pot includes the open and both blinds")
+                }
                 precondition(Set(s.hero.cards + s.board).count == s.hero.cards.count + s.board.count)
                 precondition(s.toCall > 0 && s.canRaise && dailySpot.raiseTo >= s.minimumRaiseTo && dailySpot.raiseTo <= s.maximumRaiseTo)
                 precondition(dailySpot.raiseTo - s.toCall <= s.opponents[0].stack!)

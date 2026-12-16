@@ -106,7 +106,7 @@ struct DailyTrainerView: View {
     private func situation(_ spot: TrainerSpot) -> some View {
         VStack(alignment: .leading, spacing: 16) {
             Text(spot.title).font(.system(size: 31, design: .serif))
-            Text("\(spot.street) · You are on the button · 6-handed")
+            Text("\(spot.street) · You act from \(spot.state.heroPosition.phrase) · 6-handed")
                 .font(.caption).foregroundStyle(Palette.muted)
             VStack(spacing: 18) {
                 HStack {
@@ -133,7 +133,7 @@ struct DailyTrainerView: View {
                     }
                 }
             }.padding(20).background(Palette.green, in: RoundedRectangle(cornerRadius: 22))
-            Text("\(spot.opponent) opponent in the big blind \(spot.state.board.isEmpty ? "raises to" : "bets") \(TrainerSpot.bb(spot.state.toCall)) BB. It’s on you.")
+            Text("\(spot.opponent) opponent \(spot.state.board.isEmpty ? "on the button raises to" : "in the big blind bets") \(TrainerSpot.bb(spot.state.currentBet)) BB. It’s on you.")
                 .font(.subheadline).lineSpacing(3)
             HStack {
                 Label("\(TrainerSpot.bb(spot.state.toCall)) BB to call", systemImage: "circle.stack")
