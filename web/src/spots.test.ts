@@ -1,0 +1,122 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { analyze } from './engine';
+import { exampleTable } from './types';
+import { compareChoices, dailySpots, localDay, previousDay, readSpot, readTrainer, recommendedChoice, seeded, spotSeed, spotURL, trainerStats, writeTrainer, TRAINER_KEY } from './spots';
+import { validTable } from './storage';
+
+const core = '?spot=1&hero=AsKd&board=Kc8c8h&pot=24&call=8&stack=200&players=6&street=flop';
+test('iPhone core contract opens the exact hand with no stored state', () => {
+  const s = readSpot(core);
+  assert.ok(s?.table);
+  assert.deepEqual(s.table.hero, ['As', 'Kd']);
+  assert.deepEqual(s.table.board, ['Kc', '8c', '8h', null, null]);
+  assert.equal(s.table.pot, 24); assert.equal(s.table.toCall, 8); assert.equal(s.table.stack, 200);
+  assert.equal(s.table.street, 1); assert.equal(s.table.players.length, 5);
+  assert.equal(s.table.smallBlind, 1); assert.equal(s.table.bigBlind, 2);
+  assert.equal(readSpot('?hero=AsKd'), null);
+});
+test('all streets round-trip and future cards and private names never leave the browser', () => {
+  const t = exampleTable(); t.players[0].name = 'PRIVATE NAME';
+  t.board = ['Kc', '8c', '8h', '2d', '3s']; t.hero = ['As', 'Kd'];
+  for (const street of [0, 1, 2, 3]) {
+    t.street = street;
+    const url = new URL(spotURL(t, 'https://river.example/?old=private#saved'));
+    assert.equal(url.hash, ''); assert.equal(url.searchParams.get('old'), null);
+    assert.ok(!decodeURIComponent(url.href).includes('PRIVATE'));
+    const s = readSpot(url.search); assert.ok(s?.table); assert.equal(s.table.street, street);
+    assert.deepEqual(s.table.hero, t.hero);
+    assert.deepEqual(s.table.board.slice(0, [0, 3, 4, 5][street]), t.board.slice(0, [0, 3, 4, 5][street]));
+    assert.ok(s.table.board.slice([0, 3, 4, 5][street]).every(c => c === null));
+  }
+});
+test('native optional context preserves folded seats, styles, amounts, currency and actions', () => {
+  const p = new URLSearchParams(core);
+  p.set('sb', '.5'.replace('.', '0.')); p.set('bb', '1'); p.set('currency', 'EUR'); p.set('dealer', '2');
+  p.set('committed', '4'); p.set('aggressor', '1');
+  p.set('opponents', JSON.stringify(Array.from({ length: 5 }, (_, i) => ({
+    style: i === 0 ? 'Tight' : 'Unknown', stack: 100 + i, isInHand: i < 3,
+    preflopAction: 'called', streetAction: i === 0 ? 'bet' : 'checked', committed: i === 0 ? 12 : 0,
+  }))));
+  const s = readSpot(p.toString()); assert.ok(s?.table);
+  assert.equal(s.table.smallBlind, .5); assert.equal(s.table.currency, 'EUR'); assert.equal(s.table.aggressor, true);
+  assert.equal(s.table.dealer, 2); assert.equal(s.table.committed, 4);
+  assert.equal(s.table.players[0].style, 'Tight'); assert.equal(s.table.players[0].action, 'bet');
+  assert.equal(s.table.players[4].active, false); assert.equal(s.table.players[4].stack, 104);
+  const again = readSpot(new URL(spotURL(s.table, 'https://river.example')).search);
+  assert.deepEqual(again, s);
+});
+test('preflop accepts an omitted or empty board and core river discloses explicit uniform assumptions', () => {
+  for (const board of ['', '&board=']) {
+    const s = readSpot(`?spot=1&hero=AsKd&pot=9&call=4&stack=200&players=3&street=preflop${board}`);
+    assert.ok(s?.table); assert.deepEqual(s.table.board, Array(5).fill(null));
+  }
+  const river = readSpot(core.replace('Kc8c8h', 'Kc8c8h2d3s').replace('flop', 'river'));
+  assert.ok(river?.table); assert.ok(river.table.players.every(p => p.range === '*'));
+  assert.doesNotThrow(() => analyze(river.table, 20, seeded(1)));
+});
+test('invalid and incomplete links fail closed rather than silently using an example hand', () => {
+  for (const search of [core.replace('AsKd', 'AsAs'), core.replace('AsKd', 'KcKd'), core.replace('Kc8c8h', 'Kc8c'),
+    core.replace('pot=24', 'pot=NaN'), core.replace('call=8', 'call=25'), core.replace('stack=200', 'stack=0'),
+    core.replace('players=6', 'players=11'), core.replace('players=6', 'players=2.5'), `${core}&bb=0`,
+    `${core}&sb=3`, `${core}&aggressor=maybe`, `${core}&currency=BAD`, `${core}&dealer=8`,
+    `${core}&opponents=${encodeURIComponent('{}')}`, `${core}&opponents=${encodeURIComponent('[null]')}`]) {
+    assert.ok(readSpot(search)?.error, search);
+  }
+});
+test('daily hands are deterministic, legal and reproducibly analyzed across refreshes', () => {
+  const a = dailySpots('2026-12-16'), b = dailySpots('2026-12-16');
+  assert.equal(a.length, 5); assert.deepEqual(a, b);
+  assert.notDeepEqual(a, dailySpots('2026-12-17'));
+  for (const t of a) {
+    assert.ok(validTable(t));
+    const first = analyze(t, 100, seeded(spotSeed(t))), next = analyze(t, 100, seeded(spotSeed(t)));
+    assert.deepEqual(first, next);
+    assert.ok(['Fold', 'Call', 'Raise'].includes(recommendedChoice(t, first)));
+  }
+});
+test('EV comparison uses sunk-chip fold, exact call model, and disclosed all-call raise model', () => {
+  const t = exampleTable(); t.players = t.players.slice(0, 1); t.players[0].committed = 8; t.players[0].action = 'bet';
+  const a = { ...analyze(t, 20, seeded(3)), equity: .5, callEV: 8, action: 'Call' as const, amount: 8 };
+  const rows = compareChoices(t, a);
+  assert.equal(rows[0].ev, 0); assert.equal(rows[1].ev, 8);
+  const raise = rows[2].amount;
+  assert.equal(rows[2].ev, .5 * (24 + raise + raise - 8) - raise);
+  t.players[0].stack = 1;
+  assert.equal(compareChoices(t, a)[2].ev, null);
+  t.toCall = 0; t.players[0].committed = 0;
+  const free = compareChoices(t, a);
+  assert.equal(free[0].available, false); assert.equal(free[1].label, 'Check');
+});
+test('all-in choices distinguish calling from raising and disallow impossible raises', () => {
+  const t = exampleTable(), a = analyze(t, 20, seeded(2));
+  t.stack = 8;
+  assert.equal(recommendedChoice(t, { ...a, action: 'All-in', amount: 8 }), 'Call');
+  assert.equal(compareChoices(t, a)[2].available, false);
+  t.stack = 100;
+  assert.equal(recommendedChoice(t, { ...a, action: 'All-in', amount: 100 }), 'Raise');
+});
+test('streaks count completed local days only and accuracy includes saved partial progress', () => {
+  const full = { choices: Array(5).fill('Call' as const), correct: [true, true, false, true, false] };
+  const h = { '2026-12-14': full, '2026-12-15': full, '2026-12-16': { choices: ['Fold' as const], correct: [true] } };
+  assert.deepEqual(trainerStats(h, '2026-12-16'), { streak: 2, attempts: 11, correct: 7, accuracy: 64 });
+  assert.equal(trainerStats({ ...h, '2026-12-16': full }, '2026-12-16').streak, 3);
+  assert.equal(trainerStats(h, '2026-12-18').streak, 0);
+  assert.equal(previousDay('2026-03-01'), '2026-02-28');
+  assert.equal(previousDay('2028-03-01'), '2028-02-29');
+  assert.equal(localDay(new Date(2026, 0, 2, 0, 5)), '2026-01-02');
+});
+test('trainer persistence validates corrupt data and reports unavailable storage', () => {
+  const old = Object.getOwnPropertyDescriptor(globalThis, 'localStorage');
+  const map = new Map<string, string>();
+  Object.defineProperty(globalThis, 'localStorage', { configurable: true, value: { getItem: (key: string) => map.get(key), setItem: (key: string, value: string) => map.set(key, value) } });
+  try {
+    const h = { '2026-12-16': { choices: ['Raise' as const], correct: [true] } };
+    assert.ok(writeTrainer(h)); assert.deepEqual(readTrainer(), h);
+    map.set(TRAINER_KEY, '{broken'); assert.deepEqual(readTrainer(), {});
+    map.set(TRAINER_KEY, JSON.stringify({ ...h, '2026-12-17': { choices: ['cheat'], correct: [true] }, '2026-02-31': h['2026-12-16'] }));
+    assert.deepEqual(readTrainer(), h);
+    Object.defineProperty(globalThis, 'localStorage', { configurable: true, get: () => { throw new Error('blocked'); } });
+    assert.deepEqual(readTrainer(), {}); assert.equal(writeTrainer(h), false);
+  } finally { if (old) Object.defineProperty(globalThis, 'localStorage', old); else Reflect.deleteProperty(globalThis, 'localStorage'); }
+});

@@ -1,7 +1,7 @@
 import { seatPosition } from './types'
 import type { Player, TableState } from './types'
 
-function inferredCommitment(table:TableState,p:Player,seat:number,current:number) {
+export function inferredCommitment(table:TableState,p:Player,seat:number,current:number) {
   if(p.committed) return p.committed
   if(table.street===0) {
     if(['raised','threeBet','fourBet','squeeze','called'].includes(p.preflop || '')) return current
