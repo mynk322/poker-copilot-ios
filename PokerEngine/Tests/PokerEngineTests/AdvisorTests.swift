@@ -283,6 +283,21 @@ final class AdvisorTests: XCTestCase {
         XCTAssertEqual(state.minimumRaiseTo, 20)
     }
 
+    func testShortShoveOverARaiseKeepsTheRaiseStep() {
+        // Hero bet 20, a funded player raised to 30 and a short shove made it 32: the last full raise was 10.
+        let raiser = Opponent(streetAction: .raised, stack: 100, committed: 30)
+        let state = GameState(hero: HoleCards("AsKd")!, board: Card.parseList("Kc8c2h")!, heroPosition: .button,
+            opponents: [raiser, Opponent(streetAction: .raised, stack: 0, committed: 32)],
+            pot: 100, toCall: 12, heroCommitted: 20, heroStack: 200, bigBlind: 2)
+        XCTAssertEqual(state.minimumRaiseTo, 42)
+
+        // A shove that is itself a full raise sets the step.
+        let fullShove = GameState(hero: HoleCards("AsKd")!, board: Card.parseList("Kc8c2h")!, heroPosition: .button,
+            opponents: [raiser, Opponent(streetAction: .raised, stack: 0, committed: 60)],
+            pot: 128, toCall: 40, heroCommitted: 20, heroStack: 200, bigBlind: 2)
+        XCTAssertEqual(fullShove.minimumRaiseTo, 90)
+    }
+
     func testShortAllInLimpDoesNotInflateThePot() {
         // The button limped all-in for 0.5; with no amount entered the 3.50 pot must stand.
         let state = GameState(hero: HoleCards("AsKd")!, heroPosition: .smallBlind,
