@@ -115,5 +115,118 @@ struct EngineBridgeRegression {
         table.pot = 20
         precondition(!table.needsPot && table.engineState != nil, "Entering the pot must restore postflop advice")
         print("Engine bridge passed: card codes, future-card isolation, styles/actions, folds, position, amounts, and advice")
+
+        try await verifyWhatIf()
+        try verifyFoldedInvestment()
+        try verifyUntaggedBlindWager()
+        try await verifyHeroStack()
+        print("What-if passed: opponent isolation, sizing, normalized baseline, reproducible EV, validation, and reset")
+    }
+
+    private static func verifyWhatIf() async throws {
+        var table = TableState()
+        table.players = [
+            TablePlayer(name: "Bettor", style: .tight, preflopAction: "raised", streetAction: "bet", committed: 8),
+            TablePlayer(name: "Folded", isInHand: false),
+            TablePlayer(name: "Caller", streetAction: "called", committed: 4)
+        ]
+        let hand = SavedHand(table: table)
+        let decision = hand.table.engineDecision!
+        let original = decision.game
+        var scenario = WhatIfScenario(original: original, foldedInvestment: decision.foldedInvestment)
+        let unchanged = try scenario.game()
+        precondition(unchanged == original)
+        scenario.profiles[0] = .loose
+        scenario.pot = "40"
+        scenario.toCall = "12"
+        scenario.heroStack = "30,50"
+        let modified = try scenario.game()
+        precondition(modified.opponents[0].profile.style == .looseAggressive && modified.opponents[1] == original.opponents[1])
+        precondition(modified.opponents[0].committed == 12 && modified.opponents[0].streetAction == .bet)
+        precondition(modified.pot == 40 && modified.toCall == 12 && modified.heroStack == 30.5)
+        precondition(modified.hero == original.hero && modified.board == original.board && hand.table == table)
+
+        let options = EquityOptions(maxExactTrials: 0, iterations: 2_000, seed: 42, parallel: false)
+        let baseline = WhatIfResult(game: original, recommendation: try await Advisor.recommendAsync(original, options: options))
+        let updated = WhatIfResult(game: modified, recommendation: try await Advisor.recommendAsync(modified, options: options))
+        precondition(updated.rangeCoverage[0] > baseline.rangeCoverage[0])
+        precondition(updated.continueEV == updated.recommendation.callEV && updated.evDelta(from: baseline) != 0)
+        scenario.toCall = "0"
+        precondition((try? scenario.game()) == nil, "The shorter recorded call still sets a minimum")
+        scenario.toCall = "100"
+        precondition((try? scenario.game()) == nil, "The pot must include the wager")
+        scenario.heroStack = "bad"
+        precondition((try? scenario.game()) == nil)
+        scenario.reset()
+        let restored = try scenario.game()
+        let reset = WhatIfResult(game: restored, recommendation: try await Advisor.recommendAsync(restored, options: options))
+        precondition(restored == original && reset.evDelta(from: baseline) == 0 && reset.rangeCoverage == baseline.rangeCoverage)
+
+        table.toCall = 0
+        table.players[0].committed = nil
+        table.players[1].committed = nil
+        table.players[2].committed = nil
+        let checkedTo = table.engineState!
+        let check = WhatIfResult(game: checkedTo, recommendation: try await Advisor.recommendAsync(checkedTo, options: options))
+        precondition(check.recommendation.callEV == nil && check.continueEV == check.recommendation.equity.equity * checkedTo.pot)
+    }
+
+    private static func verifyFoldedInvestment() throws {
+        var table = TableState()
+        table.players = [
+            TablePlayer(name: "Active", committed: 8),
+            TablePlayer(name: "Folded", isInHand: false, committed: 10)
+        ]
+        let decision = table.engineDecision!
+        precondition(decision.game.opponents.count == 1, "Folded seats must stay out of equity")
+        var scenario = WhatIfScenario(original: decision.game, foldedInvestment: decision.foldedInvestment)
+        scenario.pot = "8"
+        precondition((try? scenario.game()) == nil, "Cannot drop the folded player's chips from the pot")
+        scenario.pot = "18"
+        let exact = try scenario.game()
+        precondition(exact.pot == 18, "The explorer should allow a pot equal to all recorded commitments")
+        scenario.reset()
+        scenario.pot = "17"
+        precondition((try? scenario.game()) == nil, "Reset must preserve the folded investment")
+    }
+
+    private static func verifyUntaggedBlindWager() throws {
+        var table = TableState()
+        table.street = .preflop
+        table.dealerSeat = 0
+        table.toCall = 0
+        table.players = [TablePlayer(name: "Big blind", committed: 10)]
+        let decision = table.engineDecision!
+        precondition(decision.game.opponents[0].position == .bigBlind && decision.game.toCall == 9)
+        var scenario = WhatIfScenario(original: decision.game, foldedInvestment: decision.foldedInvestment)
+        scenario.toCall = "5"
+        let changed = try scenario.game()
+        precondition(changed.toCall == 5 && changed.opponents[0].committed == 6,
+                     "An untagged wager above the blind is resizable")
+        scenario.toCall = "1"
+        let blindOnly = try scenario.game()
+        precondition(blindOnly.opponents[0].committed == 2)
+        scenario.toCall = "0"
+        precondition((try? scenario.game()) == nil, "The posted blind still sets the minimum")
+
+        table.players[0].stack = 0
+        table.players[0].committed = 1.5
+        let shortBlind = table.engineDecision!
+        scenario = WhatIfScenario(original: shortBlind.game, foldedInvestment: shortBlind.foldedInvestment)
+        scenario.toCall = "0"
+        precondition((try? scenario.game()) == nil, "Do not erase a short posted blind")
+    }
+
+    private static func verifyHeroStack() async throws {
+        var table = TableState()
+        table.players = [TablePlayer(name: "Bettor", committed: 8)]
+        let decision = table.engineDecision!
+        var scenario = WhatIfScenario(original: decision.game, foldedInvestment: decision.foldedInvestment)
+        scenario.heroStack = "0"
+        precondition((try? scenario.game()) == nil, "A player with no chips behind cannot make a decision")
+        scenario.heroStack = "1"
+        let shortStack = try scenario.game()
+        let advice = try await Advisor.recommendAsync(shortStack, options: EquityOptions(maxExactTrials: 0, iterations: 2_000, seed: 42, parallel: false))
+        precondition(advice.action == .allIn && advice.amount == 1, "A genuine short-stack all-in call remains available")
     }
 }
