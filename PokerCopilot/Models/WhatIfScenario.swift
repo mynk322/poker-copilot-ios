@@ -46,13 +46,11 @@ struct WhatIfScenario {
             let previousBet = original.heroCommitted + original.toCall
             let newBet = original.heroCommitted + toCall
             for index in game.opponents.indices where previousBet > 0 {
-                let committed = game.opponents[index].committed
-                // Resize the recorded price of the call, not shorter calls or blind posts.
-                let blind = game.board.isEmpty && game.opponents[index].preflopAction == .unknown &&
-                    (game.opponents[index].position == .bigBlind || game.opponents[index].position == .smallBlind ||
-                     (game.tableSize == 2 && game.opponents[index].position == .button))
-                if !blind && abs(committed - previousBet) < 1e-8 {
-                    game.opponents[index].committed = newBet
+                let opponent = game.opponents[index]
+                let blind = postedBlind(for: opponent)
+                // Resize the wager above a blind, not the blind itself or shorter calls.
+                if opponent.committed > blind && abs(opponent.committed - previousBet) < 1e-8 {
+                    game.opponents[index].committed = max(blind, newBet)
                 }
             }
         }
@@ -69,6 +67,15 @@ struct WhatIfScenario {
             throw InputError.potTooSmall
         }
         return normalized
+    }
+
+    private func postedBlind(for opponent: Opponent) -> Double {
+        guard original.board.isEmpty, opponent.preflopAction == .unknown else { return 0 }
+        if opponent.position == .bigBlind { return original.bigBlind }
+        if opponent.position == .smallBlind || (original.tableSize == 2 && opponent.position == .button) {
+            return original.smallBlind
+        }
+        return 0
     }
 
     private func minimumPot(for game: GameState) -> Double {

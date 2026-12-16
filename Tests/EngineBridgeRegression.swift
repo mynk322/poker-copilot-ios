@@ -118,6 +118,7 @@ struct EngineBridgeRegression {
 
         try await verifyWhatIf()
         try verifyFoldedInvestment()
+        try verifyUntaggedBlindWager()
         print("What-if passed: opponent isolation, sizing, normalized baseline, reproducible EV, validation, and reset")
     }
 
@@ -186,5 +187,32 @@ struct EngineBridgeRegression {
         scenario.reset()
         scenario.pot = "17"
         precondition((try? scenario.game()) == nil, "Reset must preserve the folded investment")
+    }
+
+    private static func verifyUntaggedBlindWager() throws {
+        var table = TableState()
+        table.street = .preflop
+        table.dealerSeat = 0
+        table.toCall = 0
+        table.players = [TablePlayer(name: "Big blind", committed: 10)]
+        let decision = table.engineDecision!
+        precondition(decision.game.opponents[0].position == .bigBlind && decision.game.toCall == 9)
+        var scenario = WhatIfScenario(original: decision.game, foldedInvestment: decision.foldedInvestment)
+        scenario.toCall = "5"
+        let changed = try scenario.game()
+        precondition(changed.toCall == 5 && changed.opponents[0].committed == 6,
+                     "An untagged wager above the blind is resizable")
+        scenario.toCall = "1"
+        let blindOnly = try scenario.game()
+        precondition(blindOnly.opponents[0].committed == 2)
+        scenario.toCall = "0"
+        precondition((try? scenario.game()) == nil, "The posted blind still sets the minimum")
+
+        table.players[0].stack = 0
+        table.players[0].committed = 1.5
+        let shortBlind = table.engineDecision!
+        scenario = WhatIfScenario(original: shortBlind.game, foldedInvestment: shortBlind.foldedInvestment)
+        scenario.toCall = "0"
+        precondition((try? scenario.game()) == nil, "Do not erase a short posted blind")
     }
 }
