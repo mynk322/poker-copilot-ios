@@ -177,7 +177,8 @@ export function analyze(
   const started = Date.now();
   const budget = precise ? 200000 : trials;
   for (let trial = 0; !exact && trial < budget; trial++) {
-    if (precise && trial >= trials && trial % 2000 === 0 && Date.now() - started > 1400) break;
+    // At least 40,000 deals (±0.5 points worst case at 95%), then refine while time allows.
+    if (precise && trial >= Math.max(trials, 40000) && trial % 2000 === 0 && Date.now() - started > 1400) break;
     let hands: number[][] = [],
       used = new Set<number>(),
       valid = false;
