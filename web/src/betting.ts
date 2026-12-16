@@ -76,10 +76,12 @@ export function bettingLimits(table: TableState) {
   const shortCall = (o:typeof opponents[number]) => o.p.stack===0 && (table.street===0 ? ['called','limped'].includes(o.p.preflop || '') : o.p.action==='called') && o.in<enteredRaise-gap
   const levels = [...new Set([0,...blind,committed,current,...opponents.filter(o=>!shortCall(o)).map(o=>o.in)])].filter(x=>x<=current).sort((a,b)=>a-b)
   let lastRaise = Math.max(0,...levels.slice(1).map((x,i)=>x-levels[i]))
-  const raised = opponents.some(o=>isRaise(o.p) && o.p.stack!==0 && ((o.p.committed || 0)>0 || opponents.length===1) && Math.abs(o.in-current)<=gap && current>committed+gap)
-  if (raised) {
-    const below = [...opponents.filter(o=>o.p.stack!==0).map(o=>o.in),committed,...blind].filter(x=>x<current-gap)
-    lastRaise = Math.min(lastRaise,current-Math.max(0,...below))
+  const raisedTo = Math.max(0,...opponents.filter(o=>isRaise(o.p) && o.p.stack!==0 && ((o.p.committed || 0)>0 || opponents.length===1) && o.in<=current+gap && o.in>committed+gap).map(o=>o.in))
+  if (raisedTo>committed+gap) {
+    const below = [...opponents.filter(o=>o.p.stack!==0).map(o=>o.in),committed,...blind].filter(x=>x<raisedTo-gap)
+    const later = [raisedTo,...levels.filter(x=>x>raisedTo+gap)]
+    const laterRaise = Math.max(0,...later.slice(1).map((x,i)=>x-later[i]))
+    lastRaise = Math.min(lastRaise,Math.max(raisedTo-Math.max(0,...below),laterRaise))
   }
   const all = committed + table.stack
   const minimum = Math.min(Math.max(current + Math.max(table.bigBlind,lastRaise), table.minRaise), all)

@@ -65,6 +65,16 @@ test('native final: a funded raise over hero uses its actual increment, entered 
   x.players[0].committed=0;
   assert.equal(bettingLimits(normalizedTable(x)).minimum,40);
 })
+test('a later short shove does not hide the known funded re-raise increment',()=>{
+  const x=t(); x.committed=20; x.toCall=12;
+  x.players=[{...x.players[0],action:'called',committed:10,stack:0},{...x.players[0],id:'funded',action:'raised',committed:30,stack:15},{...x.players[0],id:'short',action:'raised',committed:32,stack:0}];
+  assert.equal(bettingLimits(normalizedTable(x)).minimum,42);
+  assert.equal(bettingLimits(normalizedTable(x)).maximum,45);
+  // Several subsequent all-ins use their individual increments, not the sum.
+  x.players[1].stack=70; x.players[2].committed=40;
+  x.players.push({...x.players[2],id:'last',committed:50}); x.toCall=30;
+  assert.equal(bettingLimits(normalizedTable(x)).minimum,60);
+})
 test('native final: short raises and callers retain the preceding full raise level',()=>{
   const x=t(); x.committed=10; x.toCall=20;
   x.players=[{...x.players[0],action:'raised',committed:14,stack:0},{...x.players[0],id:'raiser',action:'raised',committed:30}];
