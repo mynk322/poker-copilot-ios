@@ -123,7 +123,10 @@ export function compareChoices(input: TableState, a: Analysis): ChoiceEV[] {
   const raise = Math.min(t.stack, Math.max(limits.minimum - (t.committed || 0), suggested));
   const target = raise + (t.committed || 0);
   const callers = t.players.flatMap((p, i) => p.active ? [{ p, extra: Math.max(0, target - inferredCommitment(t, p, i + 1, limits.current)) }] : []);
-  const fullyMatched = callers.every(({ p, extra }) => p.stack >= extra) && target <= limits.deepest;
+  // A pot includes the outstanding bet. Without a known bettor/commitment we
+  // cannot subtract it from callers' new contributions without inventing reads.
+  const knownBet = t.toCall === 0 || t.players.some((p, i) => p.active && inferredCommitment(t, p, i + 1, limits.current) >= limits.current);
+  const fullyMatched = knownBet && callers.every(({ p, extra }) => p.stack >= extra) && target <= limits.deepest;
   return [
     { choice: 'Fold', label: 'Fold', ev: 0, amount: 0, available: t.toCall > 0 },
     { choice: 'Call', label: t.toCall > 0 ? call >= t.stack ? 'Call all-in' : 'Call' : 'Check', ev: a.callEV, amount: call, available: true },

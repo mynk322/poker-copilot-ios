@@ -82,6 +82,8 @@ test('EV comparison uses sunk-chip fold, exact call model, and disclosed all-cal
   assert.equal(rows[0].ev, 0); assert.equal(rows[1].ev, 8);
   const raise = rows[2].amount;
   assert.equal(rows[2].ev, .5 * (24 + raise + raise - 8) - raise);
+  const missing = readSpot(core); assert.ok(missing?.table);
+  assert.equal(compareChoices(missing.table, a)[2].ev, null);
   t.players[0].stack = 1;
   assert.equal(compareChoices(t, a)[2].ev, null);
   t.toCall = 0; t.players[0].committed = 0;
