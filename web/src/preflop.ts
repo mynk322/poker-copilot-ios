@@ -14,7 +14,7 @@ export interface RangeSpot {
 }
 export const POSITION_INFO: Record<Position, { name: string; tip: string }> = {
   UTG: { name: "Under the gun", tip: "First to act, with the whole table behind you. Start tight: strong pairs and high cards stand up better to a re-raise." },
-  HJ: { name: "Hijack", tip: "Three seats before the button. There are still several players to get through; favor hands that can make strong top pairs." },
+  HJ: { name: "Hijack", tip: "Two seats before the button. There are still several players to get through; favor hands that can make strong top pairs." },
   CO: { name: "Cutoff", tip: "One seat before the button. Open more when the button is tight, but remember they can take position on you." },
   BTN: { name: "Button", tip: "Last to act after the flop. Position lets you play a wider range and make better decisions with more information." },
   SB: { name: "Small blind", tip: "You have chips invested, but act first after the flop. Against an open, this simplified plan prefers a 3-bet or a fold." },
