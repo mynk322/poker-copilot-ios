@@ -154,8 +154,8 @@ struct DailyTrainerView: View {
                     .frame(maxWidth: .infinity, minHeight: 60)
             } else {
                 ViewThatFits(in: .horizontal) {
-                    HStack(spacing: 9) { actionButtons(spot) }
-                    VStack(spacing: 9) { actionButtons(spot) }
+                    HStack(spacing: 9) { actionButtons(spot, expectedDay: trainer.dayID, expectedIndex: day.index) }
+                    VStack(spacing: 9) { actionButtons(spot, expectedDay: trainer.dayID, expectedIndex: day.index) }
                 }
             }
             Text("Raise assumes a call, with no fold equity. All amounts are in big blinds (BB).")
@@ -163,11 +163,11 @@ struct DailyTrainerView: View {
         }
     }
 
-    @ViewBuilder private func actionButtons(_ spot: TrainerSpot) -> some View {
+    @ViewBuilder private func actionButtons(_ spot: TrainerSpot, expectedDay: String, expectedIndex: Int) -> some View {
         ForEach(TrainerAction.allCases) { action in
             Button {
                 guard let evaluation else { return }
-                trainer.answer(action, evaluation: evaluation, day: trainer.dayID, index: day.index)
+                trainer.answer(action, evaluation: evaluation, day: expectedDay, index: expectedIndex)
             } label: {
                 VStack(spacing: 5) {
                     Text(action.title).font(.subheadline.weight(.semibold))

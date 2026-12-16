@@ -78,7 +78,8 @@ final class DailyTrainerStore: ObservableObject {
 
     func refresh(now: Date = Date()) { dayID = Self.dayKey(now, calendar: calendar) }
 
-    func answer(_ action: TrainerAction, evaluation: TrainerEvaluation, day: String, index: Int) {
+    func answer(_ action: TrainerAction, evaluation: TrainerEvaluation, day: String, index: Int, now: Date = Date()) {
+        refresh(now: now)
         // Reject duplicate taps and work that finished after a midnight rollover.
         guard day == dayID, index == today.index, index == today.answers.count, index < 5 else { return }
         var record = today
@@ -87,7 +88,8 @@ final class DailyTrainerStore: ObservableObject {
         save()
     }
 
-    func advance() {
+    func advance(now: Date = Date()) {
+        refresh(now: now)
         var record = today
         guard record.index < record.answers.count, record.index < 5 else { return }
         record.index += 1

@@ -24,25 +24,25 @@ struct TrainerRegression {
         precondition(spot.evaluation(equity: 0.05, hand: "No pair").best == .fold)
         precondition(spot.evaluation(equity: 0.8, hand: "Strong hand").best == .raise)
 
-        store.answer(.call, evaluation: call, day: "wrong-day", index: 0)
+        store.answer(.call, evaluation: call, day: "wrong-day", index: 0, now: date(7))
         precondition(store.today.answers.isEmpty, "Stale work must not count toward another day")
-        store.answer(.call, evaluation: call, day: store.dayID, index: 0)
-        store.answer(.fold, evaluation: call, day: store.dayID, index: 0)
+        store.answer(.call, evaluation: call, day: store.dayID, index: 0, now: date(7))
+        store.answer(.fold, evaluation: call, day: store.dayID, index: 0, now: date(7))
         precondition(store.today.answers.count == 1, "A second tap must not overwrite an answer")
         precondition(store.streak == 0, "A partial drill does not earn a streak")
         let resumed = DailyTrainerStore(defaults: defaults, now: date(7), calendar: calendar)
         precondition(resumed.today.index == 0 && resumed.today.answers[0].action == .call, "Relaunch restores unanswered feedback")
         precondition(resumed.today.answers[0].evaluation.explanation == call.explanation)
-        resumed.advance()
-        resumed.advance()
+        resumed.advance(now: date(7))
+        resumed.advance(now: date(7))
         precondition(resumed.today.index == 1, "Cannot skip an unanswered hand")
         for index in 1..<5 {
-            resumed.answer(index == 1 ? .fold : .call, evaluation: call, day: resumed.dayID, index: index)
-            resumed.advance()
+            resumed.answer(index == 1 ? .fold : .call, evaluation: call, day: resumed.dayID, index: index, now: date(7))
+            resumed.advance(now: date(7))
         }
         precondition(resumed.today.isComplete && resumed.today.index == 5 && resumed.today.correct == 4)
         precondition(resumed.streak == 1 && resumed.accuracy == "80%" && resumed.completedDays == 1)
-        resumed.answer(.call, evaluation: call, day: resumed.dayID, index: 5)
+        resumed.answer(.call, evaluation: call, day: resumed.dayID, index: 5, now: date(7))
         precondition(resumed.totalAnswers == 5, "Same-day revisits cannot farm the streak or accuracy")
         let completed = DailyTrainerStore(defaults: defaults, now: date(7), calendar: calendar)
         precondition(completed.today.index == 5 && completed.streak == 1 && completed.accuracy == "80%")
@@ -51,8 +51,8 @@ struct TrainerRegression {
         completed.refresh(now: date(8, hour: 0))
         precondition(completed.today.answers.isEmpty && completed.streak == 1)
         for index in 0..<5 {
-            completed.answer(.call, evaluation: call, day: completed.dayID, index: index)
-            if index < 4 { completed.advance() }
+            completed.answer(.call, evaluation: call, day: completed.dayID, index: index, now: date(8))
+            if index < 4 { completed.advance(now: date(8)) }
         }
         precondition(completed.streak == 2 && completed.today.isComplete, "The fifth answer earns completion before leaving feedback")
         precondition(completed.totalAnswers == 10 && completed.accuracy == "90%")
@@ -60,10 +60,20 @@ struct TrainerRegression {
         precondition(completed.streak == 2)
         completed.refresh(now: date(10))
         precondition(completed.streak == 0, "Missing a local day resets the visible streak")
-        completed.answer(.call, evaluation: call, day: "2026-03-08", index: 0)
+        completed.answer(.call, evaluation: call, day: "2026-03-08", index: 0, now: date(10))
         precondition(completed.today.answers.isEmpty)
         completed.refresh(now: date(31, month: 12))
         precondition(completed.dayID == "2026-12-31" && completed.totalAnswers == 10)
+
+        // A fifth tap just after midnight cannot backdate completion before the periodic UI refresh.
+        completed.refresh(now: date(11))
+        for index in 0..<4 {
+            completed.answer(.call, evaluation: call, day: completed.dayID, index: index, now: date(11, hour: 23))
+            completed.advance(now: date(11, hour: 23))
+        }
+        completed.answer(.call, evaluation: call, day: "2026-03-11", index: 4, now: date(12, hour: 0))
+        precondition(completed.dayID == "2026-03-12" && completed.today.answers.isEmpty)
+        precondition(completed.days["2026-03-11"]?.answers.count == 4 && completed.streak == 0)
 
         var signatures = Set<String>()
         for offset in 0..<60 {
