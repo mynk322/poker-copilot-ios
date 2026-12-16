@@ -45,8 +45,6 @@ struct SavedHandFilter {
         // code inside an unrelated word (e.g. As inside Cash).
         let metadataTerms = Set(metadataFields.flatMap(Self.searchTerms))
         let haystack = metadata + " " + HandTags.key(cardText)
-        let queryText = HandTags.key(query).trimmingCharacters(in: .whitespacesAndNewlines)
-        if !queryText.isEmpty, hand.tags.contains(where: { HandTags.key($0).contains(queryText) }) { return true }
         let visibleCodes = Set(cards.map { HandTags.key($0.id) })
         return Self.searchTerms(query).allSatisfy { term in
             if let codes = Self.cardCodes(term) {
@@ -58,6 +56,7 @@ struct SavedHandFilter {
 
     private static func searchTerms(_ text: String) -> [String] {
         var text = HandTags.key(text)
+            .replacingOccurrences(of: "\u{FE0F}", with: "")
             .replacingOccurrences(of: "♠", with: "s").replacingOccurrences(of: "♥", with: "h")
             .replacingOccurrences(of: "♦", with: "d").replacingOccurrences(of: "♣", with: "c")
         // Keep a spoken card together: "Ace of spades" must not match Ah + 2s.
@@ -73,7 +72,10 @@ struct SavedHandFilter {
             let suit = source.substring(with: match.range(at: 2))
             text = source.replacingCharacters(in: match.range, with: (ranks[rank] ?? rank) + (suits[suit] ?? suit))
         }
-        return text.split(whereSeparator: { $0.isWhitespace || $0 == "," }).map(String.init)
+        return text.split(whereSeparator: { $0.isWhitespace || $0 == "," }).map {
+            let term = String($0)
+            return cardCodes(term)?.joined() ?? term
+        }
     }
 
     private static func cardCodes(_ term: String) -> [String]? {

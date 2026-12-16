@@ -59,10 +59,15 @@ struct SavedHandInsightsRegression {
         mixed.tags = ["Cash game"]
         precondition(!SavedHandFilter(query: "Ace of spades").matches(mixed), "Card tokens must not match fragments of unrelated tags")
         precondition(!SavedHandFilter(query: "As").matches(mixed))
+        mixed.tags = ["Cash game Backhand"]
+        precondition(!SavedHandFilter(query: "Kh").matches(mixed), "Whole queries must not bypass exact card matching through raw tag substrings")
+        precondition(SavedHandFilter(query: "Cash game").matches(mixed))
         mixed.tags = ["10 of spades"]
         mixed.table.street = .river
         precondition(SavedHandFilter(query: "10 of spades river").matches(mixed), "Mixed card-tag searches must canonicalize tag phrases too")
         precondition(SavedHandFilter(query: "Ten of spades river").matches(mixed))
+        mixed.tags = ["10s study"]
+        precondition(SavedHandFilter(query: "Ts river").matches(mixed) && SavedHandFilter(query: "T♠️ river").matches(mixed))
         var numberedTag = original
         numberedTag.tags = ["Session 9"]
         precondition(!SavedHandFilter(query: "Session 10").matches(numberedTag), "Numeric tag text must never be rewritten as a card rank")
