@@ -66,7 +66,7 @@ test('invalid and incomplete links fail closed rather than silently using an exa
 });
 test('detailed river links preserve profiles instead of silently replacing them with uniform ranges', () => {
   const t = exampleTable(); t.street = 3; t.toCall = 0; t.board = ['Qh', '8c', '2s', '7d', 'Jd'];
-  t.players = [{ ...t.players[0], style: 'Tight', preflop: 'raised', action: 'checked' }];
+  t.players = [{ ...t.players[0], style: 'Tight', preflop: 'raised', action: 'checked' }]; t.dealer = 0;
   const restored = readSpot(new URL(spotURL(t, 'https://river.example')).search);
   assert.ok(restored?.table); assert.equal(restored.table.players[0].range, undefined);
   assert.equal(restored.table.players[0].style, 'Tight');
