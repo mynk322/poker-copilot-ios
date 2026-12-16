@@ -304,6 +304,14 @@ final class AdvisorTests: XCTestCase {
                         Opponent(streetAction: .called, stack: 0, committed: 30)],
             pot: 110, toCall: 30, heroCommitted: 10, heroStack: 200, bigBlind: 2)
         XCTAssertEqual(calledShove.minimumRaiseTo, 60)
+
+        // An unentered all-in to 30 called all-in for 30, then a shove to 40: the call marks the 30 level, so the step is 10.
+        let unenteredShove = GameState(hero: HoleCards("AsKd")!, board: Card.parseList("Kc8c2h")!, heroPosition: .button,
+            opponents: [Opponent(streetAction: .raised, stack: 100, committed: 20), Opponent(streetAction: .raised, stack: 0),
+                        Opponent(streetAction: .called, stack: 0, committed: 30),
+                        Opponent(streetAction: .raised, stack: 0, committed: 40)],
+            pot: 140, toCall: 30, heroCommitted: 10, heroStack: 200, bigBlind: 2)
+        XCTAssertEqual(unenteredShove.minimumRaiseTo, 50)
     }
 
     func testShortAllInLimpDoesNotInflateThePot() {
