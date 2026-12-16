@@ -56,10 +56,13 @@ struct SavedHandFilter {
         let suits = ["spades": "s", "hearts": "h", "diamonds": "d", "clubs": "c"]
         let pattern = #"\b(ace|king|queen|jack|ten|[2-9])\s+of\s+(spades|hearts|diamonds|clubs)\b"#
         let regex = try! NSRegularExpression(pattern: pattern)
-        for match in regex.matches(in: text, range: NSRange(text.startIndex..., in: text)).reversed() {
-            let rank = String(text[Range(match.range(at: 1), in: text)!])
-            let suit = String(text[Range(match.range(at: 2), in: text)!])
-            text.replaceSubrange(Range(match.range, in: text)!, with: (ranks[rank] ?? rank) + suits[suit]!)
+        // Foundation regex ranges are UTF-16, not necessarily Swift Character boundaries.
+        // Keep all regex slicing/replacement in NSString so pasted grapheme modifiers are safe.
+        for match in regex.matches(in: text, range: NSRange(location: 0, length: (text as NSString).length)).reversed() {
+            let source = text as NSString
+            let rank = source.substring(with: match.range(at: 1))
+            let suit = source.substring(with: match.range(at: 2))
+            text = source.replacingCharacters(in: match.range, with: (ranks[rank] ?? rank) + (suits[suit] ?? suit))
         }
         return text.split(whereSeparator: { $0.isWhitespace || $0 == "," }).map(String.init)
     }
@@ -68,8 +71,8 @@ struct SavedHandFilter {
         // Exact card tokens only; "Ts" must not match a word such as "hearts".
         guard term.range(of: #"^(?:(?:10|[akqjt2-9])[shdc])+$"#, options: .regularExpression) != nil else { return nil }
         let regex = try! NSRegularExpression(pattern: #"(?:10|[akqjt2-9])[shdc]"#)
-        return regex.matches(in: term, range: NSRange(term.startIndex..., in: term)).map {
-            String(term[Range($0.range, in: term)!]).replacingOccurrences(of: "10", with: "t")
+        return regex.matches(in: term, range: NSRange(location: 0, length: (term as NSString).length)).map {
+            (term as NSString).substring(with: $0.range).replacingOccurrences(of: "10", with: "t")
         }
     }
 }

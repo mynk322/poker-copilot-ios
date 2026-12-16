@@ -44,6 +44,9 @@ struct SavedHandInsightsRegression {
         mixed.table.hero = [PlayingCard(rank: "A", suit: "h"), PlayingCard(rank: "2", suit: "s")]
         mixed.table.board = Array(repeating: nil, count: 5)
         precondition(!SavedHandFilter(query: "Ace of spades").matches(mixed), "Spoken cards must match a single visible card")
+        for query in ["Ace of spades🏿", "Ace of spades\u{301}", "As🏿", "A♠️", "🃏"] {
+            _ = SavedHandFilter(query: query).matches(original) // Arbitrary pasted Unicode must not crash.
+        }
         precondition(SavedHandFilter(tag: "bluff", position: "LJ", street: .flop).matches(original))
         precondition(!SavedHandFilter(query: "as", tag: "Bluff", position: "BB").matches(original))
         precondition(!SavedHandFilter(street: .river).matches(original))
