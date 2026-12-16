@@ -38,16 +38,39 @@ struct SavedHandFilter {
         if let street, hand.table.street != street { return false }
         // Future board cards are deliberately excluded when studying an earlier street.
         let cards = hand.table.hero.compactMap { $0 } + hand.table.board.prefix(hand.table.street.cardCount).compactMap { $0 }
-        let cardText = cards.map { "\($0.id) \($0.rank)\($0.symbol) \($0.spoken)" }.joined(separator: " ")
-        let compactCards = cards.map(\.id).joined()
-        let haystack = Self.searchKey(([hand.table.heroPosition, hand.table.street.title, hand.startingHandType, cardText, compactCards] + hand.tags).joined(separator: " "))
-        return Self.searchKey(query).split(whereSeparator: { $0.isWhitespace }).allSatisfy { haystack.contains($0) }
+        let cardText = cards.map { "\($0.id) \($0.spoken)" }.joined(separator: " ")
+        let haystack = HandTags.key(([hand.table.heroPosition, hand.table.street.title, hand.startingHandType, cardText] + hand.tags).joined(separator: " "))
+        let visibleCodes = Set(cards.map { HandTags.key($0.id) })
+        return Self.searchTerms(query).allSatisfy { term in
+            if let codes = Self.cardCodes(term) { return codes.allSatisfy { visibleCodes.contains($0) } }
+            return haystack.contains(term)
+        }
     }
 
-    private static func searchKey(_ text: String) -> String {
-        HandTags.key(text).replacingOccurrences(of: "10", with: "t")
+    private static func searchTerms(_ text: String) -> [String] {
+        var text = HandTags.key(text)
             .replacingOccurrences(of: "♠", with: "s").replacingOccurrences(of: "♥", with: "h")
             .replacingOccurrences(of: "♦", with: "d").replacingOccurrences(of: "♣", with: "c")
+        // Keep a spoken card together: "Ace of spades" must not match Ah + 2s.
+        let ranks = ["ace": "a", "king": "k", "queen": "q", "jack": "j", "ten": "t"]
+        let suits = ["spades": "s", "hearts": "h", "diamonds": "d", "clubs": "c"]
+        let pattern = #"\b(ace|king|queen|jack|ten|[2-9])\s+of\s+(spades|hearts|diamonds|clubs)\b"#
+        let regex = try! NSRegularExpression(pattern: pattern)
+        for match in regex.matches(in: text, range: NSRange(text.startIndex..., in: text)).reversed() {
+            let rank = String(text[Range(match.range(at: 1), in: text)!])
+            let suit = String(text[Range(match.range(at: 2), in: text)!])
+            text.replaceSubrange(Range(match.range, in: text)!, with: (ranks[rank] ?? rank) + suits[suit]!)
+        }
+        return text.split(whereSeparator: { $0.isWhitespace || $0 == "," }).map(String.init)
+    }
+
+    private static func cardCodes(_ term: String) -> [String]? {
+        // Exact card tokens only; "Ts" must not match a word such as "hearts".
+        guard term.range(of: #"^(?:(?:10|[akqjt2-9])[shdc])+$"#, options: .regularExpression) != nil else { return nil }
+        let regex = try! NSRegularExpression(pattern: #"(?:10|[akqjt2-9])[shdc]"#)
+        return regex.matches(in: term, range: NSRange(term.startIndex..., in: term)).map {
+            String(term[Range($0.range, in: term)!]).replacingOccurrences(of: "10", with: "t")
+        }
     }
 }
 

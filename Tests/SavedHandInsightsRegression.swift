@@ -38,6 +38,12 @@ struct SavedHandInsightsRegression {
         var ten = original
         ten.table.hero[0] = PlayingCard(rank: "T", suit: "s")
         precondition(SavedHandFilter(query: "10s").matches(ten) && SavedHandFilter(query: "T♠").matches(ten))
+        precondition(SavedHandFilter(query: "AsQs").matches(original))
+        precondition(!SavedHandFilter(query: "10s").matches(original), "A visible heart must not match Ts inside the word hearts")
+        var mixed = original
+        mixed.table.hero = [PlayingCard(rank: "A", suit: "h"), PlayingCard(rank: "2", suit: "s")]
+        mixed.table.board = Array(repeating: nil, count: 5)
+        precondition(!SavedHandFilter(query: "Ace of spades").matches(mixed), "Spoken cards must match a single visible card")
         precondition(SavedHandFilter(tag: "bluff", position: "LJ", street: .flop).matches(original))
         precondition(!SavedHandFilter(query: "as", tag: "Bluff", position: "BB").matches(original))
         precondition(!SavedHandFilter(street: .river).matches(original))
