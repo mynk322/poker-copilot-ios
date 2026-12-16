@@ -117,12 +117,15 @@ export const exampleTable = (): TableState => ({
   bettingConfirmed: true,
   minRaise: 16,
 });
-export const money = (table: TableState, n: number) =>
-  new Intl.NumberFormat("en-US", {
-    style: "currency",
-    currency: table.currency,
-    maximumFractionDigits: n % 1 === 0 ? 0 : 2,
-  }).format(n);
+export const CURRENCIES = ["CHIPS", "INR", "USD", "EUR", "GBP"] as const;
+/** Chip counts read as plain numbers; real currencies get their symbol. */
+export function formatAmount(currency: string, n: number, compact = false) {
+  const digits = Math.abs(n % 1) < 0.005 ? 0 : 2;
+  if (currency === "CHIPS")
+    return new Intl.NumberFormat("en-IN", { maximumFractionDigits: compact ? 1 : digits, notation: compact ? "compact" : "standard" }).format(n);
+  return new Intl.NumberFormat(currency === "INR" ? "en-IN" : "en-US", { style: "currency", currency, maximumFractionDigits: compact ? 1 : digits, notation: compact ? "compact" : "standard" }).format(n);
+}
+export const money = (table: TableState, n: number) => formatAmount(table.currency, n);
 export function seatPosition(table: TableState, seat = 0) {
   const count = table.players.length + 1;
   const order: Record<number, string[]> = {

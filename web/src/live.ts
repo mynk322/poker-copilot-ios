@@ -1,6 +1,6 @@
 // Live hand tracker: turns real table actions into the TableState the advisor reads.
 // Seat 0 is always the hero; seats run clockwise, matching TableState.players order.
-import { STYLES, localId, seatPosition } from "./types";
+import { CURRENCIES, STYLES, localId, seatPosition } from "./types";
 import type { Card, Player, Style, TableState } from "./types";
 
 export type ActionKind = "post" | "fold" | "check" | "call" | "bet" | "raise";
@@ -13,6 +13,7 @@ export interface LiveSeat {
   invested: number; // this hand
   folded: boolean;
   acted: boolean;
+  buyIns?: number; // how many buy-ins this seat has taken in this game
 }
 export interface LiveAction {
   street: number;
@@ -122,6 +123,7 @@ export function newSeats(config: LiveConfig, previous?: LiveSeat[]): LiveSeat[] 
       invested: 0,
       folded: false,
       acted: false,
+      buyIns: old ? (old.stack > 0 ? old.buyIns ?? 1 : (old.buyIns ?? 1) + 1) : 1,
     };
   });
 }
@@ -137,7 +139,8 @@ export function startHand(
     v: 1,
     handNo,
     config: { ...config, players: seats.length },
-    seats: seats.map((s) => ({ ...s, committed: 0, invested: 0, folded: false, acted: false, stack: s.stack > 0 ? s.stack : config.buyIn })),
+    // A busted seat buys in again automatically; the extra buy-in is counted.
+    seats: seats.map((s) => ({ ...s, committed: 0, invested: 0, folded: false, acted: false, stack: s.stack > 0 ? s.stack : config.buyIn, buyIns: s.stack > 0 ? s.buyIns ?? 1 : (s.buyIns ?? 1) + 1 })),
     dealer: dealer % seats.length,
     hero: [hero[0] ?? null, hero[1] ?? null],
     board: [null, null, null, null, null],
@@ -371,7 +374,7 @@ export function validLive(x: unknown): x is LiveHand {
     ["betting", "deal", "showdown", "over"].includes(h.stage) &&
     Array.isArray(h.log) &&
     !!h.config && amount(h.config.smallBlind) && amount(h.config.bigBlind) && h.config.bigBlind > 0 && amount(h.config.buyIn) &&
-    ["USD", "EUR", "GBP", "INR"].includes(h.config.currency)
+    (CURRENCIES as readonly string[]).includes(h.config.currency)
   );
 }
 export function readLive(): LiveHand | null {
@@ -405,6 +408,20 @@ export function describe(h: LiveHand, a: LiveAction, money: (n: number) => strin
     case "raise": return `${who} raise${a.seat === heroSeat ? "" : "s"} to ${money(a.to)}${allIn ? " · all-in" : ""}`;
   }
 }
+
+/** Another buy-in for a seat: adds the table buy-in to their chips. */
+export function rebuy(prev: LiveHand, seat: number, amount = prev.config.buyIn): LiveHand {
+  const h = cloneHand(prev);
+  const s = h.seats[seat];
+  s.stack = round(s.stack + amount);
+  s.buyIns = (s.buyIns ?? 1) + 1;
+  // A player who was all-in for nothing can act again once betting resumes.
+  if (h.stage === "betting" && h.toAct === null) advance(h, h.dealer);
+  return h;
+}
+/** Chips won or lost this session: stack + chips in the pot now − everything bought in. */
+export const net = (h: LiveHand, seat: number) =>
+  round(h.seats[seat].stack + (h.stage === "over" ? 0 : h.seats[seat].invested) - (h.seats[seat].buyIns ?? 1) * h.config.buyIn);
 
 /** "Next": the default move for whoever is to act (check when free, otherwise fold). */
 export function nextDefault(prev: LiveHand): LiveHand {

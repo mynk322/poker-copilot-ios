@@ -33,6 +33,7 @@ import {
   cardName,
   localId,
   money,
+  formatAmount,
   moveStreet,
   position,
   tableError,
@@ -526,13 +527,15 @@ export default function App() {
   const [analysisEpoch,setAnalysisEpoch]=useState(0);
   const [result, setResult] = useState<Analysis | null>(null);
   const [loading, setLoading] = useState(false);
+  const [refining, setRefining] = useState(false);
   const [analysisError, setAnalysisError] = useState("");
   const [toast, setToast] = useState("");
   const [storageError, setStorageError] = useState(false);
   const [live, setLive] = useState<LiveHand | null>(readLive);
   const [undoStack, setUndoStack] = useState<LiveHand[]>([]);
   const [reviewing, setReviewing] = useState(() => !readLive());
-  const [hidden, setHidden] = useState(() => { try { return localStorage.getItem("river.web.hide") === "1"; } catch { return false; } });
+  // Hole cards start face-down so nobody at the table can read the screen.
+  const [hidden, setHidden] = useState(() => { try { return localStorage.getItem("river.web.hide") !== "0"; } catch { return true; } });
   const [assume, setAssume] = useState(false);
   const liveMode = !!live && !reviewing;
   const confirmHand=sheet?.type==='restore' ? sheet.hand : null;
@@ -589,7 +592,7 @@ export default function App() {
     setResult(null);
     setAnalysisError("");
     if (error || page !== 'table') {
-      setLoading(false);
+      setLoading(false); setRefining(false);
       return;
     }
     setLoading(true);
@@ -600,21 +603,24 @@ export default function App() {
     worker.onmessage = ({ data }) => {
       if (data.id !== requestId.current) return;
       setLoading(false);
+      setRefining(!data.final);
       if (data.result) setResult(data.result);
       else setAnalysisError(data.error || "Try updating the table again.");
     };
     worker.onerror = () => {
-      setLoading(false);
+      setLoading(false); setRefining(false);
       setAnalysisError(
         "Analysis is unavailable. Reconnect if offline, then retry; your hand is still here.",
       );
     };
-    worker.postMessage({ id, table: liveMode && assume ? withAssumedRanges(table) : table });
+    setRefining(false);
+    worker.postMessage({ id, table: liveMode && assume ? withAssumedRanges(table) : table, precise: liveMode });
     return () => worker.terminate();
   }, [table, error, analysisEpoch, page, assume, liveMode]);
   const changeLive = (next: LiveHand, record = true) => {
     if (live && record && next !== live) setUndoStack(stack => [...stack.slice(-80), live]);
     if (!live || next.handNo !== live.handNo || next.street !== live.street) setAssume(false);
+    if (!live || next.handNo !== live.handNo) hide(true);
     setLive(next);
     if (!persistLive(next)) setStorageError(true);
     setTable(normalizedTable(toTable(next)));
@@ -739,6 +745,7 @@ export default function App() {
             canUndo={undoStack.length > 0}
             result={result}
             loading={loading}
+            refining={refining}
             error={error || analysisError}
             onAssume={!assume && /range needed|explicit ranges/i.test(analysisError) ? () => setAssume(true) : null}
             onNextHand={() => setSheet({ type: "new" })}
@@ -870,7 +877,7 @@ export default function App() {
                   ].map(([label, value]) => (
                     <span className="amount-stat" key={label}>
                       <span className="eyebrow">{label}</span>
-                      <strong title={money(table,Number(value))} aria-label={money(table,Number(value))}>{Number(value)>=1e6 ? new Intl.NumberFormat('en-US',{style:'currency',currency:table.currency,notation:'compact',maximumFractionDigits:1}).format(Number(value)) : money(table,Number(value))}</strong>
+                      <strong title={money(table,Number(value))} aria-label={money(table,Number(value))}>{Number(value)>=1e6 ? formatAmount(table.currency,Number(value),true) : money(table,Number(value))}</strong>
                       <small>
                         {label === "CURRENT POT"
                           ? "on the table"

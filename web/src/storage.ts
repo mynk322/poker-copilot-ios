@@ -3,6 +3,7 @@ import {
   STREET_ACTIONS,
   STYLES,
   exampleTable,
+  CURRENCIES,
 } from "./types";
 import type { SavedHand, TableState } from "./types";
 
@@ -65,7 +66,7 @@ export function validTable(value: unknown): value is TableState {
     ) &&
     t.bigBlind > 0 &&
     t.smallBlind <= t.bigBlind &&
-    ["USD", "EUR", "GBP", "INR"].includes(t.currency) &&
+    (CURRENCIES as readonly string[]).includes(t.currency) &&
     Number.isInteger(t.dealer) &&
     t.dealer >= 0 &&
     t.dealer <= t.players.length &&

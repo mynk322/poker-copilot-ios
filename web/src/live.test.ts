@@ -128,3 +128,16 @@ test("live tables are valid advisor input and persist", () => {
   assert.ok(["Call", "Raise", "Fold"].includes(result.action));
   assert.ok(validLive(JSON.parse(JSON.stringify(h))));
 });
+
+test("a second buy-in adds chips and is counted; busted seats rebuy on the next hand", async () => {
+  const { rebuy, net } = await import("./live");
+  let h = startHand({ ...config, players: 3 }, 0);
+  h = rebuy(h, 1);
+  assert.equal(h.seats[1].buyIns, 2);
+  assert.equal(h.seats[1].stack, 199 + 200);
+  assert.equal(net(h, 1), 0, "posting a blind is not a loss until the hand ends");
+  h.seats[2].stack = 0;
+  h.stage = "over";
+  const next = nextHand(h);
+  assert.equal(next.seats[2].buyIns, 2);
+});

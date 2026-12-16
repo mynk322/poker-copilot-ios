@@ -11,6 +11,7 @@ import {
   EyeOff,
   LoaderCircle,
   Pencil,
+  Plus,
   RotateCcw,
   Settings2,
   SkipForward,
@@ -18,6 +19,7 @@ import {
   Undo2,
 } from "lucide-react";
 import { Modal, PlayingCard } from "./components";
+import { Chip, ChipStack, DealerButton, HowCalculated, Sprites, Tips, tipsFor } from "./Insights";
 import { GLOSSARY, Term } from "./glossary";
 import {
   STREET_NAMES,
@@ -30,8 +32,10 @@ import {
   heroSeat,
   legal,
   newSeats,
+  net,
   nextDefault,
   pot,
+  rebuy,
   positionOf,
   positionsFor,
   settle,
@@ -40,7 +44,7 @@ import {
 import type { LiveConfig, LiveHand, LiveSeat } from "./live";
 import type { Analysis } from "./engine";
 import { encode, evaluate } from "./evaluator";
-import { RANKS, STYLES, SUITS, SYMBOLS } from "./types";
+import { CURRENCIES, RANKS, STYLES, SUITS, SYMBOLS, formatAmount } from "./types";
 import type { Card, Style } from "./types";
 
 const avatarText = (name: string) => /^Seat (\d+)$/.exec(name)?.[1] ?? name.slice(0, 1).toUpperCase();
@@ -86,8 +90,7 @@ const reduced = () => typeof matchMedia !== "undefined" && matchMedia("(prefers-
 const r2 = (n: number) => Math.round(n * 100) / 100;
 
 export function makeMoney(currency: string) {
-  return (n: number) =>
-    new Intl.NumberFormat("en-US", { style: "currency", currency, maximumFractionDigits: Math.abs(n % 1) < 0.005 ? 0 : 2 }).format(n);
+  return (n: number) => formatAmount(currency, n);
 }
 
 function useTween(value: number, ms = 420) {
@@ -229,7 +232,7 @@ export function SetupWizard({
   onStart: (h: LiveHand) => void;
   onClose: () => void;
 }) {
-  const base: LiveConfig = live?.config ?? { players: 6, smallBlind: 1, bigBlind: 2, buyIn: 200, currency: "USD" };
+  const base: LiveConfig = live?.config ?? { players: 6, smallBlind: 1, bigBlind: 2, buyIn: 200, currency: "CHIPS" };
   const [step, setStep] = useState(mode === "next" && live ? 1 : 0);
   const [dir, setDir] = useState(1);
   const [config, setConfig] = useState<LiveConfig>(base);
@@ -350,8 +353,8 @@ export function SetupWizard({
                   ))}
                 </div>
                 <select aria-label="Currency" value={config.currency} onChange={(e) => setConfig({ ...config, currency: e.target.value })}>
-                  {["USD", "INR", "EUR", "GBP"].map((c) => (
-                    <option key={c}>{c}</option>
+                  {CURRENCIES.map((c) => (
+                    <option key={c} value={c}>{c === "CHIPS" ? "Chips" : c}</option>
                   ))}
                 </select>
               </div>
@@ -401,6 +404,9 @@ export function SetupWizard({
                           <option key={st}>{st}</option>
                         ))}
                       </select>
+                      <button type="button" className="pill rebuy-pill" aria-label={`Add a buy-in for ${s.name}`} onClick={() => setSeats(faux.map((x, j) => (j === i ? { ...x, stack: r2(x.stack + config.buyIn), buyIns: (x.buyIns ?? 1) + 1 } : x)))}>
+                        <Plus size={14} /> {(s.buyIns ?? 1) > 1 ? `×${s.buyIns}` : "Rebuy"}
+                      </button>
                     </div>
                   ),
                 )}
@@ -482,7 +488,7 @@ function Felt({ h, money, onSeat, hidden }: { h: LiveHand; money: (n: number) =>
             )}
           </div>
           <div className="live-pot" aria-live="polite">
-            <span className="chip-stack"><i /><i /><i /></span>
+            <ChipStack amount={pot(h)} bb={h.config.bigBlind} size={24} />
             <span>
               <small><Term k="pot">POT</Term></small>
               <strong key={pot(h)} className="bump">{money(r2(shownPot))}</strong>
@@ -514,11 +520,11 @@ function Felt({ h, money, onSeat, hidden }: { h: LiveHand; money: (n: number) =>
             >
               <span className="lseat-avatar">
                 {i === heroSeat ? "You" : avatarText(s.name)}
-                {h.dealer === i && <em className="dchip">D</em>}
+                {h.dealer === i && <span className="dchip"><DealerButton size={22} /></span>}
               </span>
               {i !== heroSeat && <span className="lseat-name">{s.name}</span>}
               <span className="lseat-meta">
-                <b>{pos}</b> {s.stack === 0 && !s.folded && s.invested > 0 ? "ALL-IN" : money(s.stack)}
+                <b>{pos}</b> <Chip size={12} tone={i} /> {s.stack === 0 && !s.folded && s.invested > 0 ? "ALL-IN" : money(s.stack)}
               </span>
               {last && (
                 <span key={h.log.length} className={`lseat-tag t-${last.kind}`}>
@@ -529,6 +535,7 @@ function Felt({ h, money, onSeat, hidden }: { h: LiveHand; money: (n: number) =>
             </button>
             {s.committed > 0 && h.stage !== "over" && (
               <span className="lbet" key={`${h.street}-${s.committed}`} style={{ left: `${50 + x * 27}%`, top: `${50 + y * 25}%` }}>
+                <ChipStack amount={s.committed} bb={h.config.bigBlind} size={16} />
                 {money(s.committed)}
               </span>
             )}
@@ -542,6 +549,18 @@ function Felt({ h, money, onSeat, hidden }: { h: LiveHand; money: (n: number) =>
 // ---- turn dock ------------------------------------------------------------
 
 type Rec = { kind: "fold" | "check" | "call" | "raise"; to?: number; label: string } | null;
+/** Bet sizes snap to whole small blinds (easier to count out at a real table). */
+export function snapToSB(h: LiveHand, x: number, rules = legal(h)) {
+  const sb = h.config.smallBlind || h.config.bigBlind / 2;
+  if (x >= rules.maxTo - 1e-9) return rules.maxTo;
+  let v = Math.round(x / sb) * sb;
+  if (v < rules.minTo - 1e-9) v = Math.ceil(rules.minTo / sb - 1e-9) * sb;
+  return r2(Math.min(v, rules.maxTo));
+}
+const inSB = (h: LiveHand, x: number) => {
+  const n = x / (h.config.smallBlind || h.config.bigBlind / 2);
+  return Math.abs(n - Math.round(n)) < 1e-6 ? `${Math.round(n)} small blind${Math.round(n) === 1 ? "" : "s"}` : "";
+};
 function recommendation(h: LiveHand, result: Analysis | null, money: (n: number) => string): Rec {
   if (!result) return null;
   const me = h.seats[heroSeat];
@@ -552,7 +571,7 @@ function recommendation(h: LiveHand, result: Analysis | null, money: (n: number)
     case "Call": return { kind: "call", label: `Call ${money(rules.toCall)}` };
     case "All-in": return { kind: rules.canRaise ? "raise" : "call", to: rules.maxTo, label: `All-in ${money(rules.maxTo)}` };
     default: {
-      const to = r2(Math.min(rules.maxTo, me.committed + result.amount));
+      const to = snapToSB(h, me.committed + result.amount, rules);
       return { kind: "raise", to, label: `${rules.isBet ? "Bet" : "Raise to"} ${money(to)}` };
     }
   }
@@ -561,15 +580,15 @@ function recommendation(h: LiveHand, result: Analysis | null, money: (n: number)
 function Sizer({ h, money, initial, onConfirm, onCancel }: { h: LiveHand; money: (n: number) => string; initial?: number; onConfirm: (to: number) => void; onCancel: () => void }) {
   const rules = legal(h);
   const total = pot(h);
-  const potRaise = (f: number) => r2(Math.min(rules.maxTo, Math.max(rules.minTo, rules.isBet ? total * f : h.currentBet + (total + rules.toCall) * f)));
-  const [to, setTo] = useState(String(initial ?? rules.minTo));
+  const potRaise = (f: number) => snapToSB(h, rules.isBet ? total * f : h.currentBet + (total + rules.toCall) * f, rules);
+  const [to, setTo] = useState(String(initial ?? snapToSB(h, rules.minTo, rules)));
   const value = Number(to);
   const ok = Number.isFinite(value) && value >= rules.minTo - 1e-9 && value <= rules.maxTo + 1e-9;
-  const times = (m: number) => r2(Math.min(rules.maxTo, Math.max(rules.minTo, h.currentBet * m)));
+  const times = (m: number) => snapToSB(h, h.currentBet * m, rules);
   const presets: [string, number][] =
     h.street === 0
-      ? [["Min", rules.minTo], ["2.5×", times(2.5)], ["3×", times(3)], ["4×", times(4)], ["All-in", rules.maxTo]]
-      : [["Min", rules.minTo], ["½ pot", potRaise(0.5)], ["¾ pot", potRaise(0.75)], ["Pot", potRaise(1)], ["All-in", rules.maxTo]];
+      ? [["Min", snapToSB(h, rules.minTo, rules)], ["2.5×", times(2.5)], ["3×", times(3)], ["4×", times(4)], ["All-in", rules.maxTo]]
+      : [["Min", snapToSB(h, rules.minTo, rules)], ["½ pot", potRaise(0.5)], ["¾ pot", potRaise(0.75)], ["Pot", potRaise(1)], ["All-in", rules.maxTo]];
   return (
     <form
       className="sizer grow-in"
@@ -592,6 +611,7 @@ function Sizer({ h, money, initial, onConfirm, onCancel }: { h: LiveHand; money:
           <small>
             <Term k="minRaise">min</Term> {money(rules.minTo)} · max {money(rules.maxTo)}
           </small>
+          {ok && inSB(h, value) && <small className="sb-count">= {inSB(h, value)}</small>}
         </span>
         <input type="number" inputMode="decimal" step="any" value={to} onChange={(e) => setTo(e.target.value)} />
       </label>
@@ -600,7 +620,7 @@ function Sizer({ h, money, initial, onConfirm, onCancel }: { h: LiveHand; money:
         aria-label="Bet size"
         min={rules.minTo}
         max={rules.maxTo}
-        step={h.config.bigBlind >= 1 ? 1 : 0.01}
+        step={h.config.smallBlind || 1}
         value={ok ? value : rules.minTo}
         onChange={(e) => setTo(e.target.value)}
       />
@@ -663,6 +683,7 @@ export function LiveTableView({
   canUndo,
   result,
   loading,
+  refining,
   error,
   onAssume,
   onNextHand,
@@ -677,6 +698,7 @@ export function LiveTableView({
   canUndo: boolean;
   result: Analysis | null;
   loading: boolean;
+  refining: boolean;
   error: string;
   onAssume: (() => void) | null;
   onNextHand: () => void;
@@ -765,13 +787,25 @@ export function LiveTableView({
                   <Sparkles size={13} /> RIVER SUGGESTS
                 </p>
                 <p className={`rec-action k-${pick.kind}`}>{pick.label}</p>
+                {pick.kind === "raise" && pick.to !== undefined && inSB(h, pick.to) && (
+                  <p className="rec-sb">
+                    = {inSB(h, pick.to)} total · <Term k="smallBlind">SB</Term> {money(h.config.smallBlind)}
+                  </p>
+                )}
                 <div className="rec-meter" style={{ "--eq": `${(result.equity * 100).toFixed(1)}%`, "--req": `${(result.required * 100).toFixed(1)}%` } as CSSProperties}>
                   <span className="rec-fill" />
                   {result.required > 0 && <span className="rec-req" />}
                 </div>
                 <p className="rec-stats">
-                  <span>
-                    <Term k="equity">Win chance</Term> <b>{(result.equity * 100).toFixed(0)}%</b>
+                  <span className="rec-eq">
+                    <Term k="equity">Win chance</Term> <b>{(result.equity * 100).toFixed(1)}%</b>
+                    {result.breakdown.method === "exact" ? (
+                      <em className="badge exact"><Term k="exact">EXACT</Term></em>
+                    ) : (
+                      <em className={`badge ${refining ? "busy" : ""}`}>
+                        {refining ? <><LoaderCircle className="spin" size={11} /> refining</> : <>±{(result.breakdown.margin * 100).toFixed(1)}</>}
+                      </em>
+                    )}
                   </span>
                   {result.required > 0 && (
                     <span>
@@ -781,10 +815,16 @@ export function LiveTableView({
                   {!hidden && <span>{made}</span>}
                 </p>
                 <p className="rec-reason">{result.reason}</p>
+                {!hidden && <HowCalculated h={h} r={result} refining={refining} opponents={h.seats.flatMap((s, i) => (i === heroSeat || s.folded ? [] : [s.name]))} />}
               </div>
             ) : null}
           </div>
         )}
+        {heroTurn && pick && result && !error && heroCardsKnown && (hidden ? (
+          <button type="button" className="peek" onClick={() => onHide(false)}>
+            <Eye size={16} /> Show my cards for tips and the math
+          </button>
+        ) : <Tips tips={tipsFor(h, result, money)} />)}
         <p className="dock-q">
           {heroTurn ? "What did you do?" : <>What did {actor.name} do?</>}
           {rules.toCall > 0 && (
@@ -875,6 +915,24 @@ export function LiveTableView({
           <Crown size={26} /> {names.join(" & ") || "Pot awarded"} {names.length === 1 && names[0] !== "You" ? "wins" : "win"}{" "}
           {money(won.reduce((s, i) => s + (h.payouts?.[i] ?? 0), 0))}
         </h2>
+        {h.seats.some((s) => s.stack === 0) && (
+          <div className="busted">
+            <p className="dock-sub">
+              Out of chips. Add a <Term k="rebuy">buy-in</Term> of {money(h.config.buyIn)}? (Anyone left at zero buys in again automatically on the next hand.)
+            </p>
+            <div className="pill-row">
+              {h.seats.flatMap((s, i) =>
+                s.stack === 0
+                  ? [
+                      <button type="button" key={s.id} className="pill wide" onClick={() => onLive(rebuy(h, i))}>
+                        <Plus size={14} /> {i === heroSeat ? "Me" : s.name}
+                      </button>,
+                    ]
+                  : [],
+              )}
+            </div>
+          </div>
+        )}
         <button type="button" className="primary-button full-width big" onClick={onNextHand}>
           Deal next hand <ArrowRight size={18} />
         </button>
@@ -888,6 +946,7 @@ export function LiveTableView({
   const streets = [0, 1, 2, 3].filter((st) => h.log.some((a) => a.street === st));
   return (
     <div className="live">
+      <Sprites />
       <div className="live-bar">
         <div className="live-title">
           <h1>
@@ -925,17 +984,19 @@ export function LiveTableView({
         </aside>
         <section className="live-hero" aria-label="Your hand">
           <div className={`hero-bar ${hidden ? "is-hidden" : ""}`}>
-            <button type="button" className="hero-cards" onClick={() => (hidden ? onHide(false) : setHeroCards(true))} aria-label={hidden ? "Cards hidden. Tap to show" : "Edit your cards"}>
+            <div className="hero-cards">
               {h.hero.map((c, i) =>
                 hidden && c ? (
-                  <CardBack key={i} />
+                  <button type="button" key={i} className="card-back-btn" onClick={() => onHide(false)} aria-label="Cards hidden. Tap to show">
+                    <CardBack />
+                  </button>
                 ) : (
                   <span key={`${i}-${c}`} className={c ? "deal-in" : ""} style={{ "--d": `${i * 80}ms` } as CSSProperties}>
-                    <PlayingCard card={c} />
+                    <PlayingCard card={c} onClick={() => setHeroCards(true)} label={c ? `Your card ${i + 1}. Edit your cards` : "Add your cards"} />
                   </span>
                 ),
               )}
-            </button>
+            </div>
             <div className="hero-info">
               <p className="dock-eyebrow">
                 YOUR <Term k="holeCards">HAND</Term>
@@ -944,7 +1005,18 @@ export function LiveTableView({
               <span>
                 <Term k="stack">Stack</Term> {money(me.stack)} · {(me.stack / h.config.bigBlind).toFixed(0)} <Term k="bbUnit">BB</Term>
               </span>
+              <span className="hero-net">
+                <Term k="buyIn">{`${me.buyIns ?? 1} buy-in${(me.buyIns ?? 1) > 1 ? "s" : ""}`}</Term> ·{" "}
+                <b className={net(h, heroSeat) >= 0 ? "up" : "down"}>
+                  {net(h, heroSeat) >= 0 ? "+" : "−"}
+                  {money(Math.abs(net(h, heroSeat)))}
+                </b>
+              </span>
             </div>
+            <button type="button" className="rebuy-btn" onClick={() => onLive(rebuy(h, heroSeat))} aria-label={`Add a buy-in of ${money(h.config.buyIn)} for me`}>
+              <Plus size={16} />
+              <span>Buy-in</span>
+            </button>
             <button type="button" className="hide-toggle" onClick={() => onHide(!hidden)} aria-label={hidden ? "Show my cards" : "Hide my cards"}>
               {hidden ? <Eye size={19} /> : <EyeOff size={19} />}
             </button>
@@ -972,6 +1044,12 @@ export function LiveTableView({
         <SeatEditor
           seat={h.seats[seatEdit]}
           label={positionOf(h, seatEdit)}
+          buyIn={h.config.buyIn}
+          result={net(h, seatEdit)}
+          onRebuy={() => {
+            onLive(rebuy(h, seatEdit));
+            setSeatEdit(null);
+          }}
           money={money}
           onClose={() => setSeatEdit(null)}
           onSave={(patch) => {
@@ -1018,9 +1096,15 @@ function SeatEditor({
   money,
   onClose,
   onSave,
+  buyIn,
+  result,
+  onRebuy,
 }: {
   seat: LiveSeat;
   label: string;
+  buyIn: number;
+  result: number;
+  onRebuy: () => void;
   money: (n: number) => string;
   onClose: () => void;
   onSave: (patch: Partial<LiveSeat>) => void;
@@ -1059,6 +1143,15 @@ function SeatEditor({
           </span>
           <input type="number" min="0" inputMode="decimal" value={stack} onChange={(e) => setStack(e.target.value)} />
         </label>
+        <div className="rebuy-row">
+          <p>
+            <Term k="rebuy">Buy-ins</Term>: <b>{seat.buyIns ?? 1}</b> ({money((seat.buyIns ?? 1) * buyIn)}) · result{" "}
+            <b className={result >= 0 ? "up" : "down"}>{result >= 0 ? "+" : "−"}{money(Math.abs(result))}</b>
+          </p>
+          <button type="button" className="secondary-button" onClick={onRebuy}>
+            <Plus size={15} /> Add a buy-in ({money(buyIn)})
+          </button>
+        </div>
         <div className="modal-actions">
           <button type="button" className="secondary-button" onClick={onClose}>
             Cancel

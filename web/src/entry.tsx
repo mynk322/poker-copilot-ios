@@ -245,7 +245,7 @@ export function Setup({
         <span>{label}</span>
         <div className="amount-input">
           <span>
-            {{ USD: "$", EUR: "€", GBP: "£", INR: "₹" }[draft.currency]}
+            {{ USD: "$", EUR: "€", GBP: "£", INR: "₹", CHIPS: "" }[draft.currency]}
           </span>
           <input
             required
@@ -314,7 +314,7 @@ export function Setup({
                   setDraft({ ...draft, currency: e.target.value })
                 }
               >
-                {["USD", "EUR", "GBP", "INR"].map((c) => (
+                {["CHIPS", "INR", "USD", "EUR", "GBP"].map((c) => (
                   <option key={c}>{c}</option>
                 ))}
               </select>

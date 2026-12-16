@@ -51,6 +51,13 @@ export const GLOSSARY: Record<string, { term: string; def: string }> = {
   effective: { term: "Effective stack", def: "The smaller of your stack and your opponent's. It's the most either of you can win from the other." },
   cbet: { term: "Continuation bet", def: "Betting the flop after you were the last to raise before it, continuing your show of strength." },
   dealer: { term: "Dealer button", def: "The D chip. It shows who is on the button this hand and moves one seat left after each hand." },
+  outs: { term: "Outs", def: "Unseen cards that would improve your hand to a likely winner. The rule of 4 and 2: on the flop, outs × 4 ≈ your % to hit by the river; on the turn, outs × 2." },
+  spr: { term: "Stack-to-pot ratio (SPR)", def: "Chips left behind divided by the pot. Low (under 3) means you're close to all-in already; high means there's plenty left to win or lose." },
+  impliedOdds: { term: "Implied odds", def: "Chips you expect to win on later streets when you hit. They can justify a call the current price alone doesn't." },
+  exact: { term: "Exact count", def: "River checked every remaining card combination against every hand the opponent could hold. No sampling, no randomness: the same table always gives the same number." },
+  simulation: { term: "Simulation", def: "Too many combinations to list (before the flop, or against several players), so River deals the hand out tens of thousands of times at random and counts how often you win." },
+  margin: { term: "Margin of error", def: "With 95% confidence the true win chance is within this many points of the number shown. More simulated deals make it smaller." },
+  rebuy: { term: "Rebuy", def: "Buying in again for the same game, usually after losing your chips. River counts each buy-in to show your real profit or loss." },
   next: { term: "Next", def: "Records the default move for the player whose turn it is (a check when it's free, otherwise a fold) and passes the turn on." },
 };
 
