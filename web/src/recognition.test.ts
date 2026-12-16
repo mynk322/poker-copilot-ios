@@ -162,3 +162,12 @@ test("seat evidence accepts big blind amounts with and without a space", () => {
     { text: "30BB", x: 0.83, y: 0.42 },
   ])?.count, 2);
 });
+
+test("ten occupied OCR seats remain reviewable, but counts beyond table capacity do not", () => {
+  const seats = Array.from({ length: 10 }, (_, i) => ({
+    text: "$200", x: 0.5 + 0.4 * Math.cos(i * Math.PI / 5 - Math.PI / 2),
+    y: 0.48 + 0.34 * Math.sin(i * Math.PI / 5 - Math.PI / 2),
+  }));
+  assert.equal(occupiedSeats([...seats, { text: "$900", x: 0.5, y: 0.4 }])?.count, 10);
+  assert.equal(occupiedSeats([...seats, { text: "$200", x: 0.08, y: 0.73 }]), null);
+});

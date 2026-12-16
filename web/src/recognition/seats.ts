@@ -37,7 +37,7 @@ export function occupiedSeats(lines: TextLine[], heroPair = false, requirePokerT
   if (heroPair && !filled.some((seat) => seat.x > 0.33 && seat.x < 0.67 && seat.y > 0.64)) {
     filled.push({ x: 0.5, y: 0.76, vacant: false, evidence: false });
   }
-  if (filled.length < 2 || filled.length > 9) return null;
+  if (filled.length < 2 || filled.length > 10) return null;
   const left = filled.some((seat) => seat.x < 0.32);
   const right = filled.some((seat) => seat.x > 0.68);
   const hero = filled.some((seat) => seat.x > 0.33 && seat.x < 0.67 && seat.y > 0.64);

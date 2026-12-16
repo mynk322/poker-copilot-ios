@@ -51,7 +51,7 @@ export async function estimateVisiblePeople(picture: ImageBitmap, model: string)
     for (const face of found.sort((a, b) => b.score - a.score)) {
       if (!faces.some((other) => intersects(face, other))) faces.push(face);
     }
-    return faces.length >= 2 && faces.length <= 9
+    return faces.length >= 2 && faces.length <= 10
       ? { count: faces.length, confidence: 0.45, issue: "visible-people" } : null;
   } finally {
     await session.release();
