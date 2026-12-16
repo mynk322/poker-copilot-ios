@@ -1,11 +1,13 @@
 import {useEffect,useId,useRef,useState} from "react";
 import type {ReactNode} from "react";
 import {Check,Info,Minus,Plus,ScanLine,LoaderCircle} from "lucide-react";
-import {BOARD_COUNT,PREFLOP_ACTIONS,RANKS,STREET_ACTIONS,STYLES,SUITS,SUIT_NAMES,SYMBOLS,cardName,freshHand,moveStreet,newPlayer,tableError} from "./types";
+import {BOARD_COUNT,PREFLOP_ACTIONS,RANKS,STREET_ACTIONS,STREETS,STYLES,SUITS,SUIT_NAMES,SYMBOLS,cardName,freshHand,moveStreet,newPlayer,tableError} from "./types";
 import type {Card,TableState} from "./types";
 import {Modal,PlayingCard} from "./components";
 import {normalizedTable,repositionTable} from "./betting";
 import {parseRange} from "./ranges";
+import type {ScanResult} from "./recognition/layout";
+import {changePhotoStreet,streetForBoardSlots} from "./table-street";
 const clone=<T,>(v:T):T=>structuredClone(v);
 function EditorFrame({embedded,children,onClose}:{embedded:boolean;children:ReactNode;onClose:()=>void}) {
   return embedded ? <section className="inline-picker" aria-label="Choose cards from the photo">{children}</section> : <Modal title="Make it your hand." eyebrow="The full deck" onClose={onClose} wide>{children}</Modal>;
@@ -165,6 +167,7 @@ export function CardEditor({
           className="primary-button"
           onClick={() => {
             if (
+              !embedded &&
               draft.board.slice(0, BOARD_COUNT[draft.street]).some((c) => !c) &&
               draft.board.some(Boolean)
             ) {
@@ -588,7 +591,7 @@ export function PhotoEntry({
   const [url, setUrl] = useState("");
   const [busy, setBusy] = useState(false);
   const [status, setStatus] = useState("");
-  const [ranks, setRanks] = useState<string[]>([]);
+  const [recognition, setRecognition] = useState<ScanResult | null>(null);
   const emptyPhotoTable = () => freshHand(table);
   const [draft, setDraft] = useState(emptyPhotoTable);
   const [imageReady,setImageReady]=useState(false);
@@ -601,14 +604,11 @@ export function PhotoEntry({
   } | null>(null);
   const [error, setError] = useState("");
   const urlRef = useRef("");
-  const workerRef = useRef<import("tesseract.js").Worker | null>(null);
-  const alive = useRef(true);
+  const scanRef = useRef<AbortController | null>(null);
   useEffect(() => {
-    alive.current = true;
     return () => {
-      alive.current = false;
+      scanRef.current?.abort();
       URL.revokeObjectURL(urlRef.current);
-      void workerRef.current?.terminate();
     };
   }, []);
   useEffect(()=>{const focused=()=>setTimeout(()=>{choosingFile.current=false},300);window.addEventListener('focus',focused);return()=>window.removeEventListener('focus',focused)},[]);
@@ -616,7 +616,7 @@ export function PhotoEntry({
     choosingFile.current=false;
     if (!file) return;
     setError("");
-    setRanks([]);
+    setRecognition(null);
     setImageReady(false);setReviewed(false);setCountConfirmed(false);setDraft(emptyPhotoTable());setUrl('');
     if (!["image/jpeg", "image/png", "image/webp"].includes(file.type)) {
       setError(
@@ -632,7 +632,10 @@ export function PhotoEntry({
     const nextUrl = URL.createObjectURL(file);
     urlRef.current = nextUrl;
     setBusy(true);
-    setStatus("Preparing private, on-device text recognition…");
+    setStatus("Looking for cards and occupied seats on this device…");
+    const scan = new AbortController();
+    scanRef.current?.abort();
+    scanRef.current = scan;
     let decoded=false;
     try {
       const img = new Image();
@@ -640,65 +643,33 @@ export function PhotoEntry({
       await img.decode();
       if(!img.naturalWidth || !img.naturalHeight) throw new Error('Invalid image');
       decoded=true;
-      if(!alive.current) return;
+      if(scan.signal.aborted) return;
       setUrl(nextUrl);setImageReady(true);
-      const { createWorker } = await import("tesseract.js");
-      const worker = await createWorker("eng", 1, {
-        workerPath: "/ocr/worker.min.js",
-        corePath: "/ocr",
-        langPath: "/ocr",
-        workerBlobURL: false,
-        logger: (m) => {
-          if (alive.current && m.status === "recognizing text")
-            setStatus(
-              `Reading printed card ranks… ${Math.round(m.progress * 100)}%`,
-            );
-        },
-      });
-      workerRef.current = worker;
-      if (!alive.current) {
-        await worker.terminate();
-        return;
-      }
-      const scale = Math.min(
-        1,
-        1600 / Math.max(img.naturalWidth, img.naturalHeight),
-      );
-      const canvas = document.createElement("canvas");
-      canvas.width = img.naturalWidth * scale;
-      canvas.height = img.naturalHeight * scale;
-      canvas
-        .getContext("2d")!
-        .drawImage(img, 0, 0, canvas.width, canvas.height);
-      await worker.setParameters({
-        tessedit_pageseg_mode: "11" as import("tesseract.js").PSM,
-      });
-      const { data } = await worker.recognize(canvas);
-      await worker.terminate();
-      workerRef.current = null;
-      if (alive.current) {
-        const hints=[
-          ...new Set(
-            (data.text.toUpperCase().match(/\b(?:10|[AKQJT2-9])\b/g) || []).map(
-              (r) => (r === "10" ? "T" : r),
-            ),
-          ),
-        ];
-        setRanks(hints);
-        setStatus(hints.length ? 'Rank hints found. Enter exact cards and confirm the player count below.' : 'No rank hints found. Enter the cards and seats manually using the photo.');
-      }
+      const { recognizeTablePhoto } = await import("./recognition/scan");
+      const result = await recognizeTablePhoto(file, scan.signal);
+      if (scan.signal.aborted) return;
+      setRecognition(result);
+      const card = (read: ScanResult["board"][number]) => read?.issue ? null : read?.card ?? null;
+      const hero = Array.from({ length: 2 }, (_, i) => card(result.holeCards[i]));
+      const board = Array.from({ length: 5 }, (_, i) => card(result.board[i]));
+      setDraft((current) => ({ ...moveStreet(current, streetForBoardSlots(result.board.length)), hero, board }));
+      setStatus([...hero, ...board].some(Boolean)
+        ? "Review the detected cards and confirm your table."
+        : "No cards could be filled in confidently. Enter them below.");
     } catch {
-      if (alive.current) {
+      if (!scan.signal.aborted) {
         if(!decoded) {setError('This image cannot be opened. Choose a valid JPEG, PNG or WebP photo.');setUrl('');setImageReady(false);}
         setStatus(
-          'No rank hints are available. If the photo is visible, enter the cards and player count manually.',
+          'Recognition couldn’t read this photo. If the photo is visible, enter the cards and player count manually.',
         );
       }
     } finally {
-      if(workerRef.current) {await workerRef.current.terminate().catch(()=>{});workerRef.current=null;}
-      if (alive.current) setBusy(false);
+      if (!scan.signal.aborted) setBusy(false);
     }
   }
+  const suggestions = recognition ? [...new Set([
+    ...recognition.holeCards, ...recognition.board, ...recognition.unassignedCards,
+  ].flatMap((read) => read?.issue && read.card ? [read.card] : []))].slice(0, 8) : [];
   return (
     <>
     <Modal
@@ -745,19 +716,18 @@ export function PhotoEntry({
           <span>{status}</span>
         </div>
       )}
-      {ranks.length > 0 && (
+      {suggestions.length > 0 && (
         <p className="rank-hints">
-          Possible printed ranks:{" "}
-          {ranks.map((r) => (
-            <span key={r}>{r === "T" ? "10" : r}</span>
+          Uncertain card reads:{" "}
+          {suggestions.map((card) => (
+            <span key={card}>{card[0] === "T" ? "10" : card[0]}{SYMBOLS[card[1]]}</span>
           ))}
         </p>
       )}
       <div className="notice">
         <Info size={17} />
         <p>
-          Text recognition offers rank hints, not reliable suit or seat
-          detection. Choose the exact cards and player count before applying.
+          {recognition?.warnings.join(" ") || "Review the photo and confirm every field before applying."}
         </p>
       </div>
       <div className="editor-groups">
@@ -770,6 +740,7 @@ export function PhotoEntry({
                 small
                 key={i}
                 label={`Confirm hole card ${i + 1}`}
+                disabled={busy}
                 onClick={() => setEditing({ hero: true, index: i })}
               />
             ))}
@@ -784,6 +755,7 @@ export function PhotoEntry({
                 small
                 key={i}
                 label={`Confirm board card ${i + 1}`}
+                disabled={busy}
                 onClick={() => setEditing({ hero: false, index: i })}
               />
             ))}
@@ -791,7 +763,29 @@ export function PhotoEntry({
         </div>
       </div>
       <label className="field">
+        <span>Street in this photo</span>
+        <select
+          value={draft.street}
+          disabled={!imageReady || busy}
+          onChange={(e) => {
+            const street = Number(e.target.value);
+            setDraft((current) => changePhotoStreet(current, street));
+            setError("");
+            setReviewed(false);
+          }}
+        >
+          {STREETS.map((street, i) => <option key={street} value={i}>{street}</option>)}
+        </select>
+        <small>Choose an earlier street to discard any later board slots.</small>
+      </label>
+      <label className="field">
         <span>Players, including you</span>
+        {recognition?.playerCount && (
+          <span className="muted" data-seat-estimate={recognition.playerCount.count}>
+            Photo estimate: {recognition.playerCount.count} {recognition.playerCount.issue === "visible-people" ? "visible people" : "players"}.
+            Check and choose the actual count.
+          </span>
+        )}
         <select
           value={countConfirmed ? draft.players.length + 1 : ''}
           onChange={(e) => {
@@ -849,7 +843,7 @@ export function PhotoEntry({
       table={draft}
       initialHero={editing.hero}
       initialIndex={editing.index}
-      onApply={t=>{setDraft(t);setReviewed(false)}}
+      onApply={t=>{setDraft(t);setError("");setReviewed(false)}}
       onClose={() => setEditing(null)}
     />}
     </Modal>

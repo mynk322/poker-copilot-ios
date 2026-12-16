@@ -29,8 +29,8 @@ The static production server listens on `0.0.0.0:4173`. Set `PORT` to choose ano
 - Exact five-to-seven-card hand ranking with a 4,500-deal Monte Carlo equity estimate in a cancellable Web Worker. Style priors bias starting ranges; recommendations and value sizing are explicitly heuristics, not GTO solutions.
 - Browser-local table persistence and a 100-hand library with study notes, search, restore, and deletion.
 - Back/Forward-aware views and dialogs, keyboard suit tabs, announced advice, reconnect retry, and compact sticky phone advice/New hand controls. Moving streets resets betting inputs but preserves later cards for review; tapping the active street is a no-op.
-- Private photo import and local Tesseract OCR for printed **rank hints**. Every card and player count is manually reviewed before applying. No reliable automatic suit/seat/table-layout detection is claimed. Photos are never uploaded or saved to the hand library. JPEG, PNG, and WebP up to 15 MB are accepted; HEIC needs conversion.
-- Locally bundled fonts, OCR language data, and WebAssembly. No API key, account, or external runtime service is required.
+- Private table-photo import. River looks for a lower hero pair and a separate board row, fills only clear reads, and shows uncertain identities and seat estimates for review. Every card and the player count must be reviewed before applying. Screenshots with upright, distinct card faces work best. In live photos, visible people are not necessarily the occupied players, and tiny, tilted, covered, or blurred cards may be missed. Photos are never uploaded or saved to the hand library. JPEG, PNG, and WebP up to 15 MB are accepted; HEIC needs conversion.
+- Locally bundled fonts, recognition weights, OCR language data, and WebAssembly. No API key, account, or external runtime service is required.
 - Home-screen manifest and PNG icons. No service worker is registered (Devin’s authenticated app proxy does not support them).
 
 ## Assumptions and limits
@@ -49,5 +49,97 @@ State and saved hands are scoped to this browser/origin. Clearing site data remo
 - `src/entry.tsx`: on-demand transactional setup/card editor and validated private photo review. Confirm requires a decoded image, completed OCR attempt, explicit seat confirmation and manual card review; previous cards are never inherited.
 - `src/evaluator.ts`, `src/engine.ts`, `src/native-model.ts`, `src/ranges.ts`, `src/analysis.worker.ts`: exact evaluation, equity, Swift-aligned decisions, weighted ranges and isolated analysis.
 - `src/storage.ts`: runtime validation and local storage fallback.
-- `scripts/prepare-ocr.mjs`: copies installed OCR assets for same-origin serving during dev/build.
+- `src/recognition/`: isolated card worker, layout and confidence logic, and provisional occupied-seat estimation.
+- `scripts/prepare-ocr.mjs`: prepares same-origin OCR and inference runtime assets during dev/build.
 - `scripts/serve.mjs`: zero-dependency production static server.
+
+## Photo recognition benchmarks
+
+The app tries rendered glyph matching for upright client cards without requiring an aligned pair to classify a screenshot. It supports light and colored faces and uses repeated suit pips as additional evidence for small corner glyphs. Without a digital card candidate, the shared CardVision SSDLite320-MobileNetV3 model scans the full image, a center crop, and four overlapping tiles sampled from the original bitmap. Uncorroborated crop reads are suggestions only and cannot determine the board or hero positions. The app leaves ambiguous identities, duplicates, and role guesses out of the prefilled hand. Seat estimates come from stack/state text around client tables or visible faces in live photos. If neither digital faces nor visible people are detected, seat OCR can still propose a count with independent poker-text evidence. Seat estimates are never applied automatically. The scores are not calibrated probabilities.
+
+### Reproduce the real-photo benchmark
+
+Extract the private tester corpus separately; its filenames, labels and fixed tune/held-out split are in `scripts/photo-recognition-labels.json`. No corpus images are stored in the repository. Labels use the tester's visual annotations: unsupported or obscured cards are excluded, occupied seats include the hero, and no cropped live table has a known occupied-seat count.
+
+```sh
+npm ci && npm run build
+./node_modules/.bin/vite preview --port 4173
+# From a second terminal (Node 22, local Chromium/Chrome):
+DETECTIONS=/path/to/tune.json CHROME=/path/to/chrome node scripts/eval-photo-recognition.mjs /path/to/photos tune 4
+# Freeze changes before this run. The combined table reuses the saved tuning run.
+DETECTIONS=/path/to/held-out.json TUNE_DETECTIONS=/path/to/tune.json \
+  CHROME=/path/to/chrome node scripts/eval-photo-recognition.mjs /path/to/photos held-out 4
+python scripts/render-photo-detections.py /path/to/photos /path/to/held-out.json /path/to/contact.png
+```
+
+The script reports unordered hero-card accuracy, correct board identity per slot, and exact proposed occupied-seat count. Inherited dropdown defaults don't count as recognition. Per-photo diagnostics also compare above-threshold worker detections with the union of readable labels, ignoring roles; `notAccepted` shows misses (and best below-threshold score), `notAssigned` separates correctly detected codes that did not fill their labeled role, and `cropOnly` lists uncorroborated crop reads. Tester labels are partial and have no boxes, so label precision counts unmatched identities as unmatched even if an unlabeled exposed card really has that identity; it is not full-image detector precision. The script creates a fresh 390×844 browser context per photo, measures file selection through recognition review, and rejects external or non-read-only requests. Desktop 4× Chrome throttling is a CPU proxy, not a physical phone test. Set `BASELINE=1` and point `RIVER_URL` at a preview of PR #4 commit `6b8b9cf` to rerun baseline timing; the baseline only had OCR rank hints, not automatic cards or seats.
+
+On the 11 tuning photos, the original single-pass pipeline matched 10/43 readable card identities before role assignment; all ten already filled their correct roles. Tiling added no correct tuning identities and did introduce high-score disagreements, so single-crop reads cannot displace the full-frame geometry or fill a field. For example, a naive merge dropped the one correctly assigned queen in `wood-close.jpg`; the guarded merge preserves it. Resampling the digital glyph path promoted two wrong suits on `full_tilt.jpg`, so the original digital path was retained. Larger crops alone did not resolve the domain gap: the tuning set includes glared or rotated physical cards and client glyphs that are missing or identified as the wrong suit before layout.
+
+| Tester split | Hero, OCR → single pass → tiled | Board, OCR → single pass → tiled | Seats, OCR → single pass → tiled | 4× Chrome p50 / p95, single pass → tiled |
+| --- | ---: | ---: | ---: | ---: |
+| Tuning (11 photos) | 0/16 → 3/16 → 3/16 | 0/27 → 7/27 → 7/27 | 0/5 → 3/5 → 3/5 | 2,106 / 2,919 → 2,370 / 3,299 ms |
+| Held-out (9 photos) | 0/8 → 0/8 → 0/8 | 0/16 → 0/16 → 1/16 | 0/4 → 0/4 → 0/4 | 1,593 / 2,118 → 2,239 / 3,527 ms |
+| All (20 photos) | 0/24 → 3/24 → 3/24 | 0/43 → 7/43 → 8/43 | 0/9 → 3/9 → 3/9 | 1,593 / 2,118 → 2,244 / 3,299 ms |
+
+The previous frozen held-out diagnosis had already exposed the routing failure: online screenshots fell through to the model and never ran the OCR seat path. The routing and glyph changes were developed only on tuning photos, without using individual held-out photos to guide changes. None of the live photos had a verified occupied-seat count.
+
+| Frozen tester split, new routing and corrected model | Hero cards | Board cards | Seats | 4× Chrome p50 / p95 |
+|---|---:|---:|---:|---:|
+| Tuning (11 photos) | 3/16 | 8/27 | 3/5 | 3,394 / 5,869 ms |
+| Held-out (9 photos) | 0/8 | 5/16 | 0/4 | 3,528 / 4,193 ms |
+| All (20 photos) | 3/24 | 13/43 | 3/9 | 3,394 / 4,831 ms |
+
+On tuning, PokerStars entered the digital path, placed one of five labeled cards and correctly proposed six seats. All four held-out online screenshots entered the digital path, and their four prefilled board cards were correct. None of their hero cards or seat counts were correct. The live path still prefilled incorrect cards, so these results do not support shipping the recognizer as reliable auto-fill.
+
+The timings include tiling and asset loads from a local server, not mobile network download time; the single-pass figures are separate runs, not an isolated measure of the cost of the added crops. Historical OCR 4× p50/p95 was 1,878 / 2,404 ms held-out and 1,878 / 3,299 ms overall. In the final run, held-out online p50/p95 was 2,023 / 3,307 ms and held-out live p50/p95 was 3,958 / 4,193 ms. The fallback downloads the 9,294,601-byte card model and 3,109,268-byte compressed WASM runtime; visible-face estimation can also load its 229,738-byte model. Seat OCR uses 2,952,873 bytes of compressed language data plus the OCR runtime.
+
+### Detector provenance and standalone benchmark
+
+The original weights learned the pinned RF100 release's mislabeled cards: source IDs 0–18 should read `Th Ts Tc 2d 2h 2s 2c 3d 3h 3s 3c 4d 4h 4s 4c 5d 5h 5s 5c`, ID 19 is `Jh`, and ID 20 (declared `59` and previously dropped) is `Td`. The four-card regression photo is byte-identical to an RF100 validation image: its three small spades were labeled as hearts by the upstream name list. The new weights were fine-tuned on the corrected RF100 train split, and the 0.72 threshold was fixed on corrected validation; NMS remains 0.45 IoU. The browser's export class order is unchanged (ranks `23456789TJQKA`, suits `cdhs`).
+
+`public/recognition/cards.onnx` packs the convolution weights of `ssdlite-corrected.onnx` from [CardVision PR #10](https://github.com/mynk322/poker-copilot-ios/pull/10) as FP16. SHA-256: checkpoint `961b21ac26d21dcc5516f93ec43627419ee038f6043ce4f2453d70c359d6c479`; source ONNX `212e6ce10d769af42d92326ee4f6a8e2c2a31374ce832f13eb01fd7c9dae9830`; packed ONNX `5ab32a3134d748ad87f15b12d07b3018146c224bda2ce8f4679396caecf5be17`. ONNX casts the weights to FP32 for inference; this saves transfer size, not FP16 compute. The source and exact training/export commands are in CardVision's benchmark directory. Training used the 964-image train split of [RF100 Poker Cards Cxcvz](https://huggingface.co/datasets/LibreYOLO/poker-cards-cxcvz/tree/34c99d732c18ce7e8dc68fb25e306d1e8c52984e), credited to its contributors via LibreYOLO and licensed [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). [Torchvision code](https://github.com/pytorch/vision/blob/v0.24.1/LICENSE) is BSD-3-Clause. The owner approved the ImageNet initialization for this app; that code license does not establish pretrained-weight redistribution rights, and other users should verify upstream terms before reuse. No Ultralytics code or weights are used. [OpenCV Zoo YuNet](https://github.com/opencv/opencv_zoo/tree/48b10fa505aeb51fbd127fc60a5c660040e823b7/models/face_detection_yunet) is separately licensed under MIT (notice alongside the model).
+
+Use the pinned downloader in CardVision: `python3 Benchmarks/download_rf100.py train valid test`. Model scores below the 0.72 acceptance threshold may be shown for review but never prefill fields. This single-pass detector benchmark bypasses layout, counting an accepted read as correct only if both its code and a bounding-box IoU of at least 0.5 match a unique reference.
+
+| Previous model at 0.80, mislabeled ground truth (128 photos; historical only) | Recall | Precision | Exact photos |
+| --- | ---: | ---: | ---: |
+| Chromium WASM, original FP32 (18,317,235 bytes) | 493/545 (90.5%) | 493/505 (97.6%) | 88/128 |
+| Chromium WASM, packed FP16 (9,294,601 bytes) | 493/545 (90.5%) | 493/505 (97.6%) | 88/128 |
+| ONNX Runtime CPU, original FP32 | 502/545 (92.1%) | 502/512 (98.0%) | 96/128 |
+| PyTorch checkpoint | 502/545 (92.1%) | 502/512 (98.0%) | 96/128 |
+
+The RF100 comparison uses one full-frame pass per model to isolate the effect of FP16 packing. In the original comparison, ONNX CPU and PyTorch used the same Pillow-resized input and agreed on all 128 photos. The browser used the app's canvas preprocessing and matched ONNX CPU's accepted codes and boxes (IoU ≥ 0.5) on 113/128 photos; this is not a claim of identical tensors or identical results to the native Core ML pipeline.
+
+The evaluator reads the adjacent raw YOLO `labels/` directory and applies the pinned dataset correction in `scripts/rf100_labels.py`. It does not remap model predictions. The historical metrics above used the mislabeled manifest and are not true-card accuracy.
+
+| Previous model at 0.80, corrected ground truth (128 photos) | Recall | Precision | Exact photos |
+|---|---:|---:|---:|
+| Chromium WASM, packed FP16 weights | 316/555 (56.9%) | 316/505 (62.6%) | 0/128 |
+| ONNX Runtime CPU, original FP32 export | 321/555 (57.8%) | 321/512 (62.7%) | 0/128 |
+| PyTorch, original checkpoint | 321/555 (57.8%) | 321/512 (62.7%) | 0/128 |
+
+The historical browser row reuses saved predictions from the original evaluation; the ONNX CPU row uses the original FP32 export.
+
+| Corrected model at 0.72, RF100 test (128 photos) | Recall | Precision | Exact photos |
+|---|---:|---:|---:|
+| Chromium WASM, source FP32 | 525/555 (94.6%) | 525/539 (97.4%) | 102/128 |
+| Chromium WASM, packed FP16 | 526/555 (94.8%) | 526/540 (97.4%) | 102/128 |
+| ONNX Runtime CPU, source FP32 | 526/555 (94.8%) | 526/539 (97.6%) | 103/128 |
+| ONNX Runtime CPU, packed FP16 | 525/555 (94.6%) | 525/538 (97.6%) | 101/128 |
+| PyTorch, corrected checkpoint | 526/555 (94.8%) | 526/539 (97.6%) | 103/128 |
+
+The source export and checkpoint agree on accepted codes and boxes on 128/128 images, with maximum absolute differences of 6.05e-6 for scores and 5.96e-7 for boxes. The packed CPU run agrees with PyTorch on 125/128; Chromium agrees with the corresponding CPU run on 117/128 for either export. Packing stays within one percentage point of FP32 on recall and precision, shrinking the file from 18,317,235 to 9,294,601 bytes. These are browser/CPU results, not a reproduction of the Core ML benchmark.
+
+```sh
+# Browser runner needs Vite dev serving this checkout; no photo is served by Vite.
+# Optional: replicate packing from the original CardVision ONNX.
+python scripts/pack-card-detector-fp16.py /path/to/ssdlite-corrected.onnx /path/to/cards-fp16.onnx
+npm run dev
+# In a second terminal:
+node scripts/eval-rf100-browser.mjs /path/to/rf100/test/benchmark.json > browser-rf100.json
+# Python with NumPy, Pillow, ONNX Runtime, and CardVision's PyTorch dependencies:
+PYTHONPATH=/path/to/CardVision/Benchmarks python scripts/eval-rf100-detector.py \
+  /path/to/rf100/test/benchmark.json public/recognition/cards.onnx browser-rf100.json \
+  --torch-source /path/to/CardVision/Benchmarks/ssdlite_rf100.py --checkpoint /path/to/ssdlite-corrected.pt
+```
