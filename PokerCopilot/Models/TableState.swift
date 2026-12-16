@@ -91,7 +91,10 @@ struct TableState: Codable, Hashable {
     var activeOpponents: Int { players.filter(\.isInHand).count }
     var allCards: [PlayingCard] { hero.compactMap { $0 } + board.compactMap { $0 } }
     var hasCompleteCards: Bool { hero.compactMap { $0 }.count == 2 && board.prefix(street.cardCount).compactMap { $0 }.count == street.cardCount }
-    var needsPot: Bool { street != .preflop && (!pot.isFinite || pot <= 0) }
+    var needsPot: Bool {
+        let unknownAllIn = players.contains { $0.isInHand && $0.stack == 0 && ($0.committed ?? 0) == 0 }
+        return (street != .preflop || unknownAllIn) && (!pot.isFinite || pot <= 0)
+    }
     var isReady: Bool { hasCompleteCards && activeOpponents > 0 && !needsPot }
     func money(_ amount: Double) -> String {
         amount.formatted(.currency(code: currency).precision(.fractionLength(amount.rounded() == amount ? 0 : 2)))

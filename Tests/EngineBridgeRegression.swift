@@ -89,6 +89,17 @@ struct EngineBridgeRegression {
         unknownAllIn.players[0].committed = 0.5
         precondition(unknownAllIn.engineState!.pot == 2.5 && unknownAllIn.engineState!.opponents[0].committed == 0.5,
                      "Known all-in blind amounts must still be forwarded")
+        unknownAllIn.pot = 0
+        unknownAllIn.players[0].committed = nil
+        precondition(unknownAllIn.needsPot && unknownAllIn.engineState == nil,
+                     "Unknown all-in investments need an entered pot before advice, not an understated blind estimate")
+        unknownAllIn.players[0].committed = 0.5
+        precondition(!unknownAllIn.needsPot && unknownAllIn.engineState!.pot == 2.5,
+                     "A known all-in investment permits exact blind inference without blocking advice")
+        unknownAllIn.players[0].committed = nil
+        unknownAllIn.players[0].isInHand = false
+        precondition(!unknownAllIn.needsPot && unknownAllIn.engineState != nil,
+                     "A sitting-out zero-stack seat must not require an all-in investment")
         table.players = [TablePlayer(name: "Small blind", isInHand: false), TablePlayer(name: "Big blind")]
         table.dealerSeat = 0
         table.pot = 0
