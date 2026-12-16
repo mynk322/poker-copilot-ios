@@ -1,13 +1,20 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { bettingLimits, callPrice, chipStep, normalizedTable } from './betting'
+import { bettingLimits, callPrice, chipStep, normalizedTable, repositionTable } from './betting'
 import { decision } from './native-model'
 import { analyze, encode } from './engine'
-import { exampleTable, moveStreet, position, seatPosition, tableError } from './types'
+import { exampleTable, freshHand, moveStreet, position, seatPosition, tableError } from './types'
 import { validTable } from './storage'
 
 const t = () => { const x = exampleTable(); x.players = x.players.slice(0,1); x.dealer = 0; x.minRaise=0; return x }
 const decide = (x: ReturnType<typeof t>, equity = 1) => decision(x, equity, x.hero.map(c => encode(c!)), x.board.filter(Boolean).map(c => encode(c!)))
+test('new hands and photo drafts discard prior hand ranges without changing player profiles',()=>{
+  const x=t(); x.players[0].range='AsKs'; x.players[0].preflop='fourBet';
+  const next=freshHand(x); next.hero=['As','Kh'];
+  assert.equal(next.players[0].range,undefined); assert.equal(next.players[0].preflop,'unknown');
+  assert.equal(next.players[0].style,x.players[0].style); assert.equal(next.bettingConfirmed,false);
+  assert.doesNotThrow(()=>analyze(next,25)); assert.equal(x.players[0].range,'AsKs');
+})
 test('P21 short jam uses showdown price, not the 25%-stack continuation cap', () => {
   const x=t(); x.street=0; x.hero=['Ah','Kh']; x.board=Array(5).fill(null); x.pot=30; x.toCall=19; x.stack=19; x.committed=5; x.players[0].preflop='threeBet'; x.players[0].stack=0; x.players[0].committed=24
   assert.equal(decide(x,.5279).action,'All-in'); assert.equal(decide(x,.5279).amount,19)
@@ -43,10 +50,93 @@ test('minimum raise uses the previous distinct commitment level', () => {
   const x=t(); x.players=[{...x.players[0],committed:10},{...x.players[0],id:'b',committed:30}]; x.toCall=30
   assert.equal(bettingLimits(normalizedTable(x)).minimum,50)
 })
+test('native final: a short all-in call does not split an opening raise or bet',()=>{
+  const x=t(); x.street=0; x.committed=0; x.toCall=6;
+  x.players=[{...x.players[0],preflop:'raised',committed:6,stack:3},{...x.players[0],id:'blind',preflop:'unknown',committed:1,stack:0},{...x.players[0],id:'caller',preflop:'called',committed:5,stack:0}];
+  assert.equal(bettingLimits(normalizedTable(x)).minimum,10);
+  x.street=1; x.toCall=10;
+  x.players=[{...x.players[0],action:'bet',committed:10,stack:200},{...x.players[0],id:'caller',action:'called',committed:4,stack:0}];
+  assert.equal(bettingLimits(normalizedTable(x)).minimum,20);
+})
+test('native final: a funded raise over hero uses its actual increment, entered or inferred heads-up',()=>{
+  const x=t(); x.committed=20; x.toCall=10; x.players[0]={...x.players[0],action:'raised',committed:30,stack:10};
+  assert.equal(bettingLimits(normalizedTable(x)).minimum,40);
+  assert.equal(bettingLimits(normalizedTable(x)).maximum,40);
+  x.players[0].committed=0;
+  assert.equal(bettingLimits(normalizedTable(x)).minimum,40);
+})
+test('native final: short raises and callers retain the preceding full raise level',()=>{
+  const x=t(); x.committed=10; x.toCall=20;
+  x.players=[{...x.players[0],action:'raised',committed:14,stack:0},{...x.players[0],id:'raiser',action:'raised',committed:30}];
+  assert.equal(bettingLimits(normalizedTable(x)).minimum,46);
+  x.toCall=4; x.players[1]={...x.players[1],action:'called',committed:14};
+  assert.equal(bettingLimits(normalizedTable(x)).minimum,24);
+})
+test('native final: unentered multiway raises do not erase full-call levels before a short shove',()=>{
+  const x=t(); x.committed=10; x.toCall=22;
+  x.players=[{...x.players[0],action:'raised',committed:0},{...x.players[0],id:'caller',action:'called',committed:30},{...x.players[0],id:'shove',action:'raised',committed:32,stack:0}];
+  assert.equal(bettingLimits(normalizedTable(x)).minimum,52);
+  x.toCall=24; x.players[1].stack=0; x.players[2].committed=34;
+  assert.equal(bettingLimits(normalizedTable(x)).minimum,54);
+})
+test('native final: cent rounding does not hide a funded raise at the current level',()=>{
+  const x=t(); x.bigBlind=.1; x.committed=.2; x.toCall=.1;
+  x.players=[{...x.players[0],action:'raised',committed:.3},{...x.players[0],id:'caller',action:'called',committed:.3}];
+  assert.ok(Math.abs(bettingLimits(normalizedTable(x)).minimum-.4)<1e-9);
+})
+test('native final: unentered all-in limps do not invent a full blind in the pot',()=>{
+  const x=t(); x.street=0; x.dealer=2; x.committed=1; x.toCall=1; x.pot=3.5;
+  x.players=[{...x.players[0],id:'bb',preflop:'unknown',committed:2,stack:100},{...x.players[0],id:'button',preflop:'limped',committed:0,stack:0}];
+  assert.equal(normalizedTable(x).pot,3.5);
+})
+test('native final: a value hand calls an all-in without a raise-for-value explanation',()=>{
+  const x=t(); x.hero=['As','Td']; x.street=2; x.board=['Kh','8c','Qd','Js',null]; x.pot=32; x.toCall=11;
+  x.players[0]={...x.players[0],action:'bet',committed:11,stack:0};
+  const result=decide(x,.9);
+  assert.equal(result.action,'Call'); assert.doesNotMatch(result.reason,/raise for value/);
+  assert.match(result.reason,/betting closed/);
+})
+test('preflop re-raises measure the opening increase from the big blind, not zero',()=>{
+  const x=t(); x.street=0; x.board=Array(5).fill(null); x.committed=6; x.toCall=4;
+  x.minRaise=14; x.players[0].committed=10;
+  assert.equal(bettingLimits(normalizedTable(x)).minimum,14);
+  x.street=1; assert.equal(bettingLimits(normalizedTable(x)).minimum,16);
+})
 test('only BB checks preflop; HU button posts SB and is last postflop', () => {
   const x=t(); x.street=0; x.board=Array(5).fill(null); x.toCall=0; x.committed=0
   assert.equal(seatPosition(x),'BTN'); assert.equal(position(x),'BTN / SB'); assert.equal(normalizedTable(x).toCall,1); assert.equal(normalizedTable(x).committed,1)
   x.dealer=1; assert.equal(seatPosition(x),'BB'); assert.equal(normalizedTable(x).toCall,0)
+})
+test('rotating the dealer or changing seat count moves inferred blinds but preserves entered raises',()=>{
+  let x=t(); x.street=0; x.toCall=0; x.committed=0; x.dealer=1;
+  x=normalizedTable(x); assert.equal(x.committed,2);
+  const sb=normalizedTable(repositionTable(x,0)); assert.equal(sb.committed,1); assert.equal(sb.toCall,1);
+  assert.equal(normalizedTable(repositionTable(sb,1)).toCall,0);
+  const raised={...x, committed:6,toCall:4};
+  assert.equal(repositionTable(raised,0).committed,6); assert.equal(repositionTable(raised,0).toCall,4);
+  assert.equal(repositionTable(x,0).board,x.board);
+  assert.equal(normalizedTable(repositionTable(sb,0,[...sb.players,{...sb.players[0],id:'extra'}])).committed,0);
+})
+test('dealer swaps move both explicitly posted blinds without inventing a second big blind',()=>{
+  const x=t(); x.street=0; x.pot=0; x.toCall=0; x.committed=0;
+  x.players[0].committed=2; x.players[0].preflop='unknown';
+  const posted=normalizedTable(x); assert.equal(posted.pot,3);
+  const swapped=normalizedTable(repositionTable(posted,1));
+  assert.equal(swapped.committed,2); assert.equal(swapped.players[0].committed,1);
+  assert.equal(swapped.toCall,0); assert.equal(swapped.pot,3);
+  posted.players[0].preflop='called';
+  assert.equal(normalizedTable(repositionTable(posted,1)).pot,4);
+})
+test('reposting all-in blinds conserves posted plus remaining chips and removes refunded pot chips',()=>{
+  const x=t(); x.street=0; x.pot=0; x.toCall=0; x.committed=0; x.dealer=1;
+  x.players[0].committed=1; x.players[0].stack=0; x.players[0].preflop='unknown';
+  const posted=normalizedTable(x); const moved=repositionTable(posted,0);
+  assert.equal(moved.players[0].committed,1); assert.equal(moved.players[0].stack,0);
+  assert.equal(moved.pot,2); assert.equal(moved.toCall,0);
+  assert.equal(moved.stack+(moved.committed || 0),posted.stack+(posted.committed || 0));
+  const hero=repositionTable({...posted,dealer:0,committed:1,stack:0,players:[{...posted.players[0],committed:2,stack:200}]},1);
+  assert.equal(hero.committed,1); assert.equal(hero.stack,0); assert.equal(hero.pot,2);
+  assert.equal(hero.players[0].stack+(hero.players[0].committed || 0),202);
 })
 test('X01 street changes reset betting but never discard later review cards', () => {
   const x=t(); x.street=3; x.board=['Qh','8c','2s','7d','Jd']; x.toCall=8; x.committed=4; x.players[0].action='bet'; x.players[0].committed=12
@@ -54,6 +144,21 @@ test('X01 street changes reset betting but never discard later review cards', ()
   assert.deepEqual(moveStreet(flop,3).board,x.board); assert.equal(validTable(flop),true)
   assert.equal(moveStreet(x,3),x); assert.equal(moveStreet(x,3).toCall,8)
   assert.equal(flop.bettingConfirmed,false)
+})
+test('folded blind chips stay in the pot when positions change',()=>{
+  const x=t(); x.street=0; x.dealer=0; x.toCall=0; x.committed=0; x.pot=50;
+  x.players=[{...x.players[0],id:'folded',active:false,preflop:'unknown',committed:0},{...x.players[0],id:'live',preflop:'unknown',committed:0}];
+  assert.equal(normalizedTable({...x,pot:0}).pot,3);
+  const moved=repositionTable(x,2);
+  assert.equal(moved.pot,50); assert.equal(normalizedTable(moved).pot,50);
+})
+test('position edits do not copy an opponent bet into the call field before a later fold',()=>{
+  const x=t(); x.street=0; x.dealer=0; x.toCall=0; x.committed=0; x.pot=50;
+  x.players=[{...x.players[0],id:'raiser',preflop:'raised',committed:50},{...x.players[0],id:'live',preflop:'unknown',committed:0}];
+  const moved=repositionTable(x,2);
+  moved.players=moved.players.map((p,i)=>i===0 ? {...p,active:false} : p);
+  assert.equal(normalizedTable(moved).toCall,1);
+  assert.ok(normalizedTable(moved).pot>=51);
 })
 test('native latest: funded opponents preserve the full BB after a short post; only all-ins do not',()=>{
   const x=t();x.street=0;x.board=Array(5).fill(null);x.pot=0;x.toCall=0;x.committed=0;

@@ -40,10 +40,13 @@ export function analyze(
     (c) => !known.has(c),
   );
   const opponents = table.players.filter((p) => p.active);
-  const advanced = opponents.filter(p => p.preflop === 'fourBet' || p.preflop === 'squeeze' || (p.preflop === 'threeBet' && (opponents.filter(o=>o.preflop==='threeBet').length > 1 || ((table.committed || 0)+table.toCall >= 20*table.bigBlind && p.stack>0))));
+  const advanced = opponents.filter(p => p.preflop === 'fourBet' || p.preflop === 'squeeze' || (p.preflop === 'threeBet' && (opponents.filter(o=>o.preflop==='threeBet').length > 1 || (table.street === 0 && (table.committed || 0)+table.toCall >= 20*table.bigBlind && p.stack>0))));
   const uncertain = advanced.filter(p=>!p.range?.trim());
-  if (table.street === 0 && uncertain.length) throw new Error(`Complex re-raise sequence: enter explicit ranges for ${uncertain.map(p=>p.name).join(', ')} in Betting context. A single action label cannot model a cold 4-bet or large squeeze.`);
-  const riverBettors = opponents.filter(p => ['bet','raised'].includes(p.action || '') && !p.range?.trim());
+  if (uncertain.length) throw new Error(`Complex re-raise sequence: enter explicit ranges for ${uncertain.map(p=>p.name).join(', ')} in Betting context. A single action label cannot model a cold 4-bet or large squeeze.`);
+  const labeledBettors = opponents.filter(p => ['bet','raised'].includes(p.action || ''));
+  const possibleBettors = labeledBettors.length ? labeledBettors : opponents.filter(p => !['called','checked'].includes(p.action || ''));
+  if (table.street === 3 && table.toCall > 0 && !possibleBettors.length) throw new Error('River betting action is incomplete. Mark the bettor or raiser in Betting context before reviewing a call.');
+  const riverBettors = possibleBettors.filter(p => !p.range?.trim());
   if (table.street === 3 && table.toCall>0 && riverBettors.length) throw new Error(`River value/bluff range needed for ${riverBettors.map(p=>p.name).join(', ')}. Add hands in Betting context; a profile alone cannot infer a polarized river line. A bluff catcher must beat at least ${(callPrice(table).required*100).toFixed(1)}% of the weighted betting range.`);
   const samplers = table.players.flatMap((p, i) => {
     if (!p.active) return [];

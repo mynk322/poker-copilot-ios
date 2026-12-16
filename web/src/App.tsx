@@ -30,6 +30,7 @@ import {
   STREETS,
   SYMBOLS,
   cardName,
+  freshHand,
   localId,
   money,
   moveStreet,
@@ -151,9 +152,10 @@ function PokerTable({
 function QuickContext({table,onApply,onActions,onDirty}:{table:TableState;onApply:(t:TableState)=>void;onActions:()=>void;onDirty:(dirty:boolean)=>void}) {
   const [values,setValues]=useState({pot:String(table.pot),toCall:String(table.toCall),stack:String(table.stack)});
   useEffect(()=>{setValues({pot:String(table.pot),toCall:String(table.toCall),stack:String(table.stack)});onDirty(false);},[table,onDirty]);
-  return <form className="quick-context" aria-label="Quick hand amounts" onSubmit={e=>{e.preventDefault();onApply(normalizedTable({...table,pot:Number(values.pot),toCall:Number(values.toCall),stack:Number(values.stack),bettingConfirmed:true,example:false}));onDirty(false);}}>
+  const applyAmounts=(confirmed:boolean)=>onApply(normalizedTable({...table,pot:Number(values.pot),toCall:Number(values.toCall),stack:Number(values.stack),bettingConfirmed:confirmed,example:false}));
+  return <form className="quick-context" aria-label="Quick hand amounts" onSubmit={e=>{e.preventDefault();applyAmounts(true);onDirty(false);}}>
     <div className="quick-fields">{([['Pot, including bets','pot'],['Extra to call','toCall'],['Your stack behind','stack']] as const).map(([label,key])=><label className="field" key={key}><span>{label}</span><input type="number" inputMode="decimal" min="0" max="1000000000" step="0.01" required value={values[key]} onChange={e=>{setValues({...values,[key]:e.target.value});onDirty(true);}} /></label>)}</div>
-    <div className="quick-actions"><button className="primary-button" type="submit">Confirm amounts <Check size={15}/></button><button className="text-button" type="button" onClick={onActions}>Player actions & ranges <ArrowUpRight size={15}/></button></div>
+    <div className="quick-actions"><button className="primary-button" type="submit">Confirm amounts <Check size={15}/></button><button className="text-button" type="button" onClick={e=>{if(e.currentTarget.form?.reportValidity()){applyAmounts(false);onActions();}}}>Player actions & ranges <ArrowUpRight size={15}/></button></div>
     <p className="help-text">{table.bettingConfirmed ? 'Amounts confirmed. Review player actions when the betting changes.' : 'Provisional until amounts and player actions match the hand.'}</p>
   </form>;
 }
@@ -608,26 +610,7 @@ export default function App() {
     setToast("Hand saved. Find it in your library.");
   };
   const clear = () => {
-    setTable((t) => normalizedTable({
-      ...t,
-      hero: [null, null],
-      board: [null, null, null, null, null],
-      street: 0,
-      pot: t.smallBlind+t.bigBlind,
-      toCall: 0,
-      minRaise: t.bigBlind,
-      committed: 0,
-      aggressor: false,
-      example: false,
-      bettingConfirmed: false,
-      players: t.players.map((p) => ({
-        ...p,
-        active: true,
-        preflop: "unknown",
-        action: "none",
-        committed: 0,
-      })),
-    }));
+    setTable((t) => normalizedTable(freshHand(t)));
     setSheet(null);
     setContextDirty(false);
     window.scrollTo({top:0});

@@ -1,10 +1,10 @@
 import {useEffect,useId,useRef,useState} from "react";
 import type {ReactNode} from "react";
 import {Check,Info,Minus,Plus,ScanLine,LoaderCircle} from "lucide-react";
-import {BOARD_COUNT,PREFLOP_ACTIONS,RANKS,STREET_ACTIONS,STREETS,STYLES,SUITS,SUIT_NAMES,SYMBOLS,cardName,moveStreet,newPlayer,tableError} from "./types";
+import {BOARD_COUNT,PREFLOP_ACTIONS,RANKS,STREET_ACTIONS,STREETS,STYLES,SUITS,SUIT_NAMES,SYMBOLS,cardName,freshHand,moveStreet,newPlayer,tableError} from "./types";
 import type {Card,TableState} from "./types";
 import {Modal,PlayingCard} from "./components";
-import {normalizedTable} from "./betting";
+import {normalizedTable,repositionTable} from "./betting";
 import {parseRange} from "./ranges";
 import type {ScanResult} from "./recognition/layout";
 import {changePhotoStreet,streetForBoardSlots} from "./table-street";
@@ -204,6 +204,9 @@ export function Setup({
   const [tab, setTab] = useState(context ? 'betting' : player !== undefined ? "players" : "table");
   const [error, setError] = useState("");
   const formRef = useRef<HTMLFormElement>(null);
+  function changePositions(dealer: number, players = draft.players) {
+    if (validateForm()) setDraft(repositionTable(draft,dealer,players));
+  }
   function validateForm() {
     const invalid=Array.from(formRef.current!.elements).find(el=>(el instanceof HTMLInputElement || el instanceof HTMLSelectElement) && !el.checkValidity()) as HTMLInputElement | undefined;
     if(!invalid) return true;
@@ -346,11 +349,7 @@ export function Setup({
                 aria-label="Remove one player"
                 disabled={draft.players.length === 1}
                 onClick={() =>
-                  setDraft({
-                    ...draft,
-                    players: draft.players.slice(0, -1),
-                    dealer: Math.min(draft.dealer, draft.players.length - 1),
-                  })
+                  changePositions(Math.min(draft.dealer, draft.players.length - 1), draft.players.slice(0, -1))
                 }
               >
                 <Minus size={16} />
@@ -361,13 +360,7 @@ export function Setup({
                 aria-label="Add one player"
                 disabled={draft.players.length === 9}
                 onClick={() =>
-                  setDraft({
-                    ...draft,
-                    players: [
-                      ...draft.players,
-                      newPlayer(draft.players.length + 1),
-                    ],
-                  })
+                  changePositions(draft.dealer, [...draft.players, newPlayer(draft.players.length + 1)])
                 }
               >
                 <Plus size={16} />
@@ -379,7 +372,7 @@ export function Setup({
             <select
               value={draft.dealer}
               onChange={(e) =>
-                setDraft({ ...draft, dealer: Number(e.target.value) })
+                changePositions(Number(e.target.value))
               }
             >
               <option value={0}>You · dealer</option>
@@ -389,6 +382,7 @@ export function Setup({
                 </option>
               ))}
             </select>
+            <small>Changing positions updates posted blinds. Review the amounts before saving.</small>
           </label>
           <div className="player-edit-list">
             {draft.players.map((p, i) => (
@@ -598,7 +592,7 @@ export function PhotoEntry({
   const [busy, setBusy] = useState(false);
   const [status, setStatus] = useState("");
   const [recognition, setRecognition] = useState<ScanResult | null>(null);
-  const emptyPhotoTable = ():TableState => ({...clone(table),hero:[null,null],board:[null,null,null,null,null],street:0,toCall:0,committed:0,minRaise:table.bigBlind,example:false,bettingConfirmed:false,players:table.players.map(p=>({...p,committed:0,preflop:'unknown',action:'none'}))});
+  const emptyPhotoTable = () => freshHand(table);
   const [draft, setDraft] = useState(emptyPhotoTable);
   const [imageReady,setImageReady]=useState(false);
   const [countConfirmed,setCountConfirmed]=useState(false);

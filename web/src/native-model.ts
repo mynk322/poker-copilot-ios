@@ -181,7 +181,7 @@ export function opponentRange(
       ? p.three
       : action === "raised"
         ? Math.min(1, p.pfr * Math.min(table.players.length === 1 && pos === 'BTN' && seatPosition(table) === 'BB' && player.active ? .8 : opens[pos], .8) / .2)
-        : action === "unknown" && ["SB", "BB"].includes(pos)
+        : action === "unknown" && (["SB", "BB"].includes(pos) || (table.players.length === 1 && pos === 'BTN'))
           ? 1
           : p.vpip;
   const weights = Object.fromEntries(

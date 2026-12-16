@@ -151,6 +151,15 @@ export function moveStreet(table: TableState, street: number): TableState {
     example: false, bettingConfirmed: false,
   };
 }
+export function freshHand(table: TableState): TableState {
+  return {
+    ...table, hero: [null, null], board: [null, null, null, null, null],
+    street: 0, pot: table.smallBlind + table.bigBlind, toCall: 0,
+    minRaise: table.bigBlind, committed: 0, aggressor: false,
+    example: false, bettingConfirmed: false,
+    players: table.players.map(p => ({...p, active: true, preflop: 'unknown', action: 'none', committed: 0, range: undefined})),
+  };
+}
 export function tableError(table: TableState) {
   if (table.hero.some((c) => !c))
     return "Add your two hole cards to see your next move.";

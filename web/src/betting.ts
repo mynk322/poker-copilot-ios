@@ -25,8 +25,37 @@ export function normalizedTable(table: TableState): TableState {
   }
   const top = Math.max(0, ...table.players.filter(p => p.active).map(p => p.committed || 0))
   toCall = Math.max(toCall, top - committed)
-  pot = Math.max(pot, committed + table.players.reduce((sum,p,i)=>sum+(p.committed || (p.active && table.street===0 && ['unknown','limped'].includes(p.preflop || 'unknown') ? inferredCommitment(table,p,i+1,committed+toCall) : 0)),0))
+  pot = Math.max(pot, committed + table.players.reduce((sum,p,i)=>sum+(p.committed || (table.street===0 && p.stack!==0 && ['unknown','limped'].includes(p.preflop || 'unknown') ? inferredCommitment(table,p,i+1,committed+toCall) : 0)),0))
   return {...table, committed, toCall, pot}
+}
+export function repositionTable(table: TableState, dealer: number, players = table.players): TableState {
+  if (dealer === table.dealer && players.length === table.players.length) return {...table, players}
+  const next = {...table, dealer, players, bettingConfirmed: false}
+  if (table.street !== 0) return next
+  const blind = (t: TableState, seat = 0) => seatPosition(t,seat) === 'BB' ? t.bigBlind : seatPosition(t,seat) === 'SB' || (seatPosition(t,seat) === 'BTN' && t.players.length === 1) ? t.smallBlind : 0
+  const repost = (posted: number, behind: number, target: number) => {
+    const total = posted + behind
+    const committed = Math.min(target,total)
+    return {committed,stack:total-committed}
+  }
+  // Repost entered blinds from the same chips; voluntary contributions stay entered.
+  next.players = players.map((p,i) => {
+    const oldSeat = table.players.findIndex(previous => previous.id === p.id) + 1
+    return oldSeat > 0 && (p.preflop || 'unknown') === 'unknown' && p.committed && p.committed === blind(table,oldSeat)
+      ? {...p, ...repost(p.committed,p.stack,blind(next,i+1))} : p
+  })
+  if ((table.committed || 0) === blind(table)) {
+    const moved = repost(table.committed || 0,table.stack,blind(next))
+    const current = (table.committed || 0) + table.toCall
+    next.committed = moved.committed
+    next.stack = moved.stack
+    next.toCall = current > table.bigBlind ? Math.max(0,current-moved.committed) : 0
+  }
+  const before = normalizedTable({...table,pot:0}).pot
+  const after = normalizedTable({...next,pot:0}).pot
+  next.pot = Math.max(0,table.pot+after-before)
+  // Derive opponent call amounts on Save, after all draft action/fold edits.
+  return next
 }
 export function chipStep(bb: number) {
   return [1, 0.5, 0.25, 0.1, 0.05, 0.01].find(step => step <= bb / 2 + 1e-9 && Math.abs(bb / step - Math.round(bb / step)) < 1e-6) ?? bb / 2
@@ -40,13 +69,22 @@ export function bettingLimits(table: TableState) {
   const committed = table.committed || 0
   const current = committed + table.toCall
   const opponents = table.players.flatMap((p, i) => p.active ? [{p, in: inferredCommitment(table,p,i+1,current)}] : [])
-  const levels = [...new Set([0,committed,current,...opponents.map(o=>o.in)])].sort((a,b)=>a-b)
-  const lastRaise = Math.max(table.bigBlind,...levels.slice(1).map((x,i)=>x-levels[i]))
+  const gap=1e-6*Math.max(1,table.bigBlind)
+  const blind = table.street === 0 ? [table.bigBlind] : []
+  const isRaise = (p:Player) => table.street === 0 ? ['raised','threeBet','fourBet','squeeze'].includes(p.preflop || '') : ['bet','raised'].includes(p.action || '')
+  const enteredRaise = Math.max(0,...opponents.filter(o=>isRaise(o.p) && o.p.stack!==0).map(o=>o.p.committed || 0))
+  const shortCall = (o:typeof opponents[number]) => o.p.stack===0 && (table.street===0 ? ['called','limped'].includes(o.p.preflop || '') : o.p.action==='called') && o.in<enteredRaise-gap
+  const levels = [...new Set([0,...blind,committed,current,...opponents.filter(o=>!shortCall(o)).map(o=>o.in)])].filter(x=>x<=current).sort((a,b)=>a-b)
+  let lastRaise = Math.max(0,...levels.slice(1).map((x,i)=>x-levels[i]))
+  const raised = opponents.some(o=>isRaise(o.p) && o.p.stack!==0 && ((o.p.committed || 0)>0 || opponents.length===1) && Math.abs(o.in-current)<=gap && current>committed+gap)
+  if (raised) {
+    const below = [...opponents.filter(o=>o.p.stack!==0).map(o=>o.in),committed,...blind].filter(x=>x<current-gap)
+    lastRaise = Math.min(lastRaise,current-Math.max(0,...below))
+  }
   const all = committed + table.stack
-  const minimum = Math.min(Math.max(current + lastRaise, table.minRaise), all)
+  const minimum = Math.min(Math.max(current + Math.max(table.bigBlind,lastRaise), table.minRaise), all)
   const deepest = Math.max(0, ...opponents.map(o => o.in + o.p.stack))
   const maximum = Math.min(all, Math.max(deepest,minimum))
-  const gap=1e-6*Math.max(1,table.bigBlind)
   const canRaise = table.stack > table.toCall+gap && deepest > current+gap && maximum >= minimum
   const effectiveStack=Math.max(0,Math.min(table.stack,deepest-committed))
   return {current, all, minimum, maximum, canRaise, effectiveStack,deepest}
