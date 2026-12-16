@@ -4,6 +4,7 @@ import { analyze } from './engine';
 import { exampleTable } from './types';
 import { assumeMissingRiverBettingRanges, compareChoices, dailySpots, localDay, previousDay, readSpot, readTrainer, recommendedChoice, seeded, spotSeed, spotURL, trainerStats, writeTrainer, TRAINER_KEY } from './spots';
 import { validTable } from './storage';
+import { normalizedTable } from './betting';
 
 const core = '?spot=1&hero=AsKd&board=Kc8c8h&pot=24&call=8&stack=200&players=6&street=flop';
 test('iPhone core contract opens the exact hand with no stored state', () => {
@@ -142,6 +143,17 @@ test('fractional outstanding bets use chip-scale tolerance when comparing commit
   t.players[0].committed = .3; t.players[0].action = 'bet';
   const a = analyze(t, 20, seeded(2));
   assert.notEqual(compareChoices(t, a)[2].ev, null);
+});
+test('normalized fractional amounts round-trip and seed even when serialized in scientific notation', () => {
+  const t = exampleTable(); t.committed = .3; t.toCall = 0;
+  t.players[0].committed = .1 + .2;
+  const normalized = normalizedTable(t);
+  assert.ok(normalized.toCall > 0 && normalized.toCall < 1e-10);
+  const url = new URL(spotURL(normalized, 'https://river.example'));
+  const replay = readSpot(url.search); assert.ok(replay?.table);
+  assert.equal(replay.table.toCall, normalized.toCall);
+  assert.doesNotThrow(() => spotSeed(normalized));
+  assert.ok(readSpot(core.replace('pot=24', 'pot=1e999'))?.error);
 });
 test('streaks count completed local days only and accuracy includes saved partial progress', () => {
   const full = { choices: Array(5).fill('Call' as const), correct: [true, true, false, true, false] };

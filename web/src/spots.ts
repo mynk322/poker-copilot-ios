@@ -9,7 +9,7 @@ export type SharedSpot = { table: TableState; error?: never } | { error: string;
 const streets = STREETS.map(s => s.toLowerCase());
 const amount = (value: string | null, fallback?: number) => {
   if (value === null && fallback !== undefined) return fallback;
-  if (value === null || !/^\d+(\.\d+)?$/.test(value)) throw new Error('Check the chip amounts in this link.');
+  if (value === null || !/^\d+(\.\d+)?(e[+-]?\d+)?$/i.test(value)) throw new Error('Check the chip amounts in this link.');
   const n = Number(value);
   if (!Number.isFinite(n) || n > 1e9) throw new Error('Chip amounts must be between 0 and 1 billion.');
   return n;
