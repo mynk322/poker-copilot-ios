@@ -21,6 +21,7 @@ import {
   SlidersHorizontal,
   Sparkles,
   Spade,
+  Target,
   Trash2,
   Users,
   X,
@@ -44,8 +45,10 @@ import { normalizedTable } from "./betting";
 import { EditorBoundary, Modal, PlayingCard } from "./components";
 import { HandRankingsGuide } from "./HandRankings";
 import { persist, readHands, readTable } from "./storage";
+import { DailyTrainer, SharedChallenge, ShareSpot } from "./SpotTrainer";
+import { readSpot } from "./spots";
 
-type Page = "table" | "saved" | "learn";
+type Page = "table" | "saved" | "learn" | "trainer" | "challenge";
 const CardEditor=lazy(()=>import("./entry").then(module=>({default:module.CardEditor})));
 const Setup=lazy(()=>import("./entry").then(module=>({default:module.Setup})));
 const PhotoEntry=lazy(()=>import("./entry").then(module=>({default:module.PhotoEntry})));
@@ -56,9 +59,10 @@ type Sheet =
   | { type: "new" }
   | { type: "method" }
   | { type: "restore"; hand: SavedHand }
+  | { type: "spot"; table: TableState }
   | { type: "delete"; id:string }
   | null;
-const pageFromURL = (): Page => ['table','saved','learn'].includes(location.hash.slice(1)) ? location.hash.slice(1) as Page : 'table';
+const pageFromURL = (): Page => new URLSearchParams(location.search).get('spot') === '1' ? 'challenge' : ['table','saved','learn','trainer'].includes(location.hash.slice(1)) ? location.hash.slice(1) as Page : 'table';
 const percent = (n: number) => `${(n * 100).toFixed(1)}%`;
 const clone = <T,>(v: T): T => structuredClone(v);
 
@@ -500,6 +504,7 @@ export default function App() {
   const [table, setTable] = useState(()=>normalizedTable(readTable()));
   const [hands, setHands] = useState(readHands);
   const [page, setPageState] = useState<Page>(pageFromURL);
+  const [sharedSpot, setSharedSpot] = useState(() => readSpot(location.search));
   const [sheet, setSheetState] = useState<Sheet>(null);
   const [contextDirty,setContextDirty]=useState(false);
   const [analysisEpoch,setAnalysisEpoch]=useState(0);
@@ -516,8 +521,9 @@ export default function App() {
   const error = tableError(table);
   const provisional = !table.bettingConfirmed || contextDirty;
   const setPage = (next:Page) => {
-    if(sheet) history.replaceState({},'',`#${next}`);
-    else if (next!==page) history.pushState({},'',`#${next}`);
+    const url = next === 'challenge' ? `${location.pathname}${location.search}#challenge` : `${location.pathname}#${next}`;
+    if(sheet) history.replaceState({},'',url);
+    else if (next!==page) history.pushState({},'',url);
     setPageState(next);setSheetState(null);window.scrollTo({top:0});
   };
   const setSheet = (next:Sheet) => {
@@ -527,7 +533,7 @@ export default function App() {
   };
   useEffect(()=>{
     history.replaceState({},'',`#${pageFromURL()}`);
-    const pop=()=>{setPageState(pageFromURL());setSheetState(history.state?.riverSheet || null);};
+    const pop=()=>{setPageState(pageFromURL());setSharedSpot(readSpot(location.search));setSheetState(history.state?.riverSheet || null);};
     const online=()=>setAnalysisEpoch(n=>n+1);
     window.addEventListener('popstate',pop);window.addEventListener('online',online);
     return ()=>{window.removeEventListener('popstate',pop);window.removeEventListener('online',online);};
@@ -556,7 +562,7 @@ export default function App() {
     const id = ++requestId.current;
     setResult(null);
     setAnalysisError("");
-    if (error) {
+    if (error || page !== 'table') {
       setLoading(false);
       return;
     }
@@ -579,8 +585,11 @@ export default function App() {
     };
     worker.postMessage({ id, table });
     return () => worker.terminate();
-  }, [table, error, analysisEpoch]);
+  }, [table, error, analysisEpoch, page]);
   const update = (t: TableState) => setTable(normalizedTable(t));
+  const openSpotAdvisor = (t: TableState) => {
+    setSheet({ type: 'spot', table: t });
+  };
   const changeStreet = (street: number) => {
     setTable(t => moveStreet(t, street));
     if (street !== table.street) setToast("New street: betting amounts reset. Review the pot and remaining stacks.");
@@ -640,6 +649,7 @@ export default function App() {
             >
               <Spade size={15} /> The table
             </button>
+            <button className={page === 'trainer' ? 'active' : ''} aria-current={page === 'trainer' ? 'page' : undefined} onClick={() => setPage('trainer')}><Target size={15} /> Daily trainer</button>
             <button
               className={page === "saved" ? "active" : ""}
               aria-current={page==='saved' ? 'page' : undefined}
@@ -820,6 +830,7 @@ export default function App() {
                     <RotateCcw size={14} /> New hand
                   </button>
                 </div>
+                <ShareSpot table={table}/>
               </section>
               <Advice
                 table={table}
@@ -851,7 +862,7 @@ export default function App() {
               </div>
             )}
           </>
-        ) : page === "saved" ? (
+        ) : page === 'trainer' ? <DailyTrainer onAdvisor={openSpotAdvisor}/> : page === 'challenge' && sharedSpot ? <SharedChallenge spot={sharedSpot} onAdvisor={openSpotAdvisor} onTrain={() => setPage('trainer')}/> : page === "saved" ? (
           <SavedHands
             hands={hands}
             table={table}
@@ -889,6 +900,7 @@ export default function App() {
           <Spade size={21} />
           Table
         </button>
+        <button className={page === 'trainer' ? 'active' : ''} aria-current={page === 'trainer' ? 'page' : undefined} onClick={() => setPage('trainer')}><Target size={21}/>Daily trainer</button>
         <button
           className={page === "saved" ? "active" : ""}
           aria-current={page==='saved' ? 'page' : undefined}
@@ -1038,6 +1050,13 @@ export default function App() {
           </div>
         </Modal>
       )}
+      {sheet?.type === 'spot' && <Modal title="Open this spot at the table?" onClose={() => setSheet(null)}>
+        <p className="muted">This replaces your current table. Save any hand you want to keep before continuing. Your saved library is unchanged.</p>
+        <div className="modal-actions"><button className="secondary-button" onClick={() => setSheet(null)}>Keep current table</button><button className="primary-button" onClick={() => {
+          setTable(clone(sheet.table)); setContextDirty(false); setPage('table');
+          setToast('Shared spot loaded. Review the opponent assumptions in betting context.');
+        }}>Open spot <ArrowUpRight size={16}/></button></div>
+      </Modal>}
       {deleteHand && (
         <Modal title="Let this hand go?" onClose={() => setDeleteHand(null)}>
           <p className="muted">
