@@ -1,4 +1,6 @@
 .page-trainer,.page-challenge{min-height:calc(100vh - 91px)}
+.drill-progress,.trainer-complete,.challenge-insight{scroll-margin-top:16px}
+.drill-progress:focus-visible,.trainer-complete:focus-visible,.challenge-insight:focus-visible{outline:2px solid var(--gold);outline-offset:4px}
 .trainer-date{font-size:11px;color:var(--text-muted)}
 .trainer-stats{display:grid;grid-template-columns:repeat(3,1fr);background:#edeedfa6;border:1px solid var(--border);border-radius:16px;margin:8px 0 30px;padding:20px 8px}
 .trainer-stats>div{display:flex;align-items:center;justify-content:center;gap:12px;border-right:1px solid #daddcf;flex-wrap:wrap}

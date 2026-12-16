@@ -49,6 +49,8 @@ Advice updates off the main thread when valid cards and decision inputs change. 
 
 ### Find the lesson in your saved hands
 
+Open a saved hand and choose **What if?** to compare its original decision with a temporary scenario. Try a different profile for any active opponent, change the pot or amount to call, or adjust your remaining stack. Both sides use the same PokerEngine advisor. The EV delta compares calling (or checking when there is no wager) through showdown, not the EV of the recommended action. **Reset** restores the original inputs without editing the saved hand or current table.
+
 Open a saved hand and choose **Add tags** for 3-Bet Pot, Bluff, Value, Cooler, Mistake, or a custom label (up to 32 characters). Tags can be removed or edited later; Cancel discards edits. Search the Hands library with tags, positions, streets, or visible card text (`As Qs`, `A♠`, `10s`, or `Ace of spades`). **Filters** combines a tag, position, and street with your search. Deleting a filtered hand removes only that hand and its session links.
 
 The **Performance & Leak Breakdown** card shows all logged session P&L separately by currency. Expand it for advice-match and action-difference rates by position, saved street, or starting-hand type (pocket pair, suited, offsuit). Hand counts and rates follow the current search and filters; session P&L remains explicitly unfiltered and is never attributed to a particular position or hand. Only hands with both saved advice and a recorded actual action enter the rates; missing reviews show a dash, not a misleading zero. Rates compare actions, not sizing. A difference is a study prompt, not a proven mistake or a measure of profit lost.

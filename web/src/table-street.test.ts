@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { changePhotoStreet, streetForBoardSlots } from "./table-street";
+import { changePhotoStreet, streetForBoardSlots, visibleHandCards } from "./table-street";
+import { handName } from "./evaluator";
 import { exampleTable, moveStreet, tableError } from "./types";
 import type { TableState } from "./types";
 
@@ -16,6 +17,15 @@ test("changing streets resets per-street betting context but keeps preflop histo
   assert.equal(next.committed, 0);
   assert.equal(next.minRaise, current.bigBlind);
   assert.deepEqual(next.players, current.players.map((player) => ({ ...player, action: "none", committed: 0 })));
+});
+
+test("saved earlier streets cannot reveal or rank retained future board cards", () => {
+  const table: TableState = { ...exampleTable(), hero: ['As', 'Kd'], board: ['Kc', '8c', '8h', 'Ks', '8s'], street: 1 };
+  assert.deepEqual(visibleHandCards(table), ['As', 'Kd', 'Kc', '8c', '8h']);
+  assert.equal(handName(visibleHandCards(table)), 'Two pair');
+  assert.equal(handName(visibleHandCards({ ...table, street: 2 })), 'Full house');
+  assert.deepEqual(visibleHandCards({ ...table, street: 0 }), ['As', 'Kd']);
+  assert.deepEqual(table.board, ['Kc', '8c', '8h', 'Ks', '8s']);
 });
 
 test("detected turn slots stay required until the reviewer explicitly changes street", () => {
