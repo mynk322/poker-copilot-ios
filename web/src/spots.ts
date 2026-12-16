@@ -38,7 +38,7 @@ export function readSpot(search: string): SharedSpot | null {
     let table: TableState = {
       ...exampleTable(), hero: hero.match(/../g)!, board: [...board.match(/../g) || [], ...Array(5 - BOARD_COUNT[street]).fill(null)],
       street, stack, pot, toCall, smallBlind, bigBlind, minRaise: Math.max(bigBlind, toCall * 2),
-      dealer: count === 2 ? 1 : count - 2, committed: street === 0 ? bigBlind : 0,
+      dealer: count === 2 ? 1 : count - 2, committed: 0,
       example: false, bettingConfirmed: true,
       players: Array.from({ length: count - 1 }, (_, i) => ({
         id: `spot-${i}`, name: `Player ${i + 1}`, style: 'Unknown', active: true, stack,
@@ -50,6 +50,10 @@ export function readSpot(search: string): SharedSpot | null {
     if (p.has('currency')) table.currency = p.get('currency')!;
     if (p.has('dealer')) table.dealer = amount(p.get('dealer'));
     if (p.has('committed')) table.committed = amount(p.get('committed'));
+    else if (street === 0) {
+      const position = seatPosition(table);
+      table.committed = position === 'BB' ? bigBlind : position === 'SB' || (position === 'BTN' && count === 2) ? smallBlind : 0;
+    }
     if (p.has('minRaise')) table.minRaise = amount(p.get('minRaise'));
     if (p.has('aggressor')) {
       if (!['true', 'false', '1', '0'].includes(p.get('aggressor')!)) throw new Error('Invalid aggressor context.');
@@ -136,8 +140,13 @@ export function compareChoices(input: TableState, a: Analysis): ChoiceEV[] {
   // A pot includes the outstanding bet. Without a known bettor/commitment we
   // cannot subtract it from callers' new contributions without inventing reads.
   const tolerance = 1e-6 * Math.max(1, t.bigBlind);
+  // Action labels do not identify earlier wager amounts after another raise.
+  // Keep missing bettor contributions unmodeled, as disclosed in the UI.
+  const missingBettor = t.players.some(p => p.active && !p.committed && (t.street === 0
+    ? ['raised', 'threeBet', 'fourBet', 'squeeze'].includes(p.preflop || '')
+    : ['bet', 'raised'].includes(p.action || '')));
   const knownBet = t.toCall === 0 || t.players.some((p, i) => p.active && inferredCommitment(t, p, i + 1, limits.current) >= limits.current - tolerance);
-  const fullyMatched = knownBet && callers.every(({ p, extra }) => p.stack >= extra - tolerance) && target <= limits.deepest + tolerance;
+  const fullyMatched = !missingBettor && knownBet && callers.every(({ p, extra }) => p.stack >= extra - tolerance) && target <= limits.deepest + tolerance;
   return [
     { choice: 'Fold', label: 'Fold', ev: 0, amount: 0, available: t.toCall > 0 },
     { choice: 'Call', label: t.toCall > 0 ? call >= t.stack ? 'Call all-in' : 'Call' : 'Check', ev: a.callEV, amount: call, available: true },
@@ -158,7 +167,7 @@ export function dailySpots(day: string): TableState[] {
     ['AsKd', '', 0, 9, 4, 200, 3],
     ['QhQs', 'Jc7d2h', 1, 32, 10, 180, 2],
     ['AhTh', 'Kh7h2c9d', 2, 48, 18, 150, 2],
-    ['8s7s', 'AcKd2h', 1, 40, 30, 120, 6],
+    ['8s7s', 'AcKd2h', 1, 42, 30, 120, 6],
     ['KcQd', 'Kh8c8h2s3d', 3, 80, 25, 160, 2],
   ] as const;
   const offset = seedOf(day) % 4, suits = 'shcd';

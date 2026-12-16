@@ -65,6 +65,15 @@ test('invalid and incomplete links fail closed rather than silently using an exa
     assert.ok(readSpot(search)?.error, search);
   }
 });
+test('omitted preflop commitments post only the hero position’s actual blind', () => {
+  for (const [players, dealer, posted] of [[6, 0, 0], [6, 3, 0], [6, 5, 1], [6, 4, 2], [2, 0, 1], [2, 1, 2]]) {
+    const search = `?spot=1&hero=AsKd&street=preflop&pot=3&call=0&stack=200&players=${players}&dealer=${dealer}`;
+    const spot = readSpot(search); assert.ok(spot?.table);
+    assert.equal(spot.table.committed, posted);
+    assert.equal(normalizedTable(spot.table).pot, 3);
+    assert.equal(readSpot(`${search}&committed=5`)?.table?.committed, 5);
+  }
+});
 test('detailed river links preserve profiles instead of silently replacing them with uniform ranges', () => {
   const t = exampleTable(); t.street = 3; t.toCall = 0; t.board = ['Qh', '8c', '2s', '7d', 'Jd'];
   t.players = [{ ...t.players[0], style: 'Tight', preflop: 'raised', action: 'checked' }]; t.dealer = 0;
@@ -105,9 +114,27 @@ test('daily hands are deterministic, legal and reproducibly analyzed across refr
   assert.notDeepEqual(a, dailySpots('2026-12-17'));
   for (const t of a) {
     assert.ok(validTable(t));
+    if (t.street > 0) assert.ok(t.pot - t.toCall >= (t.players.length + 1) * t.bigBlind,
+      'the pot before the bet must cover every funded player reaching the flop');
     const first = analyze(t, 100, seeded(spotSeed(t))), next = analyze(t, 100, seeded(spotSeed(t)));
     assert.deepEqual(first, next);
     assert.ok(['Fold', 'Call', 'Raise'].includes(recommendedChoice(t, first)));
+  }
+});
+test('raise EV stays unmodeled until earlier bettor contributions are entered', () => {
+  for (const street of [0, 1]) {
+    const t = exampleTable(); t.street = street; t.dealer = 1;
+    t.committed = street === 0 ? 2 : 0; t.toCall = 30 - t.committed; t.pot = 52;
+    t.players = [
+      { ...t.players[0], id: 'bettor', action: 'bet', preflop: 'raised', committed: undefined, stack: 200 },
+      { ...t.players[0], id: 'raiser', action: 'raised', preflop: 'threeBet', committed: 30, stack: 200 },
+    ];
+    const a = analyze(t, 20, seeded(3));
+    assert.equal(compareChoices(t, a)[2].ev, null);
+    t.players[0].committed = 0;
+    assert.equal(compareChoices(t, a)[2].ev, null);
+    t.players[0].committed = 10;
+    assert.notEqual(compareChoices(t, a)[2].ev, null);
   }
 });
 test('EV comparison uses sunk-chip fold, exact call model, and disclosed all-call raise model', () => {
