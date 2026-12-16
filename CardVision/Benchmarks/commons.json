@@ -1,0 +1,79 @@
+[
+  {
+    "image": "Texas Hold 'em Turn.jpg",
+    "credit": "David Singleton, CC BY 2.0",
+    "source": "https://commons.wikimedia.org/wiki/File:Texas_Hold_%27em_Turn.jpg"
+  },
+  {
+    "image": "Texas hold 'em showdown.jpg",
+    "board": ["5s", "As", "Kc", "4h", "7d"],
+    "credit": "Tarlby, CC BY-SA 4.0",
+    "source": "https://commons.wikimedia.org/wiki/File:Texas_hold_%27em_showdown.jpg"
+  },
+  {
+    "image": "Family Texas Hold'em (12578842555).jpg",
+    "credit": "Shawn Campbell, CC BY 2.0",
+    "source": "https://commons.wikimedia.org/wiki/File:Family_Texas_Hold%27em_(12578842555).jpg"
+  },
+  {
+    "image": "Poker Night (4461228175).jpg",
+    "credit": "Sharat Ganapati, CC BY 2.0",
+    "source": "https://commons.wikimedia.org/wiki/File:Poker_Night_(4461228175).jpg"
+  },
+  {
+    "image": "CJ's Texas Hold'em (136406003).jpg",
+    "credit": "Simon Kellogg, CC BY 2.0",
+    "source": "https://commons.wikimedia.org/wiki/File:CJ%27s_Texas_Hold%27em_(136406003).jpg"
+  },
+  {
+    "image": "Poker 002 (3146380089).jpg",
+    "credit": "raffaele sergi, CC BY 2.0",
+    "source": "https://commons.wikimedia.org/wiki/File:Poker_002_(3146380089).jpg"
+  },
+  {
+    "image": "Holdem.jpg",
+    "credit": "Todd Klasy, CC BY 2.5",
+    "source": "https://commons.wikimedia.org/wiki/File:Holdem.jpg"
+  },
+  {
+    "image": "Texas Hold 'em Hole Cards.jpg",
+    "hole": ["Kc", "4c"],
+    "credit": "Thomas van de Weerd, CC BY 2.0",
+    "source": "https://commons.wikimedia.org/wiki/File:Texas_Hold_%27em_Hole_Cards.jpg"
+  },
+  {
+    "image": "USMC-011310-M-9407R-001.jpg",
+    "visiblePlayers": 9,
+    "credit": "United States Marine Corps, public domain",
+    "source": "https://commons.wikimedia.org/wiki/File:USMC-011310-M-9407R-001.jpg"
+  },
+  {
+    "image": "Fold'em in Hold'em DVIDS156337.jpg",
+    "credit": "Staff Sgt. Lynette Hoke, U.S. Army, public domain",
+    "source": "https://commons.wikimedia.org/wiki/File:Fold%27em_in_Hold%27em_DVIDS156337.jpg"
+  },
+  {
+    "image": "US Navy 090620-N-2798F-033 Sailors assigned to the aircraft carrier USS Harry S. Truman (CVN 75) and Carrier Air Wing (CVW) 3 compete in a Texas Hold 'Em Poker tournament aboard Harry S. Truman.jpg",
+    "visiblePlayers": 7,
+    "credit": "MCSN David Finley, U.S. Navy, public domain",
+    "source": "https://commons.wikimedia.org/wiki/File:US_Navy_090620-N-2798F-033_Sailors_assigned_to_the_aircraft_carrier_USS_Harry_S._Truman_(CVN_75)_and_Carrier_Air_Wing_(CVW)_3_compete_in_a_Texas_Hold_%27Em_Poker_tournament_aboard_Harry_S._Truman.jpg"
+  },
+  {
+    "image": "Poker1.jpg",
+    "visiblePlayers": 4,
+    "credit": "Luis Pérez, CC BY 2.0",
+    "source": "https://commons.wikimedia.org/wiki/File:Poker1.jpg"
+  },
+  {
+    "image": "Harry S. Truman at poker party at home of A. J. Granoff.jpg",
+    "visiblePlayers": 8,
+    "credit": "Harry S. Truman Library (donor: Loeb Granoff), public domain in the United States",
+    "source": "https://commons.wikimedia.org/wiki/File:Harry_S._Truman_at_poker_party_at_home_of_A._J._Granoff.jpg"
+  },
+  {
+    "image": "John Jarratt, Brigitte Duclos, Lee Nelson, Mike Goldman, Daniel McPherson,Bree Amer.jpg",
+    "visiblePlayers": 6,
+    "credit": "Joker Poker, CC BY 2.0",
+    "source": "https://commons.wikimedia.org/wiki/File:John_Jarratt,_Brigitte_Duclos,_Lee_Nelson,_Mike_Goldman,_Daniel_McPherson,Bree_Amer.jpg"
+  }
+]

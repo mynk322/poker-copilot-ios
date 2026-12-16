@@ -1,0 +1,327 @@
+[
+  {
+    "equity": 0.826366112559452,
+    "win": 0.8236481372466571,
+    "tie": 0.005435950625589848,
+    "trials": 1712304,
+    "name": "AA vs KK same suits, preflop",
+    "hero": "AsAh",
+    "board": "",
+    "opponents": [
+      "KsKh"
+    ],
+    "opponentCombos": [
+      1
+    ]
+  },
+  {
+    "equity": 0.8125548967940273,
+    "win": 0.8106457731804633,
+    "tie": 0.003818247227127893,
+    "trials": 1712304,
+    "name": "AA vs KK offsuit, preflop",
+    "hero": "AhAd",
+    "board": "",
+    "opponents": [
+      "KcKs"
+    ],
+    "opponentCombos": [
+      1
+    ]
+  },
+  {
+    "equity": 0.46214457245909607,
+    "win": 0.46017880002616357,
+    "tie": 0.00393154486586494,
+    "trials": 1712304,
+    "name": "AKs vs QQ, preflop",
+    "hero": "AsKs",
+    "board": "",
+    "opponents": [
+      "QhQd"
+    ],
+    "opponentCombos": [
+      1
+    ]
+  },
+  {
+    "equity": 0.4695965202440688,
+    "win": 0.46669224623664957,
+    "tie": 0.0058085480148384865,
+    "trials": 1712304,
+    "name": "AKo vs 22, preflop",
+    "hero": "AcKd",
+    "board": "",
+    "opponents": [
+      "2s2h"
+    ],
+    "opponentCombos": [
+      1
+    ]
+  },
+  {
+    "equity": 0.4225441276782627,
+    "win": 0.4206373400984872,
+    "tie": 0.0038135751595511076,
+    "trials": 1712304,
+    "name": "76s vs AKo, preflop",
+    "hero": "7h6h",
+    "board": "",
+    "opponents": [
+      "AsKd"
+    ],
+    "opponentCombos": [
+      1
+    ]
+  },
+  {
+    "equity": 0.7696749525785141,
+    "win": 0.7680692213532176,
+    "tie": 0.0032114624505928855,
+    "trials": 1712304,
+    "name": "AA vs 76s, preflop",
+    "hero": "AsAh",
+    "board": "",
+    "opponents": [
+      "7c6c"
+    ],
+    "opponentCombos": [
+      1
+    ]
+  },
+  {
+    "equity": 0.26305404881376204,
+    "win": 0.24016471374241957,
+    "tie": 0.04577867014268494,
+    "trials": 1712304,
+    "name": "Dominated AJ vs AK, preflop",
+    "hero": "AhJd",
+    "board": "",
+    "opponents": [
+      "AsKc"
+    ],
+    "opponentCombos": [
+      1
+    ]
+  },
+  {
+    "equity": 0.6650544153072773,
+    "win": 0.6637295969955221,
+    "tie": 0.0039744549350211635,
+    "trials": 1370754,
+    "name": "Three way AA KK QQ, preflop",
+    "hero": "AsAh",
+    "board": "",
+    "opponents": [
+      "KdKc",
+      "QhQs"
+    ],
+    "opponentCombos": [
+      1,
+      1
+    ]
+  },
+  {
+    "equity": 0.4020918414244925,
+    "win": 0.4013302168003887,
+    "tie": 0.0022848738723359554,
+    "trials": 1370754,
+    "name": "Three way AKs QQ JTs, preflop",
+    "hero": "AhKh",
+    "board": "",
+    "opponents": [
+      "QsQd",
+      "JcTc"
+    ],
+    "opponentCombos": [
+      1,
+      1
+    ]
+  },
+  {
+    "equity": 0.5444444444444444,
+    "win": 0.5444444444444444,
+    "tie": 0.0,
+    "trials": 990,
+    "name": "Flush draw vs overpair, flop",
+    "hero": "AhKh",
+    "board": "Jh7h2c",
+    "opponents": [
+      "QsQc"
+    ],
+    "opponentCombos": [
+      1
+    ]
+  },
+  {
+    "equity": 0.5626262626262626,
+    "win": 0.5626262626262626,
+    "tie": 0.0,
+    "trials": 990,
+    "name": "Combo draw vs aces, flop",
+    "hero": "8s7s",
+    "board": "9s6d2s",
+    "opponents": [
+      "AdAc"
+    ],
+    "opponentCombos": [
+      1
+    ]
+  },
+  {
+    "equity": 0.9838383838383838,
+    "win": 0.9838383838383838,
+    "tie": 0.0,
+    "trials": 990,
+    "name": "Set vs top pair, flop",
+    "hero": "7c7d",
+    "board": "Ks7h2d",
+    "opponents": [
+      "AsKh"
+    ],
+    "opponentCombos": [
+      1
+    ]
+  },
+  {
+    "equity": 0.18181818181818182,
+    "win": 0.18181818181818182,
+    "tie": 0.0,
+    "trials": 44,
+    "name": "Pair plus gutshot, turn",
+    "hero": "QhJh",
+    "board": "Td9c2s3d",
+    "opponents": [
+      "AsAc"
+    ],
+    "opponentCombos": [
+      1
+    ]
+  },
+  {
+    "equity": 0.0475609756097561,
+    "win": 0.0475609756097561,
+    "tie": 0.0,
+    "trials": 820,
+    "name": "Four way, flop",
+    "hero": "AsKs",
+    "board": "Qs7d2c",
+    "opponents": [
+      "QhQd",
+      "Jc9c",
+      "7h7c"
+    ],
+    "opponentCombos": [
+      1,
+      1,
+      1
+    ]
+  },
+  {
+    "equity": 0.5,
+    "win": 0.0,
+    "tie": 1.0,
+    "trials": 1,
+    "name": "Chop on the board, river",
+    "hero": "2c3d",
+    "board": "AsKsQsJsTs",
+    "opponents": [
+      "4h5h"
+    ],
+    "opponentCombos": [
+      1
+    ]
+  },
+  {
+    "equity": 1.0,
+    "win": 1.0,
+    "tie": 0.0,
+    "trials": 1,
+    "name": "Kicker battle, river",
+    "hero": "AhQd",
+    "board": "As8c7d4h2s",
+    "opponents": [
+      "AdJc"
+    ],
+    "opponentCombos": [
+      1
+    ]
+  },
+  {
+    "equity": 0.7308712121212121,
+    "win": 0.6996212121212121,
+    "tie": 0.0625,
+    "trials": 15840,
+    "name": "Overpair vs tight range, flop",
+    "hero": "AsAd",
+    "board": "Kh8c3d",
+    "opponents": [
+      "QQ+, AKs, AKo"
+    ],
+    "opponentCombos": [
+      34
+    ]
+  },
+  {
+    "equity": 0.8756407740681561,
+    "win": 0.8716779263495267,
+    "tie": 0.007925695437258804,
+    "trials": 1070190,
+    "name": "Top pair vs any hand, flop",
+    "hero": "KdQc",
+    "board": "Kh8c3d",
+    "opponents": [
+      "22+, A2+, K2+, Q2+, J2+, T2+, 92+, 82+, 72+, 62+, 52+, 42+, 32"
+    ],
+    "opponentCombos": [
+      1326
+    ]
+  },
+  {
+    "equity": 0.9306426332288401,
+    "win": 0.9306426332288401,
+    "tie": 0.0,
+    "trials": 2552,
+    "name": "Middle set vs value range, turn",
+    "hero": "8h8s",
+    "board": "Kh8c3d2s",
+    "opponents": [
+      "TT+, AQs+, AQo+, KQs"
+    ],
+    "opponentCombos": [
+      66
+    ]
+  },
+  {
+    "equity": 0.6025073746312685,
+    "win": 0.6025073746312685,
+    "tie": 0.0,
+    "trials": 18984,
+    "name": "Draw vs two ranges, turn",
+    "hero": "AhQh",
+    "board": "Qd7h2h3c",
+    "opponents": [
+      "JJ+, AK",
+      "A5s-A2s, KQo, 77"
+    ],
+    "opponentCombos": [
+      40,
+      34
+    ]
+  },
+  {
+    "equity": 0.37668790121380313,
+    "win": 0.28805527523150093,
+    "tie": 0.1772652519646044,
+    "trials": 25684560,
+    "name": "AKs vs tight range, preflop",
+    "hero": "AsKs",
+    "board": "",
+    "opponents": [
+      "QQ+, AKs"
+    ],
+    "opponentCombos": [
+      22
+    ]
+  }
+]

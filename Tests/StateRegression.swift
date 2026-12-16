@@ -1,0 +1,56 @@
+import Foundation
+
+// Run with the macOS Swift compiler; no test runner or third-party dependencies.
+@main
+struct StateRegression {
+    @MainActor static func main() {
+        let suite = "River.StateRegression.\(UUID().uuidString)"
+        let defaults = UserDefaults(suiteName: suite)!
+        defer { defaults.removePersistentDomain(forName: suite) }
+        let store = TableStore(defaults: defaults)
+        store.table.heroCommitted = 20
+        store.table.toCall = 8
+        store.table.players[0].streetAction = "bet"
+        store.table.players[0].committed = 28
+        store.setStreet(.flop)
+        precondition(store.table.heroCommitted == 20, "Selecting the same street must retain its decision")
+        store.setStreet(.turn)
+        precondition(store.table.heroCommitted == nil && store.table.toCall == 0 && store.table.players[0].streetAction == nil && store.table.players[0].committed == nil, "A new street must not reuse previous street wagers or actions")
+        store.table.board[3] = PlayingCard(rank: "K", suit: "d")
+        store.table.board[4] = PlayingCard(rank: "J", suit: "h")
+        store.setStreet(.river)
+        let board = store.table.board
+        store.setStreet(.preflop)
+        store.setStreet(.river)
+        precondition(store.table.board == board, "Street navigation must not delete cards")
+
+        var incomplete = board
+        incomplete[4] = nil
+        store.setBoard(incomplete)
+        precondition(store.table.street == .river, "An earlier-card edit must not downgrade River")
+        precondition(!store.table.hasCompleteCards, "Incomplete River must not be treated as ready")
+        store.setBoard(board)
+        for index in store.table.players.indices { store.table.players[index].isInHand = false }
+        precondition(store.table.hasCompleteCards && !store.table.isReady, "Saving a complete won hand is separate from advice readiness")
+
+        for _ in 0..<101 { store.saveHand() }
+        precondition(store.saved.count == 101, "The library must not silently drop older hands")
+        let restored = TableStore(defaults: defaults)
+        precondition(restored.saved.count == 101 && restored.table == store.table, "Cards, player folds, and history must survive relaunch")
+
+        store.setPlayerCount(9)
+        precondition(store.table.players.count == 8)
+        store.table.dealerSeat = 8
+        store.setPlayerCount(2)
+        precondition(store.table.players.count == 1 && store.table.dealerSeat == 1)
+        let players = store.table.players.map(\.id)
+        store.newHand()
+        precondition(store.table.hero.allSatisfy { $0 == nil } && store.table.board.allSatisfy { $0 == nil })
+        precondition(store.table.pot == 0 && store.table.toCall == 0 && store.table.street == .preflop)
+        precondition(store.table.players.map(\.id) == players && store.table.players.allSatisfy(\.isInHand))
+        store.table.players[0].stack = 0
+        store.newHand()
+        precondition(!store.table.players[0].isInHand, "Busted seats must sit out the next hand until their stack is replenished")
+        print("State regressions passed: non-destructive streets, street retention, post-fold save readiness, 101-hand retention, persistence, player count, and new hand")
+    }
+}
