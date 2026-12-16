@@ -1,1 +1,1 @@
-export const DETECTOR_ACCEPT = 0.80;
+export const DETECTOR_ACCEPT = 0.72;

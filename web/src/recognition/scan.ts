@@ -32,9 +32,8 @@ function detectCards(photo: Blob, signal?: AbortSignal) {
 export async function recognizeTablePhoto(photo: Blob, signal?: AbortSignal): Promise<ScanResult> {
   const { cards, screen, visiblePeople } = await detectCards(photo, signal);
   const layout = assignCards(cards, screen ? undefined : DETECTOR_ACCEPT);
-  const playerCount = screen
-    ? await scanSeats(photo, layout.holeCards.length === 2, signal).catch(() => null)
-    : visiblePeople ?? null;
+  const playerCount = visiblePeople ?? await scanSeats(photo, screen && layout.holeCards.length === 2, signal, !screen)
+    .catch(() => null);
   signal?.throwIfAborted();
   if (playerCount?.issue === "visible-people") layout.warnings.push("Visible people may include spectators or miss players outside the frame.");
   else if (playerCount) layout.warnings.push("The seat estimate may omit players. Confirm the occupied seats.");

@@ -24,7 +24,7 @@ def main():
         photo.thumbnail((width - 12, height - 72))
         overlay = ImageDraw.Draw(photo)
         raw = row["raw"]
-        threshold = 0.70 if raw["screen"] else 0.80
+        threshold = 0.70 if raw["screen"] else 0.72
         for card in sorted(raw["cards"], key=lambda card: card["confidence"]):
             confidence = card["confidence"]
             if not card["card"] or confidence < 0.27:

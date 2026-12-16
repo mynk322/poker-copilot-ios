@@ -101,7 +101,9 @@ function getTemplates() {
     h: "M16 5 C4 -6 -4 5 2 16 C6 23 13 28 16 32 C19 28 26 23 30 16 C36 5 28 -6 16 5Z",
     d: "M16 0 L32 16 L16 32 L0 16Z",
   };
-  for (const [label, path] of Object.entries(paths)) {
+  for (const [label, path] of [...Object.entries(paths),
+    ["s", "M16 0 L29 14 C34 20 31 27 25 26 C22 26 19 24 17 22 Q18 29 25 32 H7 Q14 29 15 22 C12 26 3 29 1 23 C-1 20 1 16 5 12Z"],
+  ]) {
     ctx.clearRect(0, 0, size, size);
     ctx.save();
     ctx.translate(10, 10);
@@ -127,17 +129,18 @@ function match(shape: Float32Array, ratio: number, templates: Template[], allowe
   return first && { label: first[0], score: first[1], margin: first[1] - (second?.[1] ?? 0) };
 }
 
-function readCard(image: ImageData, card: Rect) {
+function readCard(image: ImageData, card: Rect, lightInk: boolean, border: number, softInk: boolean) {
   const { width, data } = image;
   const { w, h } = card;
   const mask = new Uint8Array(w * h);
   const colors = new Uint8Array(mask.length);
-  for (let y = 1; y < h - 1; y++) for (let x = 1; x < w - 1; x++) {
+  for (let y = border; y < h - border; y++) for (let x = border; x < w - border; x++) {
     const j = ((y + card.y) * width + x + card.x) * 4;
     const lo = Math.min(data[j], data[j + 1], data[j + 2]);
     const hi = Math.max(data[j], data[j + 1], data[j + 2]);
     const i = y * w + x;
-    if (lo < 124 && (hi < 148 || hi - lo > 53)) {
+    if (lightInk ? lo >= 175 : softInk ? lo < 165 && (hi < 190 || hi - lo > 53)
+      : lo < 124 && (hi < 148 || hi - lo > 53)) {
       mask[i] = 1;
       if (data[j] > data[j + 1] * 1.26 && data[j] > data[j + 2] * 1.22) colors[i] = 1;
       if (data[j + 2] > data[j] * 1.3 && data[j + 2] > data[j + 1] * 1.22) colors[i] = 2;
@@ -152,7 +155,7 @@ function readCard(image: ImageData, card: Rect) {
   const first = rankCandidates[0];
   if (!first) return null;
   const shapes = getTemplates();
-  const second = rankCandidates.slice(1).find((r) => r.x >= first.x + first.w && r.x - first.x - first.w < w * 0.12
+  const second = first.w / first.h <= 0.55 && rankCandidates.slice(1).find((r) => r.x >= first.x + first.w && r.x - first.x - first.w < w * 0.12
     && Math.abs(r.y - first.y) <= 2 && Math.abs(r.h - first.h) <= 3);
   const rankBox = second ? {
     x: first.x, y: Math.min(first.y, second.y), w: second.x + second.w - first.x,
@@ -171,10 +174,12 @@ function readCard(image: ImageData, card: Rect) {
     const dominant = bins.indexOf(Math.max(...bins));
     return bins[dominant] / total >= 0.55 ? dominant : -1;
   };
-  const rankColor = colorOf(first);
+  const rankColor = lightInk ? -1 : colorOf(first);
   const palette = rankColor < 0 ? undefined : ["sc", "hd", "d", "c"][rankColor];
+  const rightOfRank = (r: Rect) => r.x >= rankBox.x + rankBox.w && r.x - rankBox.x - rankBox.w <= w * 0.22
+    && Math.abs(r.y + r.h / 2 - rankBox.y - rankBox.h / 2) <= rankBox.h * 0.35;
   const suitCandidates = pieces.filter((r) =>
-    r.y + 1 >= rankBox.y + rankBox.h && r.y <= h * 0.74 && r.w >= w * 0.1 && r.h >= h * 0.1
+    (rightOfRank(r) || r.y + 1 >= rankBox.y + rankBox.h) && r.y <= h * 0.74 && r.w >= w * 0.1 && r.h >= h * 0.1
     && r.w <= w * 0.87 && r.h <= h * 0.64 && r.area > r.w * r.h * 0.35,
   ).map((r) => {
     const color = colorOf(r);
@@ -182,13 +187,17 @@ function readCard(image: ImageData, card: Rect) {
     const allowed = palette?.length === 1 && rankColor !== color ? undefined : palette;
     const guess = match(sample(mask, w, r), r.w / r.h, shapes.suits, allowed);
     if (!guess) return null;
-    const isIndex = Math.abs(r.x + r.w / 2 - rankBox.x - rankBox.w / 2) < w * 0.20
-      && r.y - rankBox.y - rankBox.h < h * 0.15;
-    return { ...guess, score: guess.score + (isIndex ? 0.055 : 0) };
+    const isIndex = rightOfRank(r) || (Math.abs(r.x + r.w / 2 - rankBox.x - rankBox.w / 2) < w * 0.13
+      && r.y - rankBox.y - rankBox.h < h * 0.15);
+    return { ...guess, isIndex, score: guess.score + (isIndex ? 0.055 : 0) };
   }).filter((v) => v !== null).sort((a, b) => b.score - a.score);
   const suit = suitCandidates[0];
   if (!suit || suit.score < 0.74) return null;
-  const reliable = rank.score >= 0.73 && rank.margin >= 0.035 && suit.score >= 0.84 && suit.margin >= 0.048;
+  const pips = suitCandidates.filter((candidate) => !candidate.isIndex && candidate.score >= 0.82
+    && candidate.margin >= 0.04 && candidate.label === suit.label).length;
+  const corroborated = pips >= 2 && suitCandidates.some((candidate) => candidate.isIndex && candidate.label === suit.label);
+  const reliable = suit.score >= 0.84 && (rank.score >= 0.73 && rank.margin >= 0.035 && suit.margin >= 0.048
+    || corroborated && rank.score >= 0.71 && rank.margin >= 0.01 && suit.margin >= 0.015);
   const confidence = reliable
     ? Math.min(0.95, 0.74 + 0.8 * Math.min(rank.score - 0.73, suit.score - 0.84))
     : Math.min(0.69, 0.52 + rank.margin + suit.margin);
@@ -199,18 +208,18 @@ export function digitalFaces(image: ImageData): Detection[] {
   const { width, height, data } = image;
   const candidates: Detection[] = [];
   const unknown: Detection[] = [];
-  for (const cutoff of [159, 176, 199, 220]) {
-    const light = new Uint8Array(width * height);
-    for (let i = 0; i < light.length; i++) {
-      light[i] = Number(Math.min(data[i * 4], data[i * 4 + 1], data[i * 4 + 2]) >= cutoff);
-    }
-    for (const rect of regions(light, width, height)) {
+  const collect = (mask: Uint8Array, lightInk: boolean) => {
+    for (const rect of regions(mask, width, height)) {
       const { x, y, w, h, area } = rect;
       if (w < Math.max(9, width * 0.014) || h < Math.max(12, height * 0.022) || w > width * 0.16 || h > height * 0.29) continue;
-      if (w / h < 0.36 || w / h > 1.50 || area / (w * h) < 0.47) continue;
+      if (w / h < 0.36 || w / h > 1.50 || area / (w * h) < (lightInk ? 0.65 : 0.47)) continue;
       const cx = (x + w / 2) / width, cy = (y + h / 2) / height;
       const box = { x: cx, y: cy, width: w / width, height: h / height };
-      const reading = readCard(image, rect);
+      let reading = readCard(image, rect, lightInk, 1, false);
+      if (!lightInk && (!reading || reading.confidence < 0.70)) {
+        const alternate = readCard(image, rect, false, Math.max(1, Math.round(Math.min(w, h) * 0.04)), true);
+        if (alternate && (!reading || alternate.confidence > reading.confidence)) reading = alternate;
+      }
       if (!reading) {
         if (w / h > 0.55 && w / h < 0.98 && area / (w * h) > 0.51) {
           unknown.push({ ...box, card: null, confidence: 0.30 });
@@ -224,6 +233,21 @@ export function digitalFaces(image: ImageData): Detection[] {
         else candidates[previous] = result;
       }
     }
+  };
+  const colors = [0, 1, 2].map(() => new Uint8Array(width * height));
+  for (let i = 0; i < width * height; i++) {
+    const r = data[i * 4], g = data[i * 4 + 1], b = data[i * 4 + 2];
+    if (r >= 75 && r - Math.max(g, b) >= 36) colors[0][i] = 1;
+    if (g >= 75 && g - Math.max(r, b) >= 36) colors[1][i] = 1;
+    if (b >= 75 && b - Math.max(r, g) >= 36) colors[2][i] = 1;
+  }
+  for (const mask of colors) collect(mask, true);
+  for (const cutoff of [159, 176, 199, 220]) {
+    const light = new Uint8Array(width * height);
+    for (let i = 0; i < light.length; i++) {
+      light[i] = Number(Math.min(data[i * 4], data[i * 4 + 1], data[i * 4 + 2]) >= cutoff);
+    }
+    collect(light, false);
   }
   const found = [...candidates];
   for (const patch of unknown) {
@@ -235,4 +259,8 @@ export function digitalFaces(image: ImageData): Detection[] {
     if (offsets.filter((dx) => Math.abs(dx) >= 0.78 && Math.abs(dx) <= 2.6).length >= 2) candidates.push(patch);
   }
   return candidates;
+}
+
+export function hasDigitalCardFaces(faces: Detection[]) {
+  return faces.some((face) => face.card !== null);
 }

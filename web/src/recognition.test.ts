@@ -5,9 +5,25 @@ import type { Detection } from "./recognition/layout";
 import { occupiedSeats } from "./recognition/seats";
 import { decodeCards, fromCrop, mergeCropViews } from "./recognition/card-detector";
 import { DETECTOR_ACCEPT } from "./recognition/card-threshold";
+import { hasDigitalCardFaces } from "./recognition/faces";
 
 const card = (value: string, x: number, y: number, confidence = 0.9): Detection =>
   ({ card: value, x, y, width: 0.06, height: 0.10, confidence });
+
+test("routes a single upright digital card without requiring an aligned pair", () => {
+  const face = card("As", 0.50, 0.68, 0.65);
+  assert.equal(hasDigitalCardFaces([face]), true);
+  assert.equal(hasDigitalCardFaces([{ ...face, card: null }]), false);
+});
+
+test("fallback seat OCR needs independent poker text before reporting a count", () => {
+  const stacks = [
+    { text: "$280", x: 0.15, y: 0.4 },
+    { text: "$510", x: 0.83, y: 0.42 },
+  ];
+  assert.equal(occupiedSeats(stacks, false, true), null);
+  assert.equal(occupiedSeats([...stacks, { text: "Fold", x: 0.3, y: 0.94 }], false, true)?.count, 2);
+});
 
 test("decodes shared labels, suppresses overlaps across classes, and keeps uncertain reads", () => {
   const scores = new Float32Array(4 * 52);
@@ -18,7 +34,7 @@ test("decodes shared labels, suppresses overlaps across classes, and keeps uncer
   const boxes = Float32Array.from([0.3,0.5,0.1,0.2, 0.31,0.5,0.1,0.2, 0.5,0.5,0.1,0.2, 0.7,0.5,0.1,0.2]);
   assert.deepEqual(decodeCards(scores, boxes).map((read) => read.card), ["As", "2d"]);
   const result = assignCards([
-    card("As", 0.36, 0.44), card("2d", 0.425, 0.44, 0.76), card("5c", 0.49, 0.44),
+    card("As", 0.36, 0.44), card("2d", 0.425, 0.44, DETECTOR_ACCEPT - 0.01), card("5c", 0.49, 0.44),
   ], DETECTOR_ACCEPT);
   assert.equal(result.board[1]?.issue, "identity");
 });

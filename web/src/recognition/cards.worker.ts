@@ -1,5 +1,5 @@
 import type { Detection, PlayerCount } from "./layout";
-import { digitalFaces } from "./faces";
+import { digitalFaces, hasDigitalCardFaces } from "./faces";
 import { estimateVisiblePeople } from "./visible-people";
 import { detectMultiScaleCards, recognitionAsset } from "./card-detector";
 
@@ -12,9 +12,7 @@ async function detect(photo: Blob): Promise<{ cards: Detection[]; screen: boolea
     if (!faceCtx) throw new Error("Canvas is unavailable.");
     faceCtx.drawImage(picture, 0, 0, faceCanvas.width, faceCanvas.height);
     const faces = digitalFaces(faceCtx.getImageData(0, 0, faceCanvas.width, faceCanvas.height));
-    const screen = faces.some((a) => faces.some((b) => b.x > a.x && Math.abs(a.y - b.y) < 0.025
-      && Math.abs(a.x - b.x) < 1.7 * Math.max(a.width, b.width) && Math.abs(a.height - b.height) < 0.03));
-    if (screen) return { cards: faces, screen };
+    if (hasDigitalCardFaces(faces)) return { cards: faces, screen: true };
     const learned = await detectMultiScaleCards(picture);
     const visiblePeople = learned.filter((card) => !card.needsConfirmation && card.confidence >= 0.27).length >= 2
       ? await estimateVisiblePeople(picture, recognitionAsset("yunet.onnx")).catch(() => null) : null;

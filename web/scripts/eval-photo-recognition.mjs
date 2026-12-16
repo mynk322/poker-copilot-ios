@@ -27,7 +27,7 @@ const percentile = (values, p) => {
 function diagnose(label, raw, prediction) {
   const expected = [...new Set([...(label.hero ?? []), ...(label.board ?? [])]
     .filter((code) => code && !code.includes("?")))];
-  const threshold = raw.screen ? 0.70 : 0.80;
+  const threshold = raw.screen ? 0.70 : 0.72;
   const accepted = raw.cards.filter((d) => d.card && d.confidence >= threshold);
   const matched = expected.filter((code) => accepted.some((d) => d.card === code));
   return {

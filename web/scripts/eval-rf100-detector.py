@@ -9,9 +9,10 @@ from pathlib import Path
 import numpy as np
 import onnxruntime as ort
 from PIL import Image, ImageOps
+from rf100_labels import corrected_truth
 
 CLASSES = [rank + suit for rank in "23456789TJQKA" for suit in "cdhs"]
-ACCEPT = 0.80
+ACCEPT = 0.72
 
 
 def iou(a, b):
@@ -22,12 +23,12 @@ def iou(a, b):
     return area / (w * h + s * t - area)
 
 
-def accepted(scores, boxes):
+def accepted(scores, boxes, threshold):
     keep = []
     labels = scores.argmax(axis=1)
     best = scores[np.arange(len(scores)), labels]
     for idx in np.argsort(-best, kind="stable"):
-        if best[idx] < ACCEPT:
+        if best[idx] < threshold:
             break
         box = boxes[idx].tolist()
         if min(box[2:]) > 0 and all(iou(box, other) <= 0.45 for _, other in keep):
@@ -59,6 +60,7 @@ def main():
     p.add_argument("browser", type=Path)
     p.add_argument("--torch-source", type=Path, required=True)
     p.add_argument("--checkpoint", type=Path, required=True)
+    p.add_argument("--threshold", type=float, default=ACCEPT)
     args = p.parse_args()
     import torch
 
@@ -87,12 +89,11 @@ def main():
             differences[key] = max(differences[key], float(np.max(np.abs(a - b))))
         predictions = {
             "browser": [(d["card"], [d["x"], d["y"], d["width"], d["height"]])
-                        for d in browser[name] if d["confidence"] >= ACCEPT],
-            "ONNX CPU": accepted(*reference),
-            "PyTorch": accepted(*native),
+                        for d in browser[name] if d["confidence"] >= args.threshold],
+            "ONNX CPU": accepted(*reference, args.threshold),
+            "PyTorch": accepted(*native, args.threshold),
         }
-        truth = [(b["code"], [b["x"] + b["width"] / 2, 1 - b["y"] - b["height"] / 2,
-                              b["width"], b["height"]]) for b in row["cards"]]
+        truth = corrected_truth(args.manifest.parent / "labels" / (Path(name).stem + ".txt"))
         reference_predictions = predictions["ONNX CPU"]
         for key, reads in predictions.items():
             matched = match(reads, truth)

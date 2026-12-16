@@ -9,8 +9,11 @@ export interface TextLine {
 const amount = /^(?:[$€£]\s*|[sS](?=\d[.,]\d{2}$))?\d[\d,.\s]*(?:\s*(?:bb|k|m))?$/i;
 const occupied = /^(?:hero|all[ -]?in|fold(?:ed)?|sitting out|waiting for bb)$/i;
 const vacant = /^vac[ao]nt(?:\s+seat)?$/i;
+const tableAction = /^(?:fold|check|call|raise|sit out)(?:\s+[\d.,$€£]+)?$/i;
 
-export function occupiedSeats(lines: TextLine[], heroPair = false): PlayerCount | null {
+export function occupiedSeats(lines: TextLine[], heroPair = false, requirePokerText = false): PlayerCount | null {
+  if (requirePokerText && !lines.some(({ text }) =>
+    occupied.test(text) || vacant.test(text) || tableAction.test(text) || /\d\s*bb$/i.test(text))) return null;
   const seats: { x: number; y: number; vacant: boolean; evidence: boolean }[] = [];
   for (const { text, x, y } of lines) {
     if (y < 0.11 || y > 0.88 || x < 0.035 || x > 0.965) continue;
@@ -43,7 +46,7 @@ export function occupiedSeats(lines: TextLine[], heroPair = false): PlayerCount 
   return { count: filled.length, confidence: hero && strong >= filled.length - 1 ? 0.7 : 0.5, issue: "incomplete-table" };
 }
 
-export async function scanSeats(photo: Blob, heroPair: boolean, signal?: AbortSignal): Promise<PlayerCount | null> {
+export async function scanSeats(photo: Blob, heroPair: boolean, signal?: AbortSignal, requirePokerText = false): Promise<PlayerCount | null> {
   const picture = await createImageBitmap(photo, { imageOrientation: "from-image" });
   const canvas = document.createElement("canvas");
   const scale = Math.min(2, 1300 / picture.width);
@@ -86,7 +89,7 @@ export async function scanSeats(photo: Blob, heroPair: boolean, signal?: AbortSi
       x: (line.bbox.x0 + line.bbox.x1) / (2 * canvas.width),
       y: (line.bbox.y0 + line.bbox.y1) * 0.88 / (2 * canvas.height),
     }))));
-    return occupiedSeats(lines, heroPair);
+    return occupiedSeats(lines, heroPair, requirePokerText);
   } finally {
     if (cancel) signal?.removeEventListener("abort", cancel);
     await worker.terminate();
