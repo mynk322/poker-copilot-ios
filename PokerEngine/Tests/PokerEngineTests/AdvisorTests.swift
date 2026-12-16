@@ -312,6 +312,14 @@ final class AdvisorTests: XCTestCase {
                         Opponent(streetAction: .raised, stack: 0, committed: 40)],
             pot: 140, toCall: 30, heroCommitted: 10, heroStack: 200, bigBlind: 2)
         XCTAssertEqual(unenteredShove.minimumRaiseTo, 50)
+
+        // An unentered all-in opening bet, a raise to 30, a full shove to 70 and an all-in call for 50: the step is 40.
+        let unenteredBet = GameState(hero: HoleCards("AsKd")!, board: Card.parseList("Kc8c2h")!, heroPosition: .button,
+            opponents: [Opponent(streetAction: .bet, stack: 0), Opponent(streetAction: .raised, stack: 100, committed: 30),
+                        Opponent(streetAction: .raised, stack: 0, committed: 70),
+                        Opponent(streetAction: .called, stack: 0, committed: 50)],
+            pot: 160, toCall: 70, heroStack: 300, bigBlind: 2)
+        XCTAssertEqual(unenteredBet.minimumRaiseTo, 110)
     }
 
     func testShortAllInLimpDoesNotInflateThePot() {
