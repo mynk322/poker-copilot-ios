@@ -10,7 +10,23 @@ import type {ScanResult} from "./recognition/layout";
 import {changePhotoStreet,streetForBoardSlots} from "./table-street";
 const clone=<T,>(v:T):T=>structuredClone(v);
 function EditorFrame({embedded,children,onClose}:{embedded:boolean;children:ReactNode;onClose:()=>void}) {
-  return embedded ? <section className="inline-picker" aria-label="Choose cards from the photo">{children}</section> : <Modal title="Make it your hand." eyebrow="The full deck" onClose={onClose} wide>{children}</Modal>;
+  const ref = useRef<HTMLElement>(null);
+  const opener = useRef(document.activeElement instanceof HTMLElement ? document.activeElement : null);
+  useEffect(() => {
+    if (!embedded) return;
+    ref.current?.querySelector<HTMLButtonElement>('button[aria-pressed="true"]')?.focus();
+    return () => {
+      if (opener.current?.isConnected) opener.current.focus({preventScroll:true});
+    };
+  }, [embedded]);
+  return embedded ? <section
+    ref={ref}
+    className="inline-picker"
+    aria-label="Choose cards from the photo"
+    onKeyDown={e=>{
+      if (e.key==='Escape') {e.preventDefault();e.stopPropagation();onClose();}
+    }}
+  >{children}</section> : <Modal title="Make it your hand." eyebrow="The full deck" onClose={onClose} wide>{children}</Modal>;
 }
 
 export function CardEditor({
