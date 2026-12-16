@@ -92,6 +92,16 @@ test('custom legal sizing changes raise EV, not recommendation or call EV', () =
   assert.notEqual(raise.delta, 0);
 });
 
+test('preflop price edits derive legal raises above the posted big blind', () => {
+  const original = readSpot('?spot=1&hero=AsKd&street=preflop&pot=12&call=6&stack=200&players=6')!.table!;
+  original.dealer = 3; original.committed = 0;
+  original.players[0].preflop = 'raised'; original.players[0].committed = 6;
+  const draft = { ...initialWhatIf(original), call: '8', pot: '16', raiseTo: '14' };
+  const next = buildWhatIf(original, draft);
+  assert.equal(bettingLimits(next.table).minimum, 14);
+  assert.equal(next.raiseTo, 14);
+});
+
 test('invalid, incomplete, impossible, and below-minimum sizing never produces a comparison', () => {
   const original = spot();
   for (const patch of [{ pot: '' }, { call: '-1' }, { pot: 'Infinity' }, { call: 'NaN' }, { pot: '4' }, { call: '300', pot: '400' }, { raiseTo: '2' }, { raiseTo: '500' }])

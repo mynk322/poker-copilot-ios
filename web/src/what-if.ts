@@ -56,7 +56,9 @@ export function buildWhatIf(original: TableState, draft: WhatIfDraft) {
     return next;
   });
   const table: TableState = { ...base, hero: [...base.hero], board: [...base.board], players, pot, toCall,
-    minRaise: changedCall ? current + Math.max(base.bigBlind, toCall) : base.minRaise };
+    // Let bettingLimits derive the last full increment from the existing levels
+    // (including posted blinds); the entire call is not a raise increment.
+    minRaise: changedCall ? base.bigBlind : base.minRaise };
   const normalized = normalizedTable(table);
   if (normalized.toCall > toCall + 1e-6) throw new Error('To call is below the required preflop blind.');
   if (normalized.pot > pot + 1e-6) throw new Error(`Pot must cover the known street contributions (${normalized.pot}).`);
