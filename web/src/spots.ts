@@ -208,5 +208,5 @@ export function trainerStats(history: TrainerHistory, today: string) {
 }
 
 export const spotAssumptions = (table: TableState) => table.players.some(p => p.range === '*')
-  ? 'No betting reads were supplied. Opponents use uniform legal ranges; this is an assumption, not a river read.'
+  ? 'Where a uniform legal range is set, it is an assumption, not a river read. Other opponent profiles and supplied ranges are preserved.'
   : `Equity uses the table’s opponent profiles and any supplied ranges. Position: ${seatPosition(table)}. These are study estimates, not GTO advice.`;
