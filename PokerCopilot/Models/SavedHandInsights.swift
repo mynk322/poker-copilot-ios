@@ -57,9 +57,9 @@ struct SavedHandFilter {
             .replacingOccurrences(of: "♠", with: "s").replacingOccurrences(of: "♥", with: "h")
             .replacingOccurrences(of: "♦", with: "d").replacingOccurrences(of: "♣", with: "c")
         // Keep a spoken card together: "Ace of spades" must not match Ah + 2s.
-        let ranks = ["ace": "a", "king": "k", "queen": "q", "jack": "j", "ten": "t"]
+        let ranks = ["ace": "a", "king": "k", "queen": "q", "jack": "j", "ten": "t", "10": "t"]
         let suits = ["spades": "s", "hearts": "h", "diamonds": "d", "clubs": "c"]
-        let pattern = #"\b(ace|king|queen|jack|ten|[2-9])\s+of\s+(spades|hearts|diamonds|clubs)\b"#
+        let pattern = #"\b(ace|king|queen|jack|ten|10|[2-9])\s+of\s+(spades|hearts|diamonds|clubs)\b"#
         let regex = try! NSRegularExpression(pattern: pattern)
         // Foundation regex ranges are UTF-16, not necessarily Swift Character boundaries.
         // Keep all regex slicing/replacement in NSString so pasted grapheme modifiers are safe.
