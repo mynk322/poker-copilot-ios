@@ -50,6 +50,52 @@ test('minimum raise uses the previous distinct commitment level', () => {
   const x=t(); x.players=[{...x.players[0],committed:10},{...x.players[0],id:'b',committed:30}]; x.toCall=30
   assert.equal(bettingLimits(normalizedTable(x)).minimum,50)
 })
+test('native final: a short all-in call does not split an opening raise or bet',()=>{
+  const x=t(); x.street=0; x.committed=0; x.toCall=6;
+  x.players=[{...x.players[0],preflop:'raised',committed:6,stack:3},{...x.players[0],id:'blind',preflop:'unknown',committed:1,stack:0},{...x.players[0],id:'caller',preflop:'called',committed:5,stack:0}];
+  assert.equal(bettingLimits(normalizedTable(x)).minimum,10);
+  x.street=1; x.toCall=10;
+  x.players=[{...x.players[0],action:'bet',committed:10,stack:200},{...x.players[0],id:'caller',action:'called',committed:4,stack:0}];
+  assert.equal(bettingLimits(normalizedTable(x)).minimum,20);
+})
+test('native final: a funded raise over hero uses its actual increment, entered or inferred heads-up',()=>{
+  const x=t(); x.committed=20; x.toCall=10; x.players[0]={...x.players[0],action:'raised',committed:30,stack:10};
+  assert.equal(bettingLimits(normalizedTable(x)).minimum,40);
+  assert.equal(bettingLimits(normalizedTable(x)).maximum,40);
+  x.players[0].committed=0;
+  assert.equal(bettingLimits(normalizedTable(x)).minimum,40);
+})
+test('native final: short raises and callers retain the preceding full raise level',()=>{
+  const x=t(); x.committed=10; x.toCall=20;
+  x.players=[{...x.players[0],action:'raised',committed:14,stack:0},{...x.players[0],id:'raiser',action:'raised',committed:30}];
+  assert.equal(bettingLimits(normalizedTable(x)).minimum,46);
+  x.toCall=4; x.players[1]={...x.players[1],action:'called',committed:14};
+  assert.equal(bettingLimits(normalizedTable(x)).minimum,24);
+})
+test('native final: unentered multiway raises do not erase full-call levels before a short shove',()=>{
+  const x=t(); x.committed=10; x.toCall=22;
+  x.players=[{...x.players[0],action:'raised',committed:0},{...x.players[0],id:'caller',action:'called',committed:30},{...x.players[0],id:'shove',action:'raised',committed:32,stack:0}];
+  assert.equal(bettingLimits(normalizedTable(x)).minimum,52);
+  x.toCall=24; x.players[1].stack=0; x.players[2].committed=34;
+  assert.equal(bettingLimits(normalizedTable(x)).minimum,54);
+})
+test('native final: cent rounding does not hide a funded raise at the current level',()=>{
+  const x=t(); x.bigBlind=.1; x.committed=.2; x.toCall=.1;
+  x.players=[{...x.players[0],action:'raised',committed:.3},{...x.players[0],id:'caller',action:'called',committed:.3}];
+  assert.ok(Math.abs(bettingLimits(normalizedTable(x)).minimum-.4)<1e-9);
+})
+test('native final: unentered all-in limps do not invent a full blind in the pot',()=>{
+  const x=t(); x.street=0; x.dealer=2; x.committed=1; x.toCall=1; x.pot=3.5;
+  x.players=[{...x.players[0],id:'bb',preflop:'unknown',committed:2,stack:100},{...x.players[0],id:'button',preflop:'limped',committed:0,stack:0}];
+  assert.equal(normalizedTable(x).pot,3.5);
+})
+test('native final: a value hand calls an all-in without a raise-for-value explanation',()=>{
+  const x=t(); x.hero=['As','Td']; x.street=2; x.board=['Kh','8c','Qd','Js',null]; x.pot=32; x.toCall=11;
+  x.players[0]={...x.players[0],action:'bet',committed:11,stack:0};
+  const result=decide(x,.9);
+  assert.equal(result.action,'Call'); assert.doesNotMatch(result.reason,/raise for value/);
+  assert.match(result.reason,/betting closed/);
+})
 test('preflop re-raises measure the opening increase from the big blind, not zero',()=>{
   const x=t(); x.street=0; x.board=Array(5).fill(null); x.committed=6; x.toCall=4;
   x.minRaise=14; x.players[0].committed=10;
