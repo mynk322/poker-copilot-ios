@@ -27,6 +27,12 @@ bash Scripts/test-app-state.sh
 - `PokerEngine/`: local Swift package supplied by the advice-engine workstream.
 - `CardVision/`: local Swift package supplied by the recognition workstream.
 
+### Daily spot trainer
+
+Open **Playbook → Daily Spot Trainer** for five daily heads-up decisions across preflop, flop, turn, and river. The Table screen and its hand stay unchanged. Each choice reveals fold/call/raise EVs in big blinds, an explanation, and the best estimate. Daily cards and situations are deterministic; a fresh set unlocks at local midnight.
+
+The trainer uses local `PokerEngine` range equity in a transparent, simplified showdown EV model: raises are always called by the same range, with no future betting or rake. It is not a solver or the advisor's full strategy heuristic. Decisions within 0.1 BB of the best estimate count as correct. Partial progress, feedback, completion, accuracy across all answered hands, and consecutive-day streaks persist only on this iPhone. The fifth answer earns the day's streak once; missing a day resets it. A yesterday streak stays visible while today's drill is unfinished.
+
 The first launch shows a clearly marked practice hand. **New hand** clears cards and wagers while preserving table configuration. Pot means all chips already in the middle, including the bet faced. The amount to call is incremental. Money is displayed in the selected currency; the app never places bets.
 
 Advice updates off the main thread when valid cards and decision inputs change. It uses estimated opponent ranges and a heuristic strategy, not a solver or guaranteed best play. The **Next move** shortcut opens it directly. Hidden future board cards are excluded when reviewing earlier streets; changing streets resets call, investments, and street-action inputs, but preserves cards, pot, and stacks. Preflop blind postings and the minimum pot are inferred when left at zero; the displayed decision amounts include these required blinds. Opponent stacks and known investments constrain raises and all-in calls. Busted seats sit out a new hand until replenished.

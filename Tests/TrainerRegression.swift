@@ -1,0 +1,92 @@
+import Foundation
+import PokerEngine
+
+@main
+struct TrainerRegression {
+    @MainActor static func main() throws {
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = TimeZone(identifier: "America/Los_Angeles")!
+        func date(_ day: Int, month: Int = 3, hour: Int = 12) -> Date {
+            calendar.date(from: DateComponents(year: 2026, month: month, day: day, hour: hour))!
+        }
+        let suite = "trainer-regression-\(UUID().uuidString)"
+        let defaults = UserDefaults(suiteName: suite)!
+        defer { defaults.removePersistentDomain(forName: suite) }
+        let store = DailyTrainerStore(defaults: defaults, now: date(7), calendar: calendar)
+        precondition(store.today.answers.isEmpty && store.streak == 0 && store.accuracy == "—")
+        let state = GameState(hero: HoleCards("AsJs")!, board: Card.parseList("Ks7s2d")!, heroPosition: .button,
+            opponents: [Opponent(stack: 100, committed: 4)], pot: 20, toCall: 4, heroStack: 100, bigBlind: 1)
+        let spot = TrainerSpot(title: "Test", state: state, seed: 42)
+        let call = spot.evaluation(equity: 0.3, hand: "Flush draw")
+        precondition(abs(call.value(for: .call) - 3.2) < 1e-9)
+        precondition(abs(call.value(for: .raise) - 0.8) < 1e-9)
+        precondition(call.best == .call && call.accepts(.call) && !call.accepts(.fold))
+        precondition(spot.evaluation(equity: 0.05, hand: "No pair").best == .fold)
+        precondition(spot.evaluation(equity: 0.8, hand: "Strong hand").best == .raise)
+
+        store.answer(.call, evaluation: call, day: "wrong-day", index: 0)
+        precondition(store.today.answers.isEmpty, "Stale work must not count toward another day")
+        store.answer(.call, evaluation: call, day: store.dayID, index: 0)
+        store.answer(.fold, evaluation: call, day: store.dayID, index: 0)
+        precondition(store.today.answers.count == 1, "A second tap must not overwrite an answer")
+        precondition(store.streak == 0, "A partial drill does not earn a streak")
+        let resumed = DailyTrainerStore(defaults: defaults, now: date(7), calendar: calendar)
+        precondition(resumed.today.index == 0 && resumed.today.answers[0].action == .call, "Relaunch restores unanswered feedback")
+        precondition(resumed.today.answers[0].evaluation.explanation == call.explanation)
+        resumed.advance()
+        resumed.advance()
+        precondition(resumed.today.index == 1, "Cannot skip an unanswered hand")
+        for index in 1..<5 {
+            resumed.answer(index == 1 ? .fold : .call, evaluation: call, day: resumed.dayID, index: index)
+            resumed.advance()
+        }
+        precondition(resumed.today.isComplete && resumed.today.index == 5 && resumed.today.correct == 4)
+        precondition(resumed.streak == 1 && resumed.accuracy == "80%" && resumed.completedDays == 1)
+        resumed.answer(.call, evaluation: call, day: resumed.dayID, index: 5)
+        precondition(resumed.totalAnswers == 5, "Same-day revisits cannot farm the streak or accuracy")
+        let completed = DailyTrainerStore(defaults: defaults, now: date(7), calendar: calendar)
+        precondition(completed.today.index == 5 && completed.streak == 1 && completed.accuracy == "80%")
+
+        // March 8 crosses the 23-hour daylight-saving boundary. Streaks use civil days, not 24h intervals.
+        completed.refresh(now: date(8, hour: 0))
+        precondition(completed.today.answers.isEmpty && completed.streak == 1)
+        for index in 0..<5 {
+            completed.answer(.call, evaluation: call, day: completed.dayID, index: index)
+            if index < 4 { completed.advance() }
+        }
+        precondition(completed.streak == 2 && completed.today.isComplete, "The fifth answer earns completion before leaving feedback")
+        precondition(completed.totalAnswers == 10 && completed.accuracy == "90%")
+        completed.refresh(now: date(9))
+        precondition(completed.streak == 2)
+        completed.refresh(now: date(10))
+        precondition(completed.streak == 0, "Missing a local day resets the visible streak")
+        completed.answer(.call, evaluation: call, day: "2026-03-08", index: 0)
+        precondition(completed.today.answers.isEmpty)
+        completed.refresh(now: date(31, month: 12))
+        precondition(completed.dayID == "2026-12-31" && completed.totalAnswers == 10)
+
+        var signatures = Set<String>()
+        for offset in 0..<60 {
+            let key = DailyTrainerStore.dayKey(calendar.date(byAdding: .day, value: offset, to: date(1))!, calendar: calendar)
+            let spots = TrainerSpot.daily(key)
+            precondition(spots.count == 5)
+            signatures.insert(spots.map { $0.state.hero.description }.joined())
+            for (index, dailySpot) in spots.enumerated() {
+                let s = dailySpot.state
+                precondition(s.board.count == [0, 3, 3, 4, 5][index])
+                precondition(Set(s.hero.cards + s.board).count == s.hero.cards.count + s.board.count)
+                precondition(s.toCall > 0 && s.canRaise && dailySpot.raiseTo >= s.minimumRaiseTo && dailySpot.raiseTo <= s.maximumRaiseTo)
+                precondition(dailySpot.raiseTo - s.toCall <= s.opponents[0].stack!)
+            }
+            precondition(spots.map(\.state) == TrainerSpot.daily(key).map(\.state), "Daily spots must not shuffle on a relaunch")
+        }
+        precondition(signatures.count > 30, "Daily content should vary")
+        // Exercise real PokerEngine integration, not hand-authored EVs.
+        for dailySpot in TrainerSpot.daily("2026-12-16") {
+            let result = try dailySpot.evaluate()
+            precondition((0...1).contains(result.equity) && result.values.allSatisfy { $0.value.isFinite })
+            precondition(result.values.count == 3 && !result.explanation.isEmpty)
+        }
+        print("Daily trainer regressions passed: EV math, deterministic legal spots, resume, accuracy, deduplication, midnight, DST, streaks, and engine integration")
+    }
+}
