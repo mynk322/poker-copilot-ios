@@ -79,9 +79,9 @@ export function bettingLimits(table: TableState) {
   const raisedTo = Math.max(0,...opponents.filter(o=>isRaise(o.p) && o.p.stack!==0 && ((o.p.committed || 0)>0 || opponents.length===1) && o.in<=current+gap && o.in>committed+gap).map(o=>o.in))
   if (raisedTo>committed+gap) {
     const below = [...opponents.filter(o=>o.p.stack!==0).map(o=>o.in),committed,...blind].filter(x=>x<raisedTo-gap)
-    const later = [raisedTo,...levels.filter(x=>x>raisedTo+gap)]
+    const later = [...new Set([raisedTo,current,...opponents.filter(o=>isRaise(o.p)).map(o=>o.in)])].filter(x=>x>=raisedTo-gap && x<=current+gap).sort((a,b)=>a-b)
     const laterRaise = Math.max(0,...later.slice(1).map((x,i)=>x-later[i]))
-    lastRaise = Math.min(lastRaise,Math.max(raisedTo-Math.max(0,...below),laterRaise))
+    lastRaise = Math.max(laterRaise,Math.min(lastRaise,raisedTo-Math.max(0,...below)))
   }
   const all = committed + table.stack
   const minimum = Math.min(Math.max(current + Math.max(table.bigBlind,lastRaise), table.minRaise), all)

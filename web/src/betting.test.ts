@@ -75,6 +75,21 @@ test('a later short shove does not hide the known funded re-raise increment',()=
   x.players.push({...x.players[2],id:'last',committed:50}); x.toCall=30;
   assert.equal(bettingLimits(normalizedTable(x)).minimum,60);
 })
+test('short callers cannot split known later all-in raises into illegal smaller increments',()=>{
+  // Hero bets H, a funded player raises by R, then a shove and a short call.
+  // The caller can pay any partial amount, but must never change the legal floor.
+  for (const h of [2,10,20]) for (const r of [h,2*h]) for (const shove of [1,r-1,r,2*r]) {
+    const raised=h+r, current=raised+shove;
+    for (const called of [1,raised,raised+Math.floor(shove/2),current-1]) {
+      const x=t(); x.committed=h; x.toCall=current-h; x.stack=1000;
+      x.players=[{...x.players[0],action:'raised',committed:raised,stack:1000},{...x.players[0],id:'shove',action:'raised',committed:current,stack:0},{...x.players[0],id:'caller',action:'called',committed:called,stack:0}];
+      const expected=current+Math.max(r,shove);
+      assert.equal(bettingLimits(normalizedTable(x)).minimum,expected,JSON.stringify({h,r,shove,called}));
+      x.players.push({...x.players[1],id:'second-shove',committed:current+r}); x.toCall+=r;
+      assert.equal(bettingLimits(normalizedTable(x)).minimum,expected+r,JSON.stringify({h,r,shove,called,second:true}));
+    }
+  }
+})
 test('native final: short raises and callers retain the preceding full raise level',()=>{
   const x=t(); x.committed=10; x.toCall=20;
   x.players=[{...x.players[0],action:'raised',committed:14,stack:0},{...x.players[0],id:'raiser',action:'raised',committed:30}];
