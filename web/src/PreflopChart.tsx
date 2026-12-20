@@ -97,11 +97,17 @@ export function PreflopChart({
   };
 
   const updateSpot = (patch: Partial<RangeSpot>) => {
-    setSpot((previous) => {
-      const next = normalizeSpot({ ...previous, ...patch });
-      resetQuizForSpot(next);
-      return next;
-    });
+    const next = normalizeSpot({ ...spot, ...patch });
+    if (
+      next.size === spot.size &&
+      next.position === spot.position &&
+      next.scenario === spot.scenario &&
+      next.opener === spot.opener
+    ) {
+      return;
+    }
+    setSpot(next);
+    resetQuizForSpot(next);
   };
 
   const positions = availablePositions(spot.size, spot.scenario);
