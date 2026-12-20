@@ -108,6 +108,7 @@ export function BankrollTrend({ hands, sessions, currency, drillDays, leakProgre
   const { streak, reviewed } = weeklyProgress(hands, readTrainer(), drillDays);
   const { spots } = buildLeakDrillDeck(hands);
   const { hourlyRate, averageNet, adviceAlignment, alignmentDelta, biggestLeakImproved } = summary;
+  const hasSessions = summary.points.length > 0;
   const money = (cents: number) => journalMoney(selectedCurrency, cents, true);
   return (
     <div className="bankroll-progress">
@@ -128,27 +129,33 @@ export function BankrollTrend({ hands, sessions, currency, drillDays, leakProgre
             </select>
           ) : <TrendingUp size={22} strokeWidth={1.4} aria-hidden="true" />}
         </div>
-        {summary.points.length ? (
+        {hasSessions ? (
           <>
             <div className="bankroll-net">
               <strong className={summary.totalNet < 0 ? "negative" : "positive"}>{money(summary.totalNet)}</strong>
               <span>{selectedCurrency} cumulative</span>
             </div>
             <BankrollCurve key={selectedCurrency} {...summary} />
-            <dl className="bankroll-stats">
-              <Metric label={hourlyRate === undefined ? "Avg. session P&L" : "Win rate"}
-                value={hourlyRate === undefined ? money(averageNet!) : `${money(hourlyRate)}/hr`}
-                context={hourlyRate === undefined ? "Log duration to see your hourly rate" : "Timed sessions only"} />
-              <Metric label="Sessions logged" value={String(summary.points.length)} />
-              <Metric label="Advice alignment" value={adviceAlignment === undefined ? "—" : percentages.format(adviceAlignment)}
-                context={alignmentDelta === undefined ? "All saved hands"
-                  : `${alignmentDelta > 0 ? "+" : ""}${pointsFormat.format(alignmentDelta * 100)} pp · recent vs earlier`} />
-              <Metric label="Biggest leak improved" value={biggestLeakImproved?.action ?? "—"}
-                context={biggestLeakImproved ? `${pointsFormat.format(biggestLeakImproved.drop * 100)} pp fewer action differences`
-                  : "No measured improvement yet"} />
-            </dl>
           </>
         ) : <p className="muted">Log a session to start your bankroll curve.</p>}
+        {(hasSessions || adviceAlignment !== undefined) && (
+          <dl className="bankroll-stats">
+            {hasSessions && (
+              <>
+                <Metric label={hourlyRate === undefined ? "Avg. session P&L" : "Win rate"}
+                  value={hourlyRate === undefined ? money(averageNet!) : `${money(hourlyRate)}/hr`}
+                  context={hourlyRate === undefined ? "Log duration to see your hourly rate" : "Timed sessions only"} />
+                <Metric label="Sessions logged" value={String(summary.points.length)} />
+              </>
+            )}
+            <Metric label="Advice alignment" value={adviceAlignment === undefined ? "—" : percentages.format(adviceAlignment)}
+              context={alignmentDelta === undefined ? "All saved hands"
+                : `${alignmentDelta > 0 ? "+" : ""}${pointsFormat.format(alignmentDelta * 100)} pp · recent vs earlier`} />
+            <Metric label="Biggest leak improved" value={biggestLeakImproved?.action ?? "—"}
+              context={biggestLeakImproved ? `${pointsFormat.format(biggestLeakImproved.drop * 100)} pp fewer action differences`
+                : "No measured improvement yet"} />
+          </dl>
+        )}
       </section>
     </div>
   );

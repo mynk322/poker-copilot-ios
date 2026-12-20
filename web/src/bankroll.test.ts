@@ -135,3 +135,14 @@ test("bankroll and recap components render the key labels, chart and signed amou
   assert.match(preview, /30m/);
   assert.match(preview, /Not reviewed/);
 });
+
+test("bankroll shows advice alignment and leak improvement before any sessions are logged", () => {
+  const hands = [hand("earlier"), hand("later", { actualAction: "Call", reviewedAt: "2026-05-14T10:00:00" })];
+  const trend = renderToStaticMarkup(createElement(BankrollTrend, {
+    hands, sessions: [], currency: "USD", drillDays: new Set<string>(), leakProgress: {},
+  }));
+  assert.match(trend, /Log a session to start your bankroll curve/);
+  assert.match(trend, /Advice alignment<\/dt><dd>50%/);
+  assert.match(trend, /Biggest leak improved<\/dt><dd>Call/);
+  assert.doesNotMatch(trend, /role="slider"|Sessions logged/);
+});
