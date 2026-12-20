@@ -66,7 +66,7 @@ export function SessionRecapDialog({ session, hands, onClose }: {
   );
 }
 
-function SessionRecapContent({ recap, checkingLink }: { recap: SessionRecap; checkingLink: boolean }) {
+export function SessionRecapContent({ recap, checkingLink }: { recap: SessionRecap; checkingLink: boolean }) {
   const [exported, setExported] = useState<{ recap: SessionRecap; file: File; src: string }>();
   const image = exported?.recap === recap ? exported : undefined;
   const [message, setMessage] = useState("");
@@ -106,19 +106,26 @@ function SessionRecapContent({ recap, checkingLink }: { recap: SessionRecap; che
       <SessionRecapPreview recap={recap} />
       <div className="recap-actions">
         {image && typeof navigator.share === "function" && navigator.canShare?.({ files: [image.file] }) && (
-          <button className="primary-button" onClick={() => void share(image.file)}><Share2 size={16} /> Share recap</button>
+          <button className="primary-button" disabled={checkingLink} onClick={() => void share(image.file)}>
+            <Share2 size={16} /> Share recap
+          </button>
         )}
         {image ? (
           <a className="secondary-button" href={image.src} download={filename}><Download size={16} /> Download PNG</a>
         ) : <span className="muted">{message ? "PNG unavailable" : "Preparing PNG…"}</span>}
-        {recap.url && <button className="secondary-button" onClick={() => void copyLink(recap.url!)}><Copy size={16} /> Copy key-hand link</button>}
+        {(recap.url || checkingLink) && (
+          <button className="secondary-button" disabled={checkingLink} onClick={() => void copyLink(recap.url!)}>
+            <Copy size={16} /> Copy key-hand link
+          </button>
+        )}
       </div>
       {recap.url ? (
         <div className="recap-link">
           <a className="text-button" href={recap.url} target="_blank" rel="noreferrer">Play the key hand <ArrowUpRight size={16} /></a>
           <input aria-label="Key-hand link" value={recap.url} readOnly onFocus={(event) => event.currentTarget.select()} />
         </div>
-      ) : <p className="muted">{checkingLink ? "Checking for a playable key hand…" : "No key-hand link available."}</p>}
+      ) : checkingLink ? <p className="muted" role="status">Checking for a playable key hand…</p>
+        : <p className="muted">No key-hand link available.</p>}
       <p className="recap-status" role="status">{message}</p>
     </>
   );

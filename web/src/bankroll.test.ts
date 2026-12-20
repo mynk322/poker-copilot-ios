@@ -3,7 +3,7 @@ import { test } from "node:test";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { BankrollTrend } from "./BankrollTrend";
-import { SessionRecapPreview } from "./SessionRecap";
+import { SessionRecapContent, SessionRecapPreview } from "./SessionRecap";
 import { bankrollPlot, summarizeBankroll, weeklyProgress } from "./bankroll";
 import { sessionDuration } from "./journal";
 import { readSpot } from "./spots";
@@ -134,6 +134,17 @@ test("recap preview and export details are available without any key-hand analys
   assert.match(preview, /Biggest pot/);
   assert.doesNotMatch(preview, /Key hand · Pot/);
   assert.equal(recapWithoutLink({ ...withHand, handIDs: [] }, [saved]).keyHand, undefined);
+});
+
+test("recap shows a disabled copy action only while waiting for key-hand validation", () => {
+  const saved = hand("pending");
+  const recap = recapWithoutLink(session("Checking", 22000, { handIDs: [saved.id] }), [saved]);
+  const pending = renderToStaticMarkup(createElement(SessionRecapContent, { recap, checkingLink: true }));
+  assert.match(pending, /<button[^>]*disabled=""[^>]*>.*Copy key-hand link/);
+  assert.match(pending, /role="status">Checking for a playable key hand…/);
+  const failed = renderToStaticMarkup(createElement(SessionRecapContent, { recap, checkingLink: false }));
+  assert.doesNotMatch(failed, /Copy key-hand link|Checking for a playable key hand/);
+  assert.match(failed, /No key-hand link available/);
 });
 
 test("bankroll and recap components render the key labels, chart and signed amounts", () => {
