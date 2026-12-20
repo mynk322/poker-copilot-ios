@@ -1394,7 +1394,7 @@ function SeatEditor({
           <span>
             <Term k="stack">Chips behind</Term> <small>now {money(seat.stack)}</small>
           </span>
-          <input type="number" min="0" inputMode="decimal" value={stack} onChange={(e) => setStack(e.target.value)} />
+          <input type="number" min="0" step="any" inputMode="decimal" value={stack} onChange={(e) => setStack(e.target.value)} />
         </label>
         <div className="rebuy-row">
           <p>
