@@ -957,11 +957,12 @@ export function LiveTableView({
         <div className="shown-grid">
           {contenders.map((i) => {
             const cards = i === heroSeat ? (h.hero.every(Boolean) ? (h.hero as Card[]) : null) : h.shown?.[i] ?? null;
+            const privateCards = hidden && i === heroSeat;
             return (
-              <button type="button" key={i} className={`shown ${cards ? "has" : ""}`} onClick={() => setShowFor(i)} aria-label={`${i === heroSeat ? "My" : `${h.seats[i].name}’s`} cards: ${cards ? cards.join(" ") : "not shown"}. Edit`}>
+              <button type="button" key={i} className={`shown ${cards ? "has" : ""}`} onClick={() => setShowFor(i)} aria-label={`${i === heroSeat ? "My" : `${h.seats[i].name}’s`} cards: ${cards ? privateCards ? "hidden" : cards.join(" ") : "not shown"}. Edit`}>
                 <span className="shown-name">{i === heroSeat ? "Me" : h.seats[i].name}</span>
                 <span className="shown-cards">
-                  {cards ? (hidden && i === heroSeat ? <><CardBack small /><CardBack small /></> : cards.map((c) => <span key={c} className="mini-card">{c[0] === "T" ? "10" : c[0]}<i className={"hd".includes(c[1]) ? "red" : ""}>{SYMBOLS[c[1]]}</i></span>)) : <span className="shown-add"><Plus size={14} /> cards</span>}
+                  {cards ? (privateCards ? <><CardBack small /><CardBack small /></> : cards.map((c) => <span key={c} className="mini-card">{c[0] === "T" ? "10" : c[0]}<i className={"hd".includes(c[1]) ? "red" : ""}>{SYMBOLS[c[1]]}</i></span>)) : <span className="shown-add"><Plus size={14} /> cards</span>}
                 </span>
               </button>
             );

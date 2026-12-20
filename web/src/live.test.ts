@@ -1,11 +1,28 @@
 import test from "node:test";
 import assert from "node:assert/strict";
+import { createElement } from "react";
+import { renderToStaticMarkup } from "react-dom/server";
 import { act, deal, dealerForHeroPosition, foldToHero, legal, newSeats, nextHand, pot, positionOf, positionsFor, settle, startHand, toTable, validLive } from "./live";
 import { normalizedTable } from "./betting";
 import { analyze } from "./engine";
 import { seatPosition } from "./types";
+import { LiveTableView } from "./LiveTable";
 
 const config = { players: 6, smallBlind: 1, bigBlind: 2, buyIn: 200, currency: "USD" };
+
+test("showdown labels describe hidden hero cards without naming them", () => {
+  const h = startHand({ ...config, players: 2 }, 0, ["As", "Kd"]);
+  h.stage = "showdown";
+  const noop = () => {};
+  const view = (hidden: boolean) => renderToStaticMarkup(createElement(LiveTableView, {
+    h, hidden, onLive: noop, onUndo: noop, canUndo: false, result: null,
+    loading: false, refining: false, error: "", onAssume: null, onNextHand: noop,
+    onSettings: noop, onReset: noop, onSave: noop, onHide: noop, notify: noop,
+  }));
+  assert.match(view(true), /aria-label="My cards: hidden\. Edit"/);
+  assert.doesNotMatch(view(true), /My cards: As Kd/);
+  assert.match(view(false), /aria-label="My cards: As Kd\. Edit"/);
+});
 
 test("six-handed hand posts blinds and starts with the seat after the big blind", () => {
   const h = startHand(config, 3);
