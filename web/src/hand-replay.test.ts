@@ -547,6 +547,18 @@ test("Beat My Spot does not compare against a recorded fold when the replay esti
   assert.deepEqual(replay?.challenge, {});
 });
 
+test("Beat My Spot keeps a recorded check when an estimated replay was also free to check", () => {
+  const hand = { id: "challenge", date: "2026-12-20", note: "", tags: [],
+    table: { ...flop, toCall: 0, players: flop.players.map(p => ({ ...p, committed: 0 })) },
+    streetConfirmed: false, actualAction: "Check" as const };
+  const replay = replayTimeline(hand.table, [], hand.streetConfirmed)[flop.street];
+  assert.equal(replay.estimated, true);
+  assert.equal(replay.table.toCall, 0);
+  assert.deepEqual(readSpot(new URL(savedChallengeURL(hand, replay.table, replay.estimated)).search)?.challenge,
+    { actual: { action: "check" } });
+  assert.deepEqual(readSpot(new URL(savedChallengeURL({ ...hand, table: flop }, replay.table, replay.estimated)).search)?.challenge, {});
+});
+
 test("River analyzes each available street deterministically and preserves unknown reads as unavailable", () => {
   const timeline = replayTimeline(river, [flop]);
   const results = timeline.map(({ table }) => replayDecision(table));
