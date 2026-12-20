@@ -589,7 +589,7 @@ export function PreflopChart({
                         className={`range-cell ${colorClass} ${statusClass} ${hand.length === 2 ? "range-pair" : ""} ${isSelected ? "range-selected" : ""}`}
                         aria-label={
                           isTrainer
-                            ? `${hand}, ${handCategory(hand)}${quizRes ? `, ${quizRes.correct ? "correct" : "missed"}, ${trueAction}` : isTarget ? ", active quiz hand" : ", untested"}`
+                            ? `${hand}, ${handCategory(hand)}${quizRes ? `, ${quizRes.correct ? "correct" : "missed"}, ${trueAction}` : isTarget ? ", active quiz hand" : showColor ? `, untested, ${trueAction}` : ", untested"}`
                             : `${hand}, ${handCategory(hand)}, ${trueAction}`
                         }
                         aria-pressed={isTrainer ? Boolean(quizRes) : isSelected}
