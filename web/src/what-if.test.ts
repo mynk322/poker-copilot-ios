@@ -169,6 +169,15 @@ test('a sole unlabeled bettor still implies the funded caller matched its price'
   assert.equal(buildWhatIf(original, { ...initialWhatIf(original), pot: '16' }).table.pot, 16);
 });
 
+test('an explicit raise keeps earlier calls ambiguous when hero investment is unrecorded', () => {
+  const original = spot(); original.committed = undefined;
+  original.toCall = 20; original.pot = 36;
+  original.players[0].action = 'raised'; original.players[0].committed = 20;
+  original.players.push({ ...original.players[0], id: 'earlier-caller', action: 'called', committed: undefined });
+  assert.equal(buildWhatIf(original, initialWhatIf(original)).table.pot, 36);
+  assert.equal(buildWhatIf(original, { ...initialWhatIf(original), call: '25', pot: '41' }).table.pot, 41);
+});
+
 test('a short all-in big blind does not invent unposted pot contributions', () => {
   const original = readSpot('?spot=1&hero=AsKd&street=preflop&pot=2&call=1&stack=200&players=3')!.table!;
   original.dealer = 2; original.committed = 1;
