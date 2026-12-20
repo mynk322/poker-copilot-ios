@@ -110,6 +110,7 @@ export function QuickDrillSprint({
   const [storageWarning, setStorageWarning] = useState(false);
 
   const startedAtRef = useRef<number | null>(null);
+  const completedElapsedRef = useRef<number | null>(null);
   const finishedRef = useRef(false);
   const resultsRef = useRef<SprintHandResult[]>([]);
   resultsRef.current = results;
@@ -142,12 +143,19 @@ export function QuickDrillSprint({
   // Start / tick the 60s countdown clock once active & Spot 0 is ready
   useEffect(() => {
     if (phase !== "active") return;
+    if (results.length >= QUICK_DRILL_HAND_COUNT) return;
     if (!evals[0]) return;
     if (startedAtRef.current === null) {
       startedAtRef.current = performance.now();
     }
     const tick = () => {
-      if (startedAtRef.current === null || finishedRef.current) return;
+      if (
+        startedAtRef.current === null ||
+        finishedRef.current ||
+        completedElapsedRef.current !== null
+      ) {
+        return;
+      }
       const elapsedMs = performance.now() - startedAtRef.current;
       const remaining = Math.max(0, QUICK_DRILL_DURATION_SEC * 1000 - elapsedMs);
       setTimeLeftMs(remaining);
@@ -158,10 +166,11 @@ export function QuickDrillSprint({
     tick();
     const id = window.setInterval(tick, 100);
     return () => window.clearInterval(id);
-  }, [phase, evals, finishSprint]);
+  }, [phase, evals, results.length, finishSprint]);
 
   const startSprint = () => {
     finishedRef.current = false;
+    completedElapsedRef.current = null;
     startedAtRef.current = evals[0] ? performance.now() : null;
     setIndex(0);
     setResults([]);
@@ -174,6 +183,7 @@ export function QuickDrillSprint({
 
   const restartNewSprint = () => {
     finishedRef.current = false;
+    completedElapsedRef.current = null;
     startedAtRef.current = null;
     setSeed((s) => s + 9973);
     setRunId((id) => id + 1);
@@ -204,6 +214,18 @@ export function QuickDrillSprint({
         streak,
       );
       const nextResults = [...results, handResult];
+      if (
+        nextResults.length >= QUICK_DRILL_HAND_COUNT &&
+        startedAtRef.current !== null &&
+        completedElapsedRef.current === null
+      ) {
+        const elapsedMs = Math.min(
+          QUICK_DRILL_DURATION_SEC * 1000,
+          Math.max(0, performance.now() - startedAtRef.current),
+        );
+        completedElapsedRef.current = elapsedMs / 1000;
+        setTimeLeftMs(Math.max(0, QUICK_DRILL_DURATION_SEC * 1000 - elapsedMs));
+      }
       setCurrentResult(handResult);
       setResults(nextResults);
       setStreak(handResult.nextStreak);
@@ -216,9 +238,11 @@ export function QuickDrillSprint({
     if (phase !== "active" || !currentResult) return;
     if (index + 1 >= QUICK_DRILL_HAND_COUNT) {
       const elapsedSec =
-        startedAtRef.current !== null
-          ? (performance.now() - startedAtRef.current) / 1000
-          : 0;
+        completedElapsedRef.current !== null
+          ? completedElapsedRef.current
+          : startedAtRef.current !== null
+            ? (performance.now() - startedAtRef.current) / 1000
+            : 0;
       finishSprint(results, elapsedSec);
     } else {
       setCurrentResult(null);
