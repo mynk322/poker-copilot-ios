@@ -43,23 +43,34 @@ function sameBettingContext(from: TableState, to: TableState) {
   return JSON.stringify(bettingContext(from)) === JSON.stringify(bettingContext(to));
 }
 
-export function recordStreet(earlierStreets: TableState[], from: TableState, to: TableState, estimated = false) {
-  if (from.street === to.street) {
-    return earlierStreets.some(t => t.street > to.street) && (!sameCards(from, to) || !sameBettingContext(from, to))
-      ? earlierStreets.filter(t => t.street < to.street) : earlierStreets;
-  }
-  const kept = earlierStreets.filter(t => t.street !== from.street && t.street !== to.street);
-  const cards = visibleHandCards(from);
-  if (!estimated && cards.length === BOARD_COUNT[from.street] + 2 && new Set(cards).size === cards.length) {
-    kept.push(changePhotoStreet(from, from.street));
-  }
-  return kept.sort((a, b) => a.street - b.street);
+function hasReplayCards(table: TableState) {
+  const cards = visibleHandCards(table);
+  return cards.length === BOARD_COUNT[table.street] + 2 && new Set(cards).size === cards.length;
 }
 
-function recordedStreet(earlierStreets: TableState[], table: TableState, street: number) {
+export function savedStreetSnapshots(table: TableState, earlierStreets: TableState[]) {
+  return earlierStreets.filter(snapshot => snapshot.street < table.street && hasReplayCards(snapshot));
+}
+
+function recordStreet(earlierStreets: TableState[], table: TableState, invalidateLater = false) {
+  const kept = earlierStreets.filter(t => t.street < table.street || (!invalidateLater && t.street > table.street));
+  return [...kept, changePhotoStreet(table, table.street)].sort((a, b) => a.street - b.street);
+}
+
+export function loadReplayDraft(table: TableState, earlierStreets: TableState[], estimated = false): ReplayDraft {
+  return {
+    table,
+    earlierStreets: estimated || earlierStreets.some(t => t.street === table.street)
+      ? earlierStreets : recordStreet(earlierStreets, table),
+    estimated,
+  };
+}
+
+function recordedStreet(earlierStreets: TableState[], table: TableState, street: number, allowUnfinished = false) {
   return [...earlierStreets].reverse().find(t => t.street === street && t.currency === table.currency &&
-    t.hero.every((card, i) => card === table.hero[i]) &&
-    t.board.slice(0, BOARD_COUNT[street]).every((card, i) => card === table.board[i]));
+    (allowUnfinished || hasReplayCards(t)) &&
+    t.hero.every((card, i) => card === table.hero[i] || (allowUnfinished && card === null)) &&
+    t.board.slice(0, BOARD_COUNT[street]).every((card, i) => card === table.board[i] || (allowUnfinished && card === null)));
 }
 
 function restoreStreet(recorded: TableState, next: TableState): TableState {
@@ -68,7 +79,7 @@ function restoreStreet(recorded: TableState, next: TableState): TableState {
     bigBlind === recorded.bigBlind && next.players.length === recorded.players.length &&
     next.players.every((p, i) => p.id === recorded.players[i].id);
   return {
-    ...recorded, board, example, dealer, smallBlind, bigBlind,
+    ...recorded, hero: next.hero, board, example, dealer, smallBlind, bigBlind,
     bettingConfirmed: sameSetup ? recorded.bettingConfirmed : false,
     players: next.players.map(player => {
       const previous = recorded.players.find(p => p.id === player.id);
@@ -84,26 +95,25 @@ function withoutRanges(table: TableState): TableState {
 export function changeReplayStreet(table: TableState, earlierStreets: TableState[], street: number, estimated = false): ReplayDraft {
   if (street === table.street) return { table, earlierStreets, estimated };
   const next = moveStreet(table, street);
-  const recorded = recordedStreet(earlierStreets, table, street);
+  const recorded = recordedStreet(earlierStreets, table, street, true);
   return {
     table: recorded ? restoreStreet(recorded, next) : street < table.street ? withoutRanges(next) : next,
-    earlierStreets: recordStreet(earlierStreets, table, next, estimated),
+    earlierStreets,
     estimated: !recorded,
   };
 }
 
 export function updateReplayDraft(draft: ReplayDraft, edit: TableState, submitted = true): ReplayDraft {
-  const { table, earlierStreets, estimated } = draft;
-  if (!submitted && edit.street === table.street && sameCards(table, edit) && sameBettingContext(table, edit)) {
-    return draft;
-  }
-  if (edit.street !== table.street && sameCards(table, edit)) {
-    const moved = changeReplayStreet(table, earlierStreets, edit.street, estimated);
-    return { ...moved, table: normalizedTable(moved.table), estimated: !submitted && moved.estimated };
-  }
+  const { table, earlierStreets } = draft;
+  const changedCards = !sameCards(table, edit);
+  const moved = edit.street !== table.street;
+  const changed = changedCards || (!moved && !sameBettingContext(table, edit));
+  if (!submitted && !changed) return draft;
+  const recorded = moved && recordedStreet(earlierStreets, edit, edit.street, true);
+  const next = normalizedTable(recorded ? restoreStreet(recorded, edit) : edit);
   return {
-    table: normalizedTable(edit),
-    earlierStreets: recordStreet(earlierStreets, table, edit, estimated),
+    table: next,
+    earlierStreets: recordStreet(earlierStreets, next, changed),
     estimated: false,
   };
 }

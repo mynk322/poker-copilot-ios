@@ -1,6 +1,7 @@
 import {
   PREFLOP_ACTIONS,
   STREET_ACTIONS,
+  STREETS,
   STYLES,
   exampleTable,
   REVIEW_ACTIONS,
@@ -95,8 +96,8 @@ export function readTableDraft(): ReplayDraft {
     if (validTable(t)) {
       const { earlierStreets, estimated, ...table } = t as TableState & { earlierStreets?: unknown; estimated?: unknown };
       return {
-        table, earlierStreets: readStreetSnapshots(earlierStreets).filter(t => t.street !== table.street).slice(-3),
-        ...(estimated === true ? { estimated: true } : {}),
+        table, earlierStreets: readStreetSnapshots(earlierStreets).slice(-STREETS.length),
+        ...(typeof estimated === "boolean" ? { estimated } : {}),
       };
     }
   } catch { /* Use the example if browser storage is unavailable. */ }

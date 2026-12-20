@@ -44,7 +44,7 @@ import { EditorBoundary, Modal, ModalOpener, PlayingCard } from "./components";
 import { HandRankingsGuide } from "./HandRankings";
 import { PreflopChart } from "./PreflopChart";
 import { persist, readHands, readSessions, readTableDraft } from "./storage";
-import { changeReplayStreet, updateReplayDraft } from "./hand-replay";
+import { changeReplayStreet, loadReplayDraft, savedStreetSnapshots, updateReplayDraft } from "./hand-replay";
 import { SavedHands } from './SavedHands';
 import { pruneSessionLinks } from './journal';
 import { DailyTrainer, SharedChallenge, ShareSpot } from "./SpotTrainer";
@@ -408,7 +408,7 @@ function Playbook({
 export default function App() {
   const [{ table, earlierStreets, estimated }, setDraft] = useState(() => {
     const draft = readTableDraft();
-    return { ...draft, table: normalizedTable(draft.table) };
+    return loadReplayDraft(normalizedTable(draft.table), draft.earlierStreets, draft.estimated);
   });
   const [hands, setHands] = useState(readHands);
   const [sessions, setSessions] = useState(readSessions);
@@ -554,7 +554,7 @@ export default function App() {
           id: localId(),
           date: new Date().toISOString(),
           table: clone(table),
-          earlierStreets: clone(earlierStreets.filter(snapshot => snapshot.street < table.street)),
+          earlierStreets: clone(savedStreetSnapshots(table, earlierStreets)),
           note: "",
           tags: [],
           advice: result && !loading && !provisional ? { action: result.action, amount: result.amount, reason: result.reason } : undefined,
@@ -565,7 +565,7 @@ export default function App() {
     setToast(saved ? "Hand saved. Find it in your library." : "Hand could not be saved. Check browser storage.");
   };
   const clear = () => {
-    setDraft(draft => ({ table: normalizedTable(freshHand(draft.table)), earlierStreets: [] }));
+    setDraft(draft => ({ table: normalizedTable(freshHand(draft.table)), earlierStreets: [], estimated: true }));
     setSheet(null);
     setContextDirty(false);
     window.scrollTo({top:0});
@@ -923,7 +923,7 @@ export default function App() {
       {sheet?.type === "scan" && (
         <PhotoEntry
           table={table}
-          onApply={t => setDraft({ table: normalizedTable(t), earlierStreets: [] })}
+          onApply={t => setDraft(loadReplayDraft(normalizedTable(t), []))}
           onClose={() => setSheet(null)}
         />
       )}
@@ -1011,7 +1011,7 @@ export default function App() {
             <button
               className="primary-button"
               onClick={() => {
-                setDraft({ table: clone(confirmHand.table), earlierStreets: clone(confirmHand.earlierStreets ?? []) });
+                setDraft(loadReplayDraft(clone(confirmHand.table), clone(confirmHand.earlierStreets ?? [])));
                 setPage("table");
                 setToast("Saved hand restored.");
               }}
@@ -1024,7 +1024,7 @@ export default function App() {
       {sheet?.type === 'spot' && <Modal title="Open this spot at the table?" onClose={() => setSheet(null)}>
         <p className="muted">This replaces your current table. Save any hand you want to keep before continuing. Your saved library is unchanged.</p>
         <div className="modal-actions"><button className="secondary-button" onClick={() => setSheet(null)}>Keep current table</button><button className="primary-button" onClick={() => {
-          setDraft({ table: clone(sheet.table), earlierStreets: [] }); setContextDirty(false); setPage('table');
+          setDraft(loadReplayDraft(clone(sheet.table), [])); setContextDirty(false); setPage('table');
           setToast('Shared spot loaded. Review the opponent assumptions in betting context.');
         }}>Open spot <ArrowUpRight size={16}/></button></div>
       </Modal>}
