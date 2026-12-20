@@ -14,6 +14,17 @@ struct HandReplayRegression {
         river.pot = 80
         river.heroStack = 120
         river.toCall = 20
+        var read = river
+        let shareStyles: [(PlayerStyle, String)] = [(.nit, "Tight"), (.tag, "Regular"), (.lag, "Aggressive"),
+                                                    (.callingStation, "Recreational"), (.maniac, "Unknown")]
+        for (style, wireStyle) in shareStyles {
+            read.players[0].style = style
+            read.players[0].note = "Never shared"
+            let url = SavedHand(table: read).replayURL!
+            let raw = URLComponents(url: url, resolvingAgainstBaseURL: false)!.queryItems!.first { $0.name == "opponents" }!.value!
+            let opponents = try JSONSerialization.jsonObject(with: Data(raw.utf8)) as! [[String: Any]]
+            precondition(opponents[0]["style"] as? String == wireStyle && opponents[0]["note"] == nil)
+        }
 
         let spots = ReplaySpot.timeline(for: SavedHand(table: river, earlierStreets: [flop]))
         precondition(spots.map(\.id) == Street.allCases)

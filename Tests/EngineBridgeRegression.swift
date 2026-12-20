@@ -6,7 +6,7 @@ struct EngineBridgeRegression {
     @MainActor static func main() async throws {
         var table = TableState()
         table.players[0].isInHand = false
-        table.players[1].style = .tight
+        table.players[1].style = .nit
         table.players[1].preflopAction = "raised"
         table.players[1].streetAction = "bet"
         table.heroCommitted = 4
@@ -126,7 +126,7 @@ struct EngineBridgeRegression {
     private static func verifyWhatIf() async throws {
         var table = TableState()
         table.players = [
-            TablePlayer(name: "Bettor", style: .tight, preflopAction: "raised", streetAction: "bet", committed: 8),
+            TablePlayer(name: "Bettor", style: .nit, preflopAction: "raised", streetAction: "bet", committed: 8),
             TablePlayer(name: "Folded", isInHand: false),
             TablePlayer(name: "Caller", streetAction: "called", committed: 4)
         ]

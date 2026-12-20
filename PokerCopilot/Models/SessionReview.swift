@@ -107,7 +107,7 @@ extension SavedHand {
         return action.title + (action.hasAmount ? actualAmount.map { "\(action == .raise ? " to" : "") \(table.money($0))" } ?? "" : "")
     }
 
-    /// Public spot data only: no local session results, dates, IDs, or player names.
+    /// Public spot data only: no local session results, dates, IDs, names, or notes.
     var replayURL: URL? {
         guard table.hasCompleteCards, !table.needsPot else { return nil }
         struct SharedOpponent: Encodable {
@@ -118,7 +118,17 @@ extension SavedHand {
             var streetAction: String?
             var committed: Double?
         }
-        let opponents = table.players.map { SharedOpponent(style: $0.style.rawValue, stack: $0.stack, isInHand: $0.isInHand, preflopAction: $0.preflopAction, streetAction: $0.streetAction, committed: $0.committed) }
+        let opponents = table.players.map { player in
+            let style: String
+            switch player.style {
+            case .unknown, .maniac: style = "Unknown"
+            case .nit: style = "Tight"
+            case .tag: style = "Regular"
+            case .lag: style = "Aggressive"
+            case .callingStation: style = "Recreational"
+            }
+            return SharedOpponent(style: style, stack: player.stack, isInHand: player.isInHand, preflopAction: player.preflopAction, streetAction: player.streetAction, committed: player.committed)
+        }
         guard let data = try? JSONEncoder().encode(opponents), let json = String(data: data, encoding: .utf8) else { return nil }
         var components = URLComponents(string: "https://river.mynk322.in/")!
         components.queryItems = [
