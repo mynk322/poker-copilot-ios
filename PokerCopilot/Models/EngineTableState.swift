@@ -1,5 +1,13 @@
 import PokerEngine
 
+extension HandAdvice {
+    init(_ advice: Recommendation) {
+        action = ReviewAction(rawValue: advice.action.rawValue)!
+        amount = advice.raiseTo ?? advice.amount
+        reason = advice.reasons.first ?? advice.hand.summary
+    }
+}
+
 extension TableState {
     var engineState: GameState? { engineDecision?.game }
 

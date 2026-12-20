@@ -69,7 +69,7 @@ export function validTable(value: unknown): value is TableState {
     ) &&
     t.bigBlind > 0 &&
     t.smallBlind <= t.bigBlind &&
-    ["USD", "EUR", "GBP", "INR"].includes(t.currency) &&
+    CURRENCIES.includes(t.currency) &&
     Number.isInteger(t.dealer) &&
     t.dealer >= 0 &&
     t.dealer <= t.players.length &&

@@ -8,6 +8,7 @@ import {normalizedTable,repositionTable} from "./betting";
 import {parseRange} from "./ranges";
 import type {ScanResult} from "./recognition/layout";
 import {changePhotoStreet,streetForBoardSlots} from "./table-street";
+import {CURRENCIES} from "./journal";
 const clone=<T,>(v:T):T=>structuredClone(v);
 function EditorFrame({embedded,children,onClose}:{embedded:boolean;children:ReactNode;onClose:()=>void}) {
   const ref = useRef<HTMLElement>(null);
@@ -314,7 +315,7 @@ export function Setup({
                   setDraft({ ...draft, currency: e.target.value })
                 }
               >
-                {["USD", "EUR", "GBP", "INR"].map((c) => (
+                {CURRENCIES.map((c) => (
                   <option key={c}>{c}</option>
                 ))}
               </select>

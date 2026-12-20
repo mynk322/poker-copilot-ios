@@ -13,6 +13,9 @@ struct StateRegression {
         store.table.toCall = 8
         store.table.players[0].streetAction = "bet"
         store.table.players[0].committed = 28
+        for index in store.table.players.indices.dropFirst() {
+            store.table.players[index].isInHand = false
+        }
         precondition(defaults.data(forKey: "river.hands.v1") == nil && defaults.data(forKey: "river.sessions.v1") == nil)
         var streetUpdates: [TableState] = []
         let observation = store.$table.dropFirst().sink { streetUpdates.append($0) }
@@ -20,9 +23,49 @@ struct StateRegression {
         precondition(store.table.heroCommitted == 20, "Selecting the same street must retain its decision")
         store.setStreet(.turn)
         precondition(store.table.heroCommitted == nil && store.table.toCall == 0 && store.table.players[0].streetAction == nil && store.table.players[0].committed == nil, "A new street must not reuse previous street wagers or actions")
+        let reopened = TableStore(defaults: defaults)
+        reopened.saveHand()
+        precondition(reopened.saved[0].earlierStreets.first?.toCall == 8, "Record the previous decision before clearing, even across relaunch")
+        reopened.newHand()
+        reopened.saveHand()
+        precondition(reopened.saved[0].earlierStreets.isEmpty, "A new hand must not inherit the previous hand's history")
+        reopened.restoreHand(reopened.saved[1])
+        reopened.saveHand()
+        precondition(reopened.saved[0].earlierStreets.first?.toCall == 8, "Restore the saved history along with the table")
         observation.cancel()
         precondition(streetUpdates == [store.table], "Street changes must publish only the final decision")
+        store.table.pot = 55
+        store.table.heroStack = 172
         store.table.board[3] = PlayingCard(rank: "K", suit: "d")
+        store.table.smallBlind = 2
+        store.table.bigBlind = 4
+        store.table.dealerSeat = 1
+        store.table.players[0].style = .tight
+        store.table.players[0].stack = 149
+        store.setPlayerCount(7)
+        store.table.players[5].isInHand = false
+        let addedPlayer = store.table.players.last!
+        store.table.players[0].isInHand = false
+        precondition(store.table.activeOpponents == 0)
+        var restoredUpdates: [TableState] = []
+        let restoration = store.$table.dropFirst().sink { restoredUpdates.append($0) }
+        store.setStreet(.flop)
+        precondition(store.table.toCall == 8, "Revisiting a recorded flop must restore its call amount")
+        precondition(store.table.smallBlind == 2 && store.table.bigBlind == 4 && store.table.dealerSeat == 1,
+                     "Rewinding must not undo later blind and dealer corrections")
+        precondition(store.table.players[0].style == .tight && store.table.players[0].stack == 149 &&
+                     store.table.players.last == addedPlayer, "Rewinding must preserve profile and lineup corrections")
+        precondition(store.table.pot == 24 && store.table.heroCommitted == 20 && store.table.heroStack == 172)
+        precondition(store.table.players[0].streetAction == "bet" && store.table.players[0].committed == 28)
+        precondition(store.table.players[0].isInHand, "Rewinding to the flop must restore an opponent who folded on the turn")
+        precondition(store.table.engineState?.opponents.count == 1, "Restoring the only opponent must make the flop analyzable again")
+        restoration.cancel()
+        precondition(restoredUpdates == [store.table], "Restoring a street must publish one complete decision")
+        precondition(store.table.board[3] == PlayingCard(rank: "K", suit: "d"), "Restoration must retain future board cards")
+        store.setStreet(.turn)
+        store.saveHand()
+        precondition(store.saved[0].earlierStreets.first?.toCall == 8, "Advancing again must keep the recorded flop wagers")
+        store.deleteHands(ids: [store.saved[0].id])
         store.table.board[4] = PlayingCard(rank: "J", suit: "h")
         store.setStreet(.river)
         let board = store.table.board

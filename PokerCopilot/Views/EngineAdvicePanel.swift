@@ -1,14 +1,6 @@
 import PokerEngine
 import SwiftUI
 
-extension HandAdvice {
-    init(_ advice: Recommendation) {
-        action = ReviewAction(rawValue: advice.action.rawValue)!
-        amount = advice.raiseTo ?? advice.amount
-        reason = advice.reasons.first ?? advice.hand.summary
-    }
-}
-
 struct EngineAdvicePanel: View {
     var onSetup: () -> Void = {}
     @EnvironmentObject private var store: TableStore

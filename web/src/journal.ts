@@ -4,7 +4,7 @@ import { handName } from "./evaluator";
 import { visibleHandCards } from "./table-street";
 
 export const QUICK_TAGS = ["3-Bet Pot", "Bluff", "Value", "Cooler", "Mistake"];
-export const CURRENCIES = ["USD", "EUR", "GBP", "INR"];
+export const CURRENCIES = ["USD", "EUR", "GBP", "INR", "CAD", "AUD"];
 export const POSITIONS = [
   "UTG",
   "UTG+1",
