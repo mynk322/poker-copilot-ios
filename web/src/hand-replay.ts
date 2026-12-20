@@ -2,7 +2,7 @@ import { normalizedTable } from "./betting";
 import { analyze } from "./engine";
 import { seeded } from "./spots";
 import { changePhotoStreet, visibleHandCards } from "./table-street";
-import { BOARD_COUNT, STREETS, tableError } from "./types";
+import { BOARD_COUNT, moveStreet, STREETS, tableError } from "./types";
 import type { TableState } from "./types";
 import { whatIfSeed } from "./what-if";
 
@@ -31,14 +31,27 @@ export function recordStreet(earlierStreets: TableState[], from: TableState, to:
   return kept;
 }
 
+function recordedStreet(earlierStreets: TableState[], table: TableState, street: number) {
+  return [...earlierStreets].reverse().find(t => t.street === street && t.currency === table.currency &&
+    t.hero.every((card, i) => card === table.hero[i]) &&
+    t.board.slice(0, BOARD_COUNT[street]).every((card, i) => card === table.board[i]));
+}
+
+export function changeReplayStreet(table: TableState, earlierStreets: TableState[], street: number) {
+  const next = moveStreet(table, street);
+  const recorded = street < table.street && recordedStreet(earlierStreets, table, street);
+  return {
+    table: recorded ? { ...recorded, board: next.board, example: next.example } : next,
+    earlierStreets: recordStreet(earlierStreets, table, next),
+  };
+}
+
 export function replayTimeline(saved: TableState, earlierStreets: TableState[] = []): ReplaySpot[] {
   return STREETS.slice(0, saved.street + 1).map((_, street) => {
     const visible = changePhotoStreet(saved, street);
     if (street === saved.street) return { table: normalizedTable(visible), estimated: false };
 
-    const previous = [...earlierStreets].reverse().find(t => t.street === street && t.currency === saved.currency &&
-      t.hero.every((card, i) => card === saved.hero[i]) &&
-      t.board.slice(0, BOARD_COUNT[street]).every((card, i) => card === visible.board[i]));
+    const previous = recordedStreet(earlierStreets, saved, street);
     const recorded = previous && normalizedTable({ ...previous, board: visible.board });
     const estimate = normalizedTable({
       ...visible,

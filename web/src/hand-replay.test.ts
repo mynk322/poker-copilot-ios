@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { replayDecision, replaySwings, replayTimeline, recordStreet } from "./hand-replay";
+import { changeReplayStreet, replayDecision, replaySwings, replayTimeline, recordStreet } from "./hand-replay";
 import type { ReplayResult } from "./hand-replay";
 import { normalizedTable } from "./betting";
 import { readSpot, spotURL } from "./spots";
@@ -32,6 +32,21 @@ test("capture only completed streets on advancement; rewinding discards stale sn
   assert.equal(recordStreet(captured, river, { ...river, pot: 120 }), captured);
   assert.deepEqual(recordStreet(captured, river, flop), early);
   assert.deepEqual(recordStreet([], { ...flop, hero: ["As", null] }, river), []);
+});
+
+test("rewinding restores the recorded decision before saving or advancing again", () => {
+  const early = recordStreet([], moveStreet(flop, 0), flop);
+  const history = recordStreet(early, flop, river);
+  const rewind = changeReplayStreet(river, history, 1);
+  assert.deepEqual(rewind.table, flop);
+  assert.deepEqual(rewind.earlierStreets, early);
+  const savedFlop = replayTimeline(rewind.table, rewind.earlierStreets)[1];
+  assert.deepEqual([savedFlop.table.pot, savedFlop.table.stack, savedFlop.table.toCall], [20, 190, 5]);
+  assert.deepEqual(savedFlop.table.board, ["Qh", "8c", "2s", null, null]);
+  assert.deepEqual(changeReplayStreet(rewind.table, rewind.earlierStreets, 3).earlierStreets, history);
+
+  const corrected = { ...river, board: ["Qh", "8d", "2s", "Ks", "Js"] };
+  assert.deepEqual(changeReplayStreet(corrected, history, 1).table, moveStreet(corrected, 1));
 });
 
 test("replay prefers matching recorded context, otherwise estimates without later-street wagers or ranges", () => {

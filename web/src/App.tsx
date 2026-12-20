@@ -33,7 +33,6 @@ import {
   freshHand,
   localId,
   money,
-  moveStreet,
   position,
   tableError,
 } from "./types";
@@ -45,7 +44,7 @@ import { EditorBoundary, Modal, ModalOpener, PlayingCard } from "./components";
 import { HandRankingsGuide } from "./HandRankings";
 import { PreflopChart } from "./PreflopChart";
 import { persist, readHands, readSessions, readTableDraft } from "./storage";
-import { recordStreet } from "./hand-replay";
+import { changeReplayStreet, recordStreet } from "./hand-replay";
 import { SavedHands } from './SavedHands';
 import { pruneSessionLinks } from './journal';
 import { DailyTrainer, SharedChallenge, ShareSpot } from "./SpotTrainer";
@@ -526,11 +525,8 @@ export default function App() {
   };
   const changeStreet = (street: number) => {
     if (street === table.street) return;
-    setDraft(draft => {
-      const next = moveStreet(draft.table, street);
-      return { table: next, earlierStreets: recordStreet(draft.earlierStreets, draft.table, next) };
-    });
-    setToast("New street: betting amounts reset. Review the pot and remaining stacks.");
+    setDraft(draft => changeReplayStreet(draft.table, draft.earlierStreets, street));
+    setToast("Street changed. Review the pot, remaining stacks, and wagers.");
   };
   const openCards = (hero: boolean, index: number) =>
     setSheet({ type: "cards", hero, index });
