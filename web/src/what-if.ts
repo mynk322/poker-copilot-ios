@@ -70,10 +70,15 @@ export function buildWhatIf(original: TableState, draft: WhatIfDraft) {
   }
   const normalized = normalizedTable(table);
   if (normalized.toCall > toCall + 1e-6) throw new Error('To call is below the required preflop blind.');
-  // Infer a single price only when action labels explain every entered wager.
-  // A raise or an unlabeled investment can leave earlier bet/call amounts unknown.
-  const singlePostflopPrice = table.street > 0 && !players.some(p =>
-    p.action === 'raised' || ((p.committed || 0) > 0 && !['bet', 'called'].includes(p.action || '')));
+  // With exactly two funded opponents and no hero investment, a caller can
+  // only have called the other opponent's wager; no third seat could raise it.
+  const onlyBettorAndCaller = committed === 0 && players.length === 2 &&
+    players.every(p => p.active && p.stack > 0) && players.some(p => p.action === 'called') &&
+    players.every(p => p.action === 'called' || (p.committed || 0) === current);
+  // Otherwise infer a single price only when labels explain every wager.
+  // Raised/unlabeled investments can leave earlier bet/call amounts unknown.
+  const singlePostflopPrice = table.street > 0 && (onlyBettorAndCaller || !players.some(p =>
+    p.action === 'raised' || ((p.committed || 0) > 0 && !['bet', 'called'].includes(p.action || ''))));
   const contributions = table.players.map((p, i) => ({ p, amount: p.committed || (p.active && p.stack > 0 && (
     (table.street === 0 && ['unknown', 'limped'].includes(p.preflop || 'unknown')) ||
     (singlePostflopPrice && ['bet', 'called'].includes(p.action || ''))

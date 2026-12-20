@@ -155,6 +155,17 @@ test('unlabeled entered wagers keep earlier unrecorded calls ambiguous', () => {
   }
 });
 
+test('a sole unlabeled bettor still implies the funded caller matched its price', () => {
+  const original = spot(); original.players[0].action = 'none';
+  original.players.push({ ...original.players[0], id: 'caller', action: 'called', committed: undefined });
+  assert.throws(() => buildWhatIf(original, { ...initialWhatIf(original), pot: '8' }), /street contributions \(16\)/);
+  assert.equal(buildWhatIf(original, { ...initialWhatIf(original), pot: '16' }).table.pot, 16);
+  assert.throws(() => buildWhatIf(original, { ...initialWhatIf(original), call: '12', pot: '20' }), /street contributions \(24\)/);
+  // A folded third seat or hero's prior chips can explain a later raise.
+  original.players.push({ ...original.players[0], id: 'folded-earlier-bettor', active: false, committed: 4 });
+  assert.equal(buildWhatIf(original, { ...initialWhatIf(original), pot: '16' }).table.pot, 16);
+});
+
 test('a short all-in big blind does not invent unposted pot contributions', () => {
   const original = readSpot('?spot=1&hero=AsKd&street=preflop&pot=2&call=1&stack=200&players=3')!.table!;
   original.dealer = 2; original.committed = 1;
