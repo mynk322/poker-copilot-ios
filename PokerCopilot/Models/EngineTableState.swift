@@ -1,5 +1,24 @@
 import PokerEngine
 
+extension HandAdvice {
+    init(_ advice: Recommendation) {
+        action = ReviewAction(rawValue: advice.action.rawValue)!
+        amount = advice.raiseTo ?? advice.amount
+        reason = advice.reasons.first ?? advice.hand.summary
+    }
+}
+
+extension SavedHand {
+    /// Use the same inferred blinds/wagers as advice, without changing the saved inputs.
+    var decisionSnapshot: SavedHand {
+        guard let game = table.engineState else { return self }
+        var hand = self
+        hand.table.pot = game.pot
+        hand.table.toCall = game.toCall
+        return hand
+    }
+}
+
 extension TableState {
     var engineState: GameState? { engineDecision?.game }
 

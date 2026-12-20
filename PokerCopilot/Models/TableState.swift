@@ -138,10 +138,14 @@ struct SavedHand: Codable, Identifiable {
     var actualAction: ReviewAction? = nil
     var actualAmount: Double? = nil
     var tags: [String] = []
+    var earlierStreets: [TableState] = []
 
-    enum CodingKeys: String, CodingKey { case id, date, table, advice, actualAction, actualAmount, tags }
+    enum CodingKeys: String, CodingKey { case id, date, table, advice, actualAction, actualAmount, tags, earlierStreets }
 
-    init(table: TableState) { self.table = table }
+    init(table: TableState, earlierStreets: [TableState] = []) {
+        self.table = table
+        self.earlierStreets = earlierStreets
+    }
 
     init(from decoder: Decoder) throws {
         let values = try decoder.container(keyedBy: CodingKeys.self)
@@ -152,18 +156,32 @@ struct SavedHand: Codable, Identifiable {
         actualAction = try values.decodeIfPresent(ReviewAction.self, forKey: .actualAction)
         actualAmount = try values.decodeIfPresent(Double.self, forKey: .actualAmount)
         tags = HandTags.normalized(try values.decodeIfPresent([String].self, forKey: .tags) ?? [])
+        earlierStreets = try values.decodeIfPresent([TableState].self, forKey: .earlierStreets) ?? []
     }
 }
 
 @MainActor
 final class TableStore: ObservableObject {
-    @Published var table: TableState { didSet { persist(table, key: "river.table.v1") } }
+    @Published var table: TableState {
+        didSet {
+            if table.street != oldValue.street {
+                earlierStreets.removeAll { $0.street.rawValue >= min(oldValue.street.rawValue, table.street.rawValue) }
+                if table.street.rawValue > oldValue.street.rawValue && oldValue.hasCompleteCards {
+                    earlierStreets.append(oldValue)
+                }
+                persist(earlierStreets, key: "river.table.streets.v1")
+            }
+            persist(table, key: "river.table.v1")
+        }
+    }
     @Published var saved: [SavedHand] { didSet { persist(saved, key: "river.hands.v1") } }
     @Published var sessions: [PokerSession] { didSet { persist(sessions, key: "river.sessions.v1") } }
     private let defaults: UserDefaults
+    private var earlierStreets: [TableState]
 
     init(defaults: UserDefaults = .standard) {
         self.defaults = defaults
+        earlierStreets = defaults.data(forKey: "river.table.streets.v1").flatMap { try? JSONDecoder().decode([TableState].self, from: $0) } ?? []
         table = defaults.data(forKey: "river.table.v1").flatMap { try? JSONDecoder().decode(TableState.self, from: $0) } ?? TableState()
         saved = defaults.data(forKey: "river.hands.v1").flatMap { try? JSONDecoder().decode([SavedHand].self, from: $0) } ?? []
         sessions = defaults.data(forKey: "river.sessions.v1").flatMap { try? JSONDecoder().decode([PokerSession].self, from: $0) } ?? []
@@ -197,8 +215,18 @@ final class TableStore: ObservableObject {
             }
             table.dealerSeat = table.effectiveDealerSeat
         }
+        clearEarlierStreets()
     }
-    func saveHand() { saved.insert(SavedHand(table: table), at: 0) }
+    func restoreHand(_ hand: SavedHand) {
+        table = hand.table
+        earlierStreets = hand.earlierStreets
+        persist(earlierStreets, key: "river.table.streets.v1")
+    }
+    private func clearEarlierStreets() {
+        earlierStreets = []
+        defaults.removeObject(forKey: "river.table.streets.v1")
+    }
+    func saveHand() { saved.insert(SavedHand(table: table, earlierStreets: earlierStreets), at: 0) }
     func updateHand(_ hand: SavedHand) {
         guard let index = saved.firstIndex(where: { $0.id == hand.id }) else { return }
         var hand = hand

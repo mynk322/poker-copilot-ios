@@ -30,6 +30,22 @@ struct SavedHandDetailView: View {
                                 ForEach(Array(hand.table.hero.enumerated()), id: \.offset) { _, card in PlayingCardView(card: card, width: 48) }
                             }
                         }
+                        NavigationLink {
+                            HandReplayerView(spots: ReplaySpot.timeline(for: hand))
+                        } label: {
+                            PaperPanel {
+                                HStack(spacing: 14) {
+                                    Image(systemName: "play.rectangle").font(.title3).foregroundStyle(Palette.green)
+                                    VStack(alignment: .leading, spacing: 4) {
+                                        Text("Replay this hand").font(.system(.title2, design: .serif)).foregroundStyle(Palette.green)
+                                        Text("Step through the streets and find the biggest swing.")
+                                            .font(.subheadline).foregroundStyle(Palette.muted)
+                                    }
+                                    Spacer(minLength: 0)
+                                    Image(systemName: "chevron.right").font(.caption).foregroundStyle(Palette.muted)
+                                }
+                            }
+                        }.buttonStyle(.plain)
                         PaperPanel {
                             VStack(alignment: .leading, spacing: 12) {
                                 HStack {
@@ -126,7 +142,7 @@ struct SavedHandDetailView: View {
             .confirmationDialog("Restore this hand?", isPresented: $restoring, titleVisibility: .visible) {
                 Button("Restore to table") {
                     guard let hand else { return }
-                    store.table = hand.table
+                    store.restoreHand(hand)
                     showTable()
                 }
             } message: { Text("This replaces your current unsaved table. Saved hands are kept.") }
