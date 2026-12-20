@@ -6,9 +6,19 @@ import { act, deal, dealerForHeroPosition, foldToHero, legal, newSeats, nextHand
 import { normalizedTable } from "./betting";
 import { analyze } from "./engine";
 import { seatPosition, tableError } from "./types";
-import { LiveTableView } from "./LiveTable";
+import { LiveTableView, updateStartingStacks } from "./LiveTable";
 
 const config = { players: 6, smallBlind: 1, bigBlind: 2, buyIn: 200, currency: "USD" };
+
+test("changing the initial buy-in updates untouched stacks without wiping custom stacks", () => {
+  const seats = newSeats(config);
+  seats[1].stack = 30;
+  const updated = updateStartingStacks(seats, 100);
+  assert.equal(updated[0].stack, 100);
+  assert.equal(updated[1].stack, 30);
+  const h = startHand({ ...config, buyIn: 100 }, 5, [null, null], updated);
+  assert.equal(h.seats[1].buyIns, 1);
+});
 
 test("a negative setup stack starts from zero before the automatic rebuy", () => {
   const seats = newSeats(config);

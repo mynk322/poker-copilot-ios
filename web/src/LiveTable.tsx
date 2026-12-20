@@ -241,6 +241,18 @@ function MiniTable({ seats, dealer }: { seats: number; dealer: number }) {
   );
 }
 
+export function updateStartingStacks(seats: LiveSeat[], buyIn: number) {
+  return seats.map(seat => {
+    const [initial, ...additional] = seat.buyInAmounts!;
+    const defaultStack = r2(initial + additional.reduce((sum, amount) => sum + amount, 0));
+    return {
+      ...seat,
+      stack: seat.stack === defaultStack ? r2(defaultStack + buyIn - initial) : seat.stack,
+      buyInAmounts: [buyIn, ...additional],
+    };
+  });
+}
+
 export function SetupWizard({
   live,
   mode,
@@ -268,12 +280,8 @@ export function SetupWizard({
   const faux = seats.length === count ? seats : newSeats(config, seats);
   const first = useMemo(() => startHand(config, dealer % count, [null, null], faux).toAct, [config, dealer, count, faux]);
   const valid = config.bigBlind > 0 && config.smallBlind > 0 && config.smallBlind <= config.bigBlind && config.buyIn >= config.bigBlind;
-  const updateStartingStacks = (buyIn: number) => {
-    if (!carry) setSeats(prev => prev.map(seat => ({
-      ...seat,
-      stack: r2(Math.max(0, seat.stack + buyIn - config.buyIn)),
-      buyInAmounts: [buyIn, ...(seat.buyInAmounts ?? []).slice(1)],
-    })));
+  const updateBuyIn = (buyIn: number) => {
+    if (!carry) setSeats(prev => updateStartingStacks(prev, buyIn));
   };
   const setCount = (players: number) => {
     const label = heroPos;
@@ -325,7 +333,7 @@ export function SetupWizard({
                       setCustom(false);
                       const buyIn = config.buyIn === config.bigBlind * 100 || !live ? b * 100 : config.buyIn;
                       setConfig({ ...config, smallBlind: s, bigBlind: b, buyIn });
-                      updateStartingStacks(buyIn);
+                      updateBuyIn(buyIn);
                     }}
                   >
                     {s}/{b}
@@ -361,7 +369,7 @@ export function SetupWizard({
                     onChange={(e) => {
                       const buyIn = Number(e.target.value);
                       setConfig({ ...config, buyIn });
-                      updateStartingStacks(buyIn);
+                      updateBuyIn(buyIn);
                     }}
                   />
                 </label>
@@ -374,7 +382,7 @@ export function SetupWizard({
                       onClick={() => {
                         const buyIn = m * config.bigBlind;
                         setConfig({ ...config, buyIn });
-                        updateStartingStacks(buyIn);
+                        updateBuyIn(buyIn);
                       }}
                     >
                       {m} BB
