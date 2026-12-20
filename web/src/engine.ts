@@ -1,7 +1,7 @@
 import type { Card, TableState } from "./types";
 import { BOARD_COUNT, isTendency, tableError } from "./types";
 import { decision, opponentRange } from "./native-model";
-import { callPrice, normalizedTable } from "./betting";
+import { callPrice, complexReraisers, normalizedTable } from "./betting";
 
 import { encode, evaluate, handName } from "./evaluator";
 export { encode, evaluate, handName } from "./evaluator";
@@ -137,8 +137,7 @@ export function analyze(
     (c) => !known.has(c),
   );
   const opponents = table.players.filter((p) => p.active);
-  const advanced = opponents.filter(p => p.preflop === 'fourBet' || p.preflop === 'squeeze' || (p.preflop === 'threeBet' && (opponents.filter(o=>o.preflop==='threeBet').length > 1 || (table.street === 0 && (table.committed || 0)+table.toCall >= 20*table.bigBlind && p.stack>0))));
-  const uncertain = advanced.filter(p=>!p.range?.trim());
+  const uncertain = complexReraisers(table).filter(p=>!p.range?.trim());
   if (uncertain.length) throw new Error(`Complex re-raise sequence: enter explicit ranges for ${uncertain.map(p=>p.name).join(', ')} in Betting context. A single action label cannot model a cold 4-bet or large squeeze.`);
   const labeledBettors = opponents.filter(p => ['bet','raised'].includes(p.action || ''));
   const possibleBettors = labeledBettors.length ? labeledBettors : opponents.filter(p => !['called','checked'].includes(p.action || ''));

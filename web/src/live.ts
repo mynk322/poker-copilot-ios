@@ -1,7 +1,8 @@
 // Live hand tracker: turns real table actions into the TableState the advisor reads.
 // Seat 0 is always the hero; seats run clockwise, matching TableState.players order.
-import { CURRENCIES, STYLES, localId, seatNote, seatPosition } from "./types";
+import { CURRENCIES, STYLES, isTendency, localId, seatNote, seatPosition } from "./types";
 import type { Card, Player, Style, TableState } from "./types";
+import { complexReraisers } from "./betting";
 import { showdownScores, summarise } from "./luck";
 import type { SessionHand } from "./luck";
 
@@ -396,6 +397,20 @@ export function toTable(h: LiveHand, previous?: Pick<TableState, "currency">): T
     committed: me.committed,
     aggressor: heroLastRaiser,
   };
+}
+
+// Opt-in defaults when the engine needs an explicit range the live tracker can't observe.
+const STRONG_RERAISE = "TT+, AQs+, AKo, KQs:0.5";
+const RIVER_BETTING = "TT+, 88-22:0.5, AJs+, KQs, QJs, JTs:0.5, T9s:0.5, 98s:0.5, A5s-A2s:0.5, AQo+, KQo:0.5";
+export function withAssumedRanges(table: TableState): TableState {
+  const advanced = new Set(complexReraisers(table));
+  return { ...table, players: table.players.map(p => {
+    if (!p.active || p.range?.trim()) return p;
+    if (advanced.has(p)) return { ...p, range: STRONG_RERAISE };
+    if (table.street === 3 && table.toCall > 0 && !isTendency(p.style) && (p.action === "bet" || p.action === "raised"))
+      return { ...p, range: RIVER_BETTING };
+    return p;
+  }) };
 }
 
 // ---- persistence -----------------------------------------------------------

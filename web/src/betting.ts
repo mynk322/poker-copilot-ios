@@ -28,6 +28,13 @@ export function normalizedTable(table: TableState): TableState {
   pot = Math.max(pot, committed + table.players.reduce((sum,p,i)=>sum+(p.committed || (table.street===0 && p.stack!==0 && ['unknown','limped'].includes(p.preflop || 'unknown') ? inferredCommitment(table,p,i+1,committed+toCall) : 0)),0))
   return {...table, committed, toCall, pot}
 }
+export function complexReraisers(table: TableState) {
+  const opponents = table.players.filter(p => p.active)
+  const multipleThreeBets = opponents.filter(p => p.preflop === 'threeBet').length > 1
+  const largePreflopRaise = table.street === 0 && (table.committed || 0) + table.toCall >= 20 * table.bigBlind
+  return opponents.filter(p => p.preflop === 'fourBet' || p.preflop === 'squeeze' ||
+    (p.preflop === 'threeBet' && (multipleThreeBets || (largePreflopRaise && p.stack > 0))))
+}
 export function repositionTable(table: TableState, dealer: number, players = table.players): TableState {
   if (dealer === table.dealer && players.length === table.players.length) return {...table, players}
   const next = {...table, dealer, players, bettingConfirmed: false}

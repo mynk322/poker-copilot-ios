@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { analyze, encode } from "./engine";
-import { newSeats, nextHand, persistLive, readLive, startHand, toTable, validLive } from "./live";
+import { newSeats, nextHand, persistLive, readLive, startHand, toTable, validLive, withAssumedRanges } from "./live";
 import { decision } from "./native-model";
 import { readSpot, spotURL } from "./spots";
 import { migrateHand, readTableDraft, validTable } from "./storage";
@@ -56,6 +56,37 @@ test("unconfirmed river bets still need a range or opt-in; modeled presets give 
   assert.throws(() => analyze(river("Unknown", undefined, 30), undefined, undefined, false, true, true), /River value\/bluff range needed/);
 });
 
+test("live estimates preserve preset river ranges after a simple three-bet", () => {
+  const afterThreeBet = (style: Style, range?: string) => {
+    const t = river(style, range, 30);
+    return { ...t, players: [{ ...t.players[0], preflop: "threeBet" as const }] };
+  };
+  const nit = withAssumedRanges(afterThreeBet("Nit"));
+  const maniac = withAssumedRanges(afterThreeBet("Maniac"));
+  assert.equal(nit.players[0].range, undefined);
+  assert.equal(maniac.players[0].range, undefined);
+  const estimate = (t: TableState) => analyze(t, undefined, undefined, false, true, true);
+  assert.ok(estimate(nit).equity < estimate(maniac).equity);
+  assert.equal(withAssumedRanges(afterThreeBet("Nit", "JsTs")).players[0].range, "JsTs");
+  const legacy = withAssumedRanges(afterThreeBet("Unknown"));
+  assert.ok(legacy.players[0].range?.includes("JTs:0.5"));
+});
+
+test("live estimates still use an explicit fallback where the engine needs a complex re-raise range", () => {
+  const t = river("Nit", undefined, 30);
+  const reraiser = { ...t.players[0], preflop: "threeBet" as const };
+  const spots: TableState[] = [
+    { ...t, players: [{ ...reraiser, preflop: "fourBet" }] },
+    { ...t, players: [{ ...reraiser, preflop: "squeeze" }] },
+    { ...t, players: [reraiser, { ...reraiser, id: "villain2" }] },
+    { ...t, street: 0, board: Array(5).fill(null), toCall: 40, players: [reraiser] },
+  ];
+  for (const spot of spots) {
+    assert.throws(() => analyze(spot), /Complex re-raise sequence/);
+    assert.ok(withAssumedRanges(spot).players.every(p => p.range?.startsWith("TT+")));
+  }
+});
+
 test("station, TAG and LAG thresholds and river sizes differ at the same known equity", () => {
   const at = (style: Style, equity: number) => analyze(river(style, `JsTs:${equity},KsKh:${1 - equity}`));
   assert.equal(at("Unknown", .56).action, "Check");
@@ -101,7 +132,8 @@ test("Maniac traps on earlier streets but raises a strong hand for river value",
   assert.equal(result.amount, 126);
   assert.match(result.exploit ?? "", /river value/);
   for (const street of [1, 2]) {
-    const trap = analyze({ ...t, street, board: board.map((card, i) => i < street + 2 ? card : null) }, undefined, undefined, true);
+    const flopOrTurn = river("Maniac", "JsTs:0.95,KsKh:0.05", 30);
+    const trap = analyze({ ...flopOrTurn, street, board: board.map((card, i) => i < street + 2 ? card : null) }, undefined, undefined, true);
     assert.equal(trap.action, "Call");
     assert.equal(trap.amount, 30);
     assert.match(trap.exploit ?? "", /Trap/);

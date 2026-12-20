@@ -35,7 +35,6 @@ import {
   formatAmount,
   position,
   tableError,
-  isTendency,
 } from "./types";
 import type { Card, PokerSession, SavedHand, TableState } from "./types";
 import { handName } from "./evaluator";
@@ -62,20 +61,8 @@ import {
 } from "./leak-drills";
 import type { LeakDrillProgressMap } from "./leak-drills";
 import { LiveTableView, SetupWizard } from "./LiveTable";
-import { heroSeat, legal, persistLive, readLive, toTable } from "./live";
+import { heroSeat, legal, persistLive, readLive, toTable, withAssumedRanges } from "./live";
 import type { LiveHand } from "./live";
-
-// Opt-in defaults when the engine needs an explicit range the live tracker can't observe.
-const STRONG_RERAISE = "TT+, AQs+, AKo, KQs:0.5";
-const RIVER_BETTING = "TT+, 88-22:0.5, AJs+, KQs, QJs, JTs:0.5, T9s:0.5, 98s:0.5, A5s-A2s:0.5, AQo+, KQo:0.5";
-function withAssumedRanges(t: TableState): TableState {
-  return {...t, players: t.players.map(p => {
-    if (!p.active || p.range?.trim()) return p;
-    if (["threeBet","fourBet","squeeze"].includes(p.preflop || "")) return {...p, range: STRONG_RERAISE};
-    if (t.street === 3 && t.toCall > 0 && !isTendency(p.style) && ["bet","raised"].includes(p.action || "")) return {...p, range: RIVER_BETTING};
-    return p;
-  })};
-}
 
 type Page = "table" | "saved" | "learn" | "trainer" | "challenge" | "drills";
 const CardEditor=lazy(()=>import("./entry").then(module=>({default:module.CardEditor})));
