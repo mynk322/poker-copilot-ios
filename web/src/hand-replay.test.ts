@@ -55,6 +55,27 @@ test("rewinding restores the recorded decision before saving or advancing again"
   assert.deepEqual(changeReplayStreet(corrected, history, 1).table, moveStreet(corrected, 1));
 });
 
+test("no-op submissions retain later decisions; actual edits invalidate them", () => {
+  const back = changeReplayStreet(river, [flop], 1);
+  const cases: [string, (table: TableState) => TableState, boolean][] = [
+    ["open and cancel Player actions & ranges", t => normalizedTable({ ...t, bettingConfirmed: false, example: false }), true],
+    ["confirm unchanged amounts or save unchanged setup", t => normalizedTable({ ...t, bettingConfirmed: true, example: false }), true],
+    ["apply unchanged cards", t => ({ ...structuredClone(t), example: false }), true],
+    ["edit pot", t => ({ ...t, pot: t.pot + 2 }), false],
+    ["edit range", t => ({ ...t, players: [{ ...t.players[0], range: "AA" }] }), false],
+    ["edit board", t => ({ ...t, board: ["Qh", "8d", "2s", "Ks", "Js"] }), false],
+  ];
+  for (const [name, edit, preservesRiver] of cases) {
+    const submitted = edit(back.table);
+    const history = recordStreet(back.earlierStreets, back.table, submitted);
+    assert.equal(history.some(t => t.street === 3), preservesRiver, name);
+    if (preservesRiver) {
+      const { table } = changeReplayStreet(submitted, history, 3);
+      assert.deepEqual([table.pot, table.stack, table.toCall], [100, 150, 15], name);
+    }
+  }
+});
+
 test("rewinding restores betting amounts without undoing corrected table setup", () => {
   const history = recordStreet([], flop, river);
   const corrected = normalizedTable({

@@ -21,9 +21,21 @@ export interface ReplayDecision {
 export type ReplayResult = { decision: ReplayDecision; error?: never } | { error: string; decision?: never };
 type Swing = Pick<ReplayDecision, "equity" | "ev">;
 
+function bettingContext(table: TableState) {
+  const t = normalizedTable(table);
+  return [t.pot, t.toCall, t.stack, t.dealer, t.smallBlind, t.bigBlind, t.currency, t.minRaise, t.committed,
+    !!t.aggressor, t.players.map(p => [p.id, p.name, p.style, p.stack, p.active, p.committed || 0,
+      p.preflop || "unknown", p.action || "none", p.range?.trim() || ""])];
+}
+
+function sameDecision(from: TableState, to: TableState) {
+  return JSON.stringify([from.hero, from.board, bettingContext(from)]) ===
+    JSON.stringify([to.hero, to.board, bettingContext(to)]);
+}
+
 export function recordStreet(earlierStreets: TableState[], from: TableState, to: TableState) {
   if (from.street === to.street) {
-    return earlierStreets.some(t => t.street > to.street)
+    return earlierStreets.some(t => t.street > to.street) && !sameDecision(from, to)
       ? earlierStreets.filter(t => t.street < to.street) : earlierStreets;
   }
   const kept = earlierStreets.filter(t => t.street !== from.street && t.street !== to.street);
