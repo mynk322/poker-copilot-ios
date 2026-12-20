@@ -122,7 +122,7 @@ export function BankrollTrend({ hands, sessions, currency, drillDays, leakProgre
         <p className="eyebrow">Weekly progress</p>
         <div className="weekly-progress-items">
           <div><Flame size={20} aria-hidden="true" /><div><strong>{streak}-day streak</strong>
-            <span>Daily Spot Trainer + Leak Drills</span><span>{masteredCount(leakProgress, spots)}/{spots.length} drills mastered</span></div></div>
+            <span>Daily Trainer · Quick Drills · Range Lab</span><span>{masteredCount(leakProgress, spots)}/{spots.length} drills mastered</span></div></div>
           <div><BookOpen size={20} aria-hidden="true" /><div><strong>{reviewed} reviewed</strong><span>Hands this week</span></div></div>
         </div>
       </section>

@@ -1,11 +1,15 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { ArrowRight, ArrowUpRight, Check, Copy, Download, Flame, LoaderCircle, Share2, Sparkles, Target, Trophy } from 'lucide-react';
+import { ArrowRight, ArrowUpRight, Check, Copy, Download, Flame, LoaderCircle, Share2, Sparkles, Target, Trophy, Zap } from 'lucide-react';
 import type { TableState } from './types';
 import { BOARD_COUNT, STREETS, money } from './types';
 import type { Analysis } from './engine';
 import { PlayingCard } from './components';
 import { assumeMissingRiverBettingRanges, compareChoices, dailySpots, localDay, readTrainer, recommendedChoice, spotAssumptions, spotURL, trainerStats, writeTrainer, TRAINER_KEY } from './spots';
 import type { Choice, ChoiceEV, SharedSpot, TrainerHistory } from './spots';
+import type { LeakDrillEvaluation } from './leak-drills';
+import { combinedStudyStreak } from './quick-drill';
+import type { SprintSummary } from './quick-drill';
+import { QuickDrillSprint } from './QuickDrillSprint';
 import { downloadCard, handCard } from './share-card';
 import { canAssumeRiverRanges } from './spot-analysis';
 import { normalizedTable } from './betting';
@@ -130,7 +134,24 @@ export function SharedChallenge({ spot, onAdvisor, onTrain }: { spot: SharedSpot
   return <><div className="page-title"><div><p className="eyebrow">ONE HAND. YOUR CALL.</p><h1>What would you do<span>?</span></h1><p className="page-subtitle">A friend dealt you a decision. Play it your way.</p></div><button className="secondary-button" onClick={onTrain}><Target size={16}/>Daily trainer</button></div><Challenge key={spotURL(spot.table, 'https://river.invalid')} table={spot.table} choice={choice} onChoose={c => setChoice(c)} onAdvisor={onAdvisor} subtitle="SHARED SPOT" explore /></>;
 }
 
-export function DailyTrainer({ onAdvisor }: { onAdvisor: (table: TableState) => void }) {
+export function DailyTrainer({
+  onAdvisor,
+  studyDays = new Set<string>(),
+  initialMode = 'daily',
+  onModeChange,
+  onRecordSprintAnswer,
+  onSprintComplete,
+}: {
+  onAdvisor: (table: TableState) => void;
+  studyDays?: Set<string>;
+  initialMode?: 'daily' | 'sprint';
+  onModeChange?: (mode: 'daily' | 'sprint') => void;
+  onRecordSprintAnswer?: (spotId: string, action: Choice, evaluation: LeakDrillEvaluation) => void;
+  onSprintComplete?: (summary: SprintSummary) => void;
+}) {
+  const [mode, setModeState] = useState<'daily' | 'sprint'>(initialMode);
+  useEffect(() => { setModeState(initialMode); }, [initialMode]);
+  const setMode = (next: 'daily' | 'sprint') => { setModeState(next); onModeChange?.(next); };
   const [day, setDay] = useState(localDay), [history, setHistory] = useState<TrainerHistory>(readTrainer);
   const [index, setIndex] = useState(() => Math.min(4, readTrainer()[localDay()]?.choices.length || 0));
   const [finished, setFinished] = useState(() => readTrainer()[localDay()]?.choices.length === 5);
@@ -164,6 +185,7 @@ export function DailyTrainer({ onAdvisor }: { onAdvisor: (table: TableState) => 
   }, [day]);
   useEffect(() => { lock.current = false; }, [index, day]);
   const run = history[day] || { choices: [], correct: [] }, stats = trainerStats(history, day);
+  const streak = combinedStudyStreak(history, studyDays, day);
   const choose = (choice: Choice, correct: boolean) => {
     if (lock.current || run.choices[index] || localDay() !== day) return;
     lock.current = true;
@@ -174,9 +196,19 @@ export function DailyTrainer({ onAdvisor }: { onAdvisor: (table: TableState) => 
   };
   return <>
     <div className="page-title"><div><p className="eyebrow">FIVE HANDS. A SHARPER EDGE.</p><h1>Your daily spot<span>.</span></h1><p className="page-subtitle">A small ritual for better decisions at the table.</p></div><span className="trainer-date">{new Date(`${day}T12:00:00`).toLocaleDateString(undefined, { month: 'long', day: 'numeric' })} · New hands daily</span></div>
-    <div className="trainer-stats"><div><Flame size={21}/><strong>{stats.streak}</strong><span>day streak</span></div><div><Target size={21}/><strong>{stats.accuracy === null ? '—' : `${stats.accuracy}%`}</strong><span>all-time accuracy · {stats.attempts} decisions</span></div><div><Check size={21}/><strong>{run.choices.length}/5</strong><span>hands today</span></div></div>
+    <div className="trainer-mode-tabs" role="group" aria-label="Trainer mode">
+      <button type="button" aria-pressed={mode === 'daily'} onClick={() => setMode('daily')} data-testid="trainer-tab-daily"><Target size={15}/> Daily 5</button>
+      <button type="button" aria-pressed={mode === 'sprint'} onClick={() => setMode('sprint')} data-testid="trainer-tab-sprint"><Zap size={15}/> 60s Quick Drill</button>
+    </div>
+    <div className="trainer-stats"><div><Flame size={21}/><strong data-testid="trainer-streak-value">{streak}</strong><span>day streak</span></div><div><Target size={21}/><strong>{stats.accuracy === null ? '—' : `${stats.accuracy}%`}</strong><span>all-time accuracy · {stats.attempts} decisions</span></div><div><Check size={21}/><strong>{run.choices.length}/5</strong><span>hands today</span></div></div>
     {storageError && <p className="storage-warning" role="alert">Browser storage is unavailable. Your drill works, but this progress will not survive closing the page.</p>}
-    {finished ? <section ref={completion} tabIndex={-1} aria-label="Daily drill complete" className="trainer-complete"><div className="completion-icon"><Trophy size={38} strokeWidth={1.2}/></div><p className="eyebrow">YOUR FIVE MINUTES, WELL PLAYED.</p><h2>Better by a little.<br/><em>Every single day.</em></h2><p>You matched River on <strong>{run.correct.filter(Boolean).length} of 5</strong> hands today.</p><p className="muted">Your next drill arrives tomorrow. Keep the conversation going with a friend.</p><ShareSpot table={spots[4]}/><button className="text-button" onClick={() => { moveFocus.current = true; setIndex(0); setFinished(false); }}>Review today’s hands <ArrowRight size={16}/></button></section> : <>
+    {mode === 'sprint' ? (
+      <QuickDrillSprint
+        onRecordAnswer={(spotId, action, evaluation) => onRecordSprintAnswer?.(spotId, action, evaluation)}
+        onSprintComplete={(summary) => onSprintComplete?.(summary)}
+        onBackToDaily={() => setMode('daily')}
+      />
+    ) : finished ? <section ref={completion} tabIndex={-1} aria-label="Daily drill complete" className="trainer-complete"><div className="completion-icon"><Trophy size={38} strokeWidth={1.2}/></div><p className="eyebrow">YOUR FIVE MINUTES, WELL PLAYED.</p><h2>Better by a little.<br/><em>Every single day.</em></h2><p>You matched River on <strong>{run.correct.filter(Boolean).length} of 5</strong> hands today.</p><p className="muted">Your next drill arrives tomorrow. Keep the conversation going with a friend.</p><ShareSpot table={spots[4]}/><button className="text-button" onClick={() => { moveFocus.current = true; setIndex(0); setFinished(false); }}>Review today’s hands <ArrowRight size={16}/></button></section> : <>
       <div ref={handStart} tabIndex={-1} aria-label={`Hand ${index + 1} of 5`} className="drill-progress"><span>HAND {index + 1} OF 5</span><div>{spots.map((_, i) => <span key={i} className={i < run.choices.length ? 'done' : i === index ? 'current' : ''}/>)}</div><span>{run.correct.filter(Boolean).length} matched</span></div>
       <Challenge key={`${day}-${index}`} table={spots[index]} choice={run.choices[index]} onChoose={choose} onAdvisor={onAdvisor} subtitle={`DAILY DRILL · HAND ${index + 1}`} next={run.choices[index] ? advance : undefined}/>
     </>}

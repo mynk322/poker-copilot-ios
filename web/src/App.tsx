@@ -24,6 +24,7 @@ import {
   Trash2,
   Users,
   X,
+  Zap,
 } from "lucide-react";
 import {
   BOARD_COUNT,
@@ -56,10 +57,15 @@ import {
   LEAK_STUDY_DAYS_KEY,
   readLeakDrillProgress,
   readLeakStudyDays,
+  recordLeakDrillAnswer,
   writeLeakDrillProgress,
   writeLeakStudyDays,
 } from "./leak-drills";
-import type { LeakDrillProgressMap } from "./leak-drills";
+import type { LeakDrillEvaluation, LeakDrillProgressMap } from "./leak-drills";
+import type { Choice } from "./spots";
+import type { RangeAction, RangeSpot } from "./preflop";
+import { recordRangeDecisionIntoLeakProgress } from "./range-trainer";
+import { readQuickDrillStats } from "./quick-drill";
 import { LiveTableView, SetupWizard } from "./LiveTable";
 import { heroSeat, legal, persistLive, readLive, toTable } from "./live";
 import type { LiveHand } from "./live";
@@ -382,11 +388,18 @@ function Playbook({
   hands,
   leakProgress,
   onOpenDrills,
+  onOpenQuickDrill,
+  onRecordRangeDecision,
+  onMarkStudyDay,
 }: {
   hands: SavedHand[];
   leakProgress: LeakDrillProgressMap;
   onOpenDrills: () => void;
+  onOpenQuickDrill: () => void;
+  onRecordRangeDecision: (spot: RangeSpot, hand: string, guess: RangeAction) => void;
+  onMarkStudyDay: () => void;
 }) {
+  const sprintStats = readQuickDrillStats();
   return (
     <>
       <div className="page-title">
@@ -399,12 +412,45 @@ function Playbook({
         </div>
         <BookOpen className="page-illustration" size={60} strokeWidth={0.7} />
       </div>
-      <LeakDrillsCard
-        hands={hands}
-        progress={leakProgress}
-        onOpen={onOpenDrills}
+      <div className="playbook-drill-cards">
+        <LeakDrillsCard
+          hands={hands}
+          progress={leakProgress}
+          onOpen={onOpenDrills}
+        />
+        <button
+          type="button"
+          className="leak-entry-card"
+          onClick={onOpenQuickDrill}
+          data-testid="quick-drill-playbook-entry"
+        >
+          <div className="leak-entry-top">
+            <span className="leak-entry-eyebrow">
+              <Zap size={15} />
+              60-SECOND SPRINT
+            </span>
+            <ArrowUpRight size={18} className="leak-entry-arrow" />
+          </div>
+          <h2>Quick Drill Sprint</h2>
+          <p>
+            Five rapid-fire preflop and postflop spots with instant EV-delta
+            feedback and 1x → 3x streak multipliers.
+          </p>
+          <div className="leak-entry-footer">
+            <span className="leak-mastery-pill">
+              <Zap size={14} />
+              {sprintStats.bestScore > 0
+                ? `Best ${sprintStats.bestScore} pts`
+                : "60s · 5 hands"}
+            </span>
+            <span className="leak-entry-cta">Start sprint</span>
+          </div>
+        </button>
+      </div>
+      <PreflopChart
+        onRecordRangeDecision={onRecordRangeDecision}
+        onMarkStudyDay={onMarkStudyDay}
       />
-      <PreflopChart />
       <div className="lesson-grid">
         {lessons.map((l) => (
           <article className="lesson" key={l.n}>
@@ -435,6 +481,7 @@ export default function App() {
   const [leakStudyDays, setLeakStudyDays] = useState(readLeakStudyDays);
   const [leakStorageError, setLeakStorageError] = useState(false);
   const [drillOrigin, setDrillOrigin] = useState<"learn" | "saved">("learn");
+  const [trainerMode, setTrainerMode] = useState<"daily" | "sprint">("daily");
   const [page, setPageState] = useState<Page>(pageFromURL);
   const [sharedSpot, setSharedSpot] = useState(() => readSpot(location.search));
   const [sheet, setSheetState] = useState<Sheet>(null);
@@ -498,16 +545,42 @@ export default function App() {
     window.addEventListener("storage", sync);
     return () => window.removeEventListener("storage", sync);
   }, []);
+  const markStudyDay = () => {
+    const day = localDay();
+    setLeakStudyDays((prev) => {
+      if (prev.has(day)) return prev;
+      const days = new Set([...readLeakStudyDays(), ...prev, day]);
+      if (!writeLeakStudyDays(days)) setLeakStorageError(true);
+      return days;
+    });
+  };
   const updateLeakProgress = (next: LeakDrillProgressMap) => {
     if (next === leakProgress) return;
     setLeakProgress(next);
     if (!writeLeakDrillProgress(next)) setLeakStorageError(true);
-    const day = localDay();
-    if (!leakStudyDays.has(day)) {
-      const days = new Set([...readLeakStudyDays(), ...leakStudyDays, day]);
-      setLeakStudyDays(days);
-      if (!writeLeakStudyDays(days)) setLeakStorageError(true);
-    }
+    markStudyDay();
+  };
+  const recordSprintAnswer = (
+    spotId: string,
+    action: Choice,
+    evaluation: LeakDrillEvaluation,
+  ) => {
+    setLeakProgress((prev) => {
+      const next = recordLeakDrillAnswer(prev, spotId, action, evaluation);
+      if (!writeLeakDrillProgress(next)) setLeakStorageError(true);
+      return next;
+    });
+  };
+  const recordRangeDecision = (
+    spot: RangeSpot,
+    hand: string,
+    guess: RangeAction,
+  ) => {
+    setLeakProgress((prev) => {
+      const next = recordRangeDecisionIntoLeakProgress(prev, spot, hand, guess);
+      if (!writeLeakDrillProgress(next)) setLeakStorageError(true);
+      return next;
+    });
   };
   const openDrills = (origin: "learn" | "saved") => {
     setDrillOrigin(origin);
@@ -886,7 +959,16 @@ export default function App() {
               </div>
             )}
           </>
-        ) : page === 'trainer' ? <DailyTrainer onAdvisor={openSpotAdvisor}/> : page === 'drills' ? (
+        ) : page === 'trainer' ? (
+          <DailyTrainer
+            onAdvisor={openSpotAdvisor}
+            studyDays={leakStudyDays}
+            initialMode={trainerMode}
+            onModeChange={setTrainerMode}
+            onRecordSprintAnswer={recordSprintAnswer}
+            onSprintComplete={markStudyDay}
+          />
+        ) : page === 'drills' ? (
           <LeakDrillsPage
             hands={hands}
             progress={leakProgress}
@@ -922,6 +1004,12 @@ export default function App() {
             hands={hands}
             leakProgress={leakProgress}
             onOpenDrills={() => openDrills("learn")}
+            onOpenQuickDrill={() => {
+              setTrainerMode("sprint");
+              setPage("trainer");
+            }}
+            onRecordRangeDecision={recordRangeDecision}
+            onMarkStudyDay={markStudyDay}
           />
         )}
         <footer className="site-footer">
