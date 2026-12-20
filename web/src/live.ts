@@ -191,7 +191,8 @@ export function legal(h: LiveHand, seat = h.toAct ?? 0): Legal {
   const isBet = h.currentBet === 0;
   const minTo = round(Math.min(maxTo, isBet ? h.config.bigBlind : h.currentBet + h.lastRaise));
   const othersCanCall = h.seats.some((x, j) => j !== seat && canAct(x));
-  return { toCall, canCheck: s.committed >= h.currentBet, canRaise: maxTo > h.currentBet && othersCanCall, minTo, maxTo, isBet };
+  const reopened = !s.acted || round(h.currentBet - s.committed) >= h.lastRaise;
+  return { toCall, canCheck: s.committed >= h.currentBet, canRaise: maxTo > h.currentBet && othersCanCall && reopened, minTo, maxTo, isBet };
 }
 
 const cloneHand = (h: LiveHand): LiveHand => structuredClone(h);
@@ -223,11 +224,13 @@ export function act(prev: LiveHand, kind: "fold" | "check" | "call" | "raise", r
     s.stack = round(s.stack - add);
     s.committed = to;
     s.invested = round(s.invested + add);
-    if (increment >= h.lastRaise) h.lastRaise = increment;
+    if (increment >= h.lastRaise) {
+      h.lastRaise = increment;
+      h.seats.forEach((x, j) => {
+        if (j !== seat) x.acted = false;
+      });
+    }
     h.currentBet = Math.max(h.currentBet, to);
-    h.seats.forEach((x, j) => {
-      if (j !== seat) x.acted = false;
-    });
     entry = { street: h.street, seat, kind: rules.isBet ? "bet" : "raise", amount: add, to };
   }
   s.acted = true;

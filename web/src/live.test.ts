@@ -124,6 +124,25 @@ test("shown hands award each side pot to the best eligible player", () => {
   assert.deepEqual(settle(h, [1]).payouts, [300, 150, 0]);
 });
 
+test("short all-in raises reopen action only when the increase faced is a full raise", () => {
+  const c = { ...config, players: 5 };
+  for (const secondAllIn of [9, 10]) {
+    let h = startHand(c, 2);
+    h.seats[2].stack = 8;
+    h.seats[3].stack = secondAllIn - 1;
+    h = act(h, "raise", 6);
+    h = act(h, "call");
+    h = act(h, "raise", 8);
+    h = act(h, "raise", secondAllIn);
+    assert.equal(h.toAct, 4);
+    assert.equal(legal(h).canRaise, true, "the big blind has not acted");
+    h = act(h, "fold");
+    assert.equal(h.toAct, 0);
+    assert.equal(legal(h).toCall, secondAllIn - 6);
+    assert.equal(legal(h).canRaise, secondAllIn === 10);
+  }
+});
+
 test("live tables are valid advisor input and persist", () => {
   let h = startHand(config, 3, ["As", "Kd"]);
   h = act(h, "raise", 6);
