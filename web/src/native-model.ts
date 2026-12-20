@@ -441,7 +441,7 @@ export function decision(
           ? 0.05
           : 0.03
         : 0;
-    if (n === 1 && bettor === "Maniac" && equity >= 0.72) {
+    if (drawing && n === 1 && bettor === "Maniac" && equity >= 0.72) {
       exploit = "Maniac: Trap with strong hands and keep their bluffs in.";
       return callNow("Flat-call a strong hand rather than raising out their bluffs.");
     }
@@ -455,13 +455,16 @@ export function decision(
     if (bettor === "LAG" && n === 1)
       exploit = "LAG: Keep their wider betting range in when your equity covers the call.";
     if (
-      equity >= 0.72 + 0.05 * (n - 1) - (stations ? 0.07 : 0) + (bettor === "LAG" ? .06 : caution) &&
+      equity >= 0.72 + 0.05 * (n - 1) - (stations ? 0.07 : 0) + (bettor === "LAG" ? .06 : bettor === "Maniac" ? 0 : caution) &&
       table.stack > table.toCall
-    )
+    ) {
+      if (!drawing && bettor === "Maniac")
+        exploit = "Maniac: Raise strong hands for river value; there is no later street to trap.";
       return raise(
         currentBet + (table.pot + table.toCall) * (stations ? 1 : 0.8),
         "Well ahead of their betting range: raise for value.",
       );
+    }
     if (
       board.length === 3 &&
       n === 1 &&

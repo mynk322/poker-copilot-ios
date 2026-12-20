@@ -85,17 +85,27 @@ test("Nit steals and bluffs after a check while stations and aggressive presets 
   assert.equal(preflop("Nit", ["As", "Qd"], 20, "threeBet").action, "Fold");
 });
 
-test("TAG respects big raises, LAG keeps wider bets in, and Maniac traps without thin call-downs", () => {
+test("TAG respects big raises, LAG keeps wider bets in, and Maniac avoids thin call-downs", () => {
   const facing = (style: Style, equity: number) => analyze(river(style, `JsTs:${equity},KsKh:${1 - equity}`, 30));
   assert.equal(facing("Unknown", .27).action, "Call");
   assert.equal(facing("TAG", .27).action, "Fold");
   assert.equal(facing("Maniac", .27).action, "Fold");
   assert.equal(facing("Unknown", .75).action, "Raise");
   assert.equal(facing("LAG", .75).action, "Call");
-  const trap = facing("Maniac", .8);
-  assert.equal(trap.action, "Call");
-  assert.equal(trap.amount, 30);
-  assert.match(trap.exploit ?? "", /Trap/);
+});
+
+test("Maniac traps on earlier streets but raises a strong hand for river value", () => {
+  const t = river("Maniac", "JsTs:0.8,KsKh:0.2", 30);
+  const result = analyze(t);
+  assert.equal(result.action, "Raise");
+  assert.equal(result.amount, 126);
+  assert.match(result.exploit ?? "", /river value/);
+  for (const street of [1, 2]) {
+    const trap = analyze({ ...t, street, board: board.map((card, i) => i < street + 2 ? card : null) }, undefined, undefined, true);
+    assert.equal(trap.action, "Call");
+    assert.equal(trap.amount, 30);
+    assert.match(trap.exploit ?? "", /Trap/);
+  }
 });
 
 test("notes and every existing style survive local storage, while public spots omit private notes", (t) => {
