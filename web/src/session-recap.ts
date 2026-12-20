@@ -1,6 +1,7 @@
 import { normalizedTable } from "./betting";
 import { actionSummary, journalMoney, linkedHands, sessionDuration, sessionNet } from "./journal";
-import { spotURL } from "./spots";
+import { assumeMissingRiverBettingRanges, readSpot, spotURL } from "./spots";
+import { analyzeSpot, canAssumeRiverRanges } from "./spot-analysis";
 import { money } from "./types";
 import type { PokerSession, SavedHand } from "./types";
 
@@ -13,7 +14,17 @@ export function summarizeRecap(session: PokerSession, hands: SavedHand[], base?:
   let keyHand = ranked.at(0), url: string | undefined;
   for (const hand of ranked) {
     try {
-      url = spotURL(hand.table, base);
+      const link = spotURL(hand.table, base);
+      const shared = readSpot(new URL(link).search)?.table;
+      if (!shared) continue;
+      const table = normalizedTable(shared);
+      try {
+        if (!analyzeSpot(table).choices.some((choice) => choice.available)) continue;
+      } catch (error) {
+        if (!(error instanceof Error && canAssumeRiverRanges(table, error.message))) continue;
+        if (!analyzeSpot(assumeMissingRiverBettingRanges(table)).choices.some((choice) => choice.available)) continue;
+      }
+      url = link;
       keyHand = hand;
       break;
     } catch {

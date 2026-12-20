@@ -106,6 +106,20 @@ test("recap links the largest playable same-currency hand and excludes journal d
   assert.equal(noLink.url, undefined);
 });
 
+test("recap skips analyzable-looking shared links that cannot be played", () => {
+  const table = exampleTable();
+  const fourBet = hand("four-bet", {
+    table: { ...table, pot: 500, players: [{ ...table.players[0], preflop: "fourBet" }] },
+  });
+  const playable = hand("playable", { table: { ...table, pot: 180 } });
+  const data = [fourBet, playable];
+  const recap = summarizeRecap(session("Cash", 20000, { handIDs: data.map((h) => h.id) }), data);
+  assert.equal(recap.keyHand?.id, playable.id);
+  assert.equal(new URL(recap.url!).searchParams.get("pot"), "180");
+  const noLink = summarizeRecap(session("Cash", 20000, { handIDs: [fourBet.id] }), data);
+  assert.equal(noLink.url, undefined);
+});
+
 test("bankroll and recap components render the key labels, chart and signed amounts", () => {
   const s = session("Friday", 17500, { durationMinutes: 30 });
   const trend = renderToStaticMarkup(createElement(BankrollTrend, {

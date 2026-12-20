@@ -1,7 +1,7 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useState } from "react";
 import { ArrowUpRight, Copy, Download, Share2 } from "lucide-react";
 import { Modal, PlayingCard } from "./components";
-import { recapStats, summarizeRecap } from "./session-recap";
+import { recapStats } from "./session-recap";
 import type { SessionRecap } from "./session-recap";
 import { sessionCard } from "./share-card";
 import type { PokerSession, SavedHand } from "./types";
@@ -37,7 +37,25 @@ const filename = "river-session-recap.png";
 export function SessionRecapDialog({ session, hands, onClose }: {
   session: PokerSession; hands: SavedHand[]; onClose: () => void;
 }) {
-  const recap = useMemo(() => summarizeRecap(session, hands, window.location.href), [session, hands]);
+  const [recap, setRecap] = useState<SessionRecap>();
+  const [error, setError] = useState(false);
+  useEffect(() => {
+    const worker = new Worker(new URL("./session-recap.worker.ts", import.meta.url), { type: "module" });
+    worker.onmessage = ({ data }) => setRecap(data);
+    worker.onerror = () => setError(true);
+    worker.postMessage({ session, hands, base: window.location.href });
+    return () => worker.terminate();
+  }, [session, hands]);
+  return (
+    <Modal title="Share session recap" eyebrow="The session journal" onClose={onClose}>
+      {recap ? <SessionRecapContent recap={recap} /> : (
+        <p className="muted" role="status">{error ? "Could not prepare the recap." : "Preparing session recap…"}</p>
+      )}
+    </Modal>
+  );
+}
+
+function SessionRecapContent({ recap }: { recap: SessionRecap }) {
   const [image, setImage] = useState<{ file: File; src: string }>();
   const [message, setMessage] = useState("");
   useEffect(() => {
@@ -73,7 +91,7 @@ export function SessionRecapDialog({ session, hands, onClose }: {
     }
   };
   return (
-    <Modal title="Share session recap" eyebrow="The session journal" onClose={onClose}>
+    <>
       <SessionRecapPreview recap={recap} />
       <div className="recap-actions">
         {image && typeof navigator.share === "function" && navigator.canShare?.({ files: [image.file] }) && (
@@ -91,6 +109,6 @@ export function SessionRecapDialog({ session, hands, onClose }: {
         </div>
       ) : <p className="muted">No playable linked hand to share.</p>}
       <p className="recap-status" role="status">{message}</p>
-    </Modal>
+    </>
   );
 }
