@@ -410,6 +410,47 @@ test("Free-check, short-stack all-in call, multiway, and capped short-opponent r
   microTable.players[0].stack = 2;
   microTable.players[0].committed = 0.05;
   assert.equal(drillRaiseTo(microTable), 0.13);
+
+  // Multiway unrecorded raise is credited to the unrecorded seat, never an earlier caller
+  const unrecRaiseTable = makeBaseTable();
+  unrecRaiseTable.pot = 40;
+  unrecRaiseTable.toCall = 20;
+  unrecRaiseTable.minRaise = 40;
+  unrecRaiseTable.players = [
+    {
+      id: "p1",
+      name: "Player 1",
+      style: "Unknown",
+      stack: 190,
+      committed: 10,
+      active: true,
+      action: "called",
+    },
+    {
+      id: "p2",
+      name: "Player 2",
+      style: "Unknown",
+      stack: 180,
+      committed: undefined,
+      active: true,
+      action: undefined,
+    },
+  ];
+  const unrecRaiseSpot = buildLeakDrillDeck([
+    makeHand("h-unrec-raise", 13_700, { tags: ["Mistake"], table: unrecRaiseTable }),
+  ]).spots[0];
+  const unrecRaiseEV = evaluateLeakDrillSpot(unrecRaiseSpot);
+  const unrecRaiseTo = drillRaiseTo(unrecRaiseSpot.table); // 50
+  // Opp1 pays (50 - 10) = 40; Opp2 (credited the 20 raise) pays (50 - 20) = 30
+  const expectedUnrecRaiseEV =
+    unrecRaiseEV.equity * ((40 + (unrecRaiseTo - 10) + (unrecRaiseTo - 20)) / 2) -
+    (1 - unrecRaiseEV.equity) * (unrecRaiseTo / 2);
+  assert.ok(
+    Math.abs(
+      (unrecRaiseEV.values.find((v) => v.action === "Raise")?.value ?? 0) -
+        expectedUnrecRaiseEV,
+    ) < 1e-9,
+  );
 });
 
 test("Mastery persistence tracks accuracy, rejects unavailable actions, and recovers from corrupt storage", () => {

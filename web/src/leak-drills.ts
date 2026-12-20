@@ -200,14 +200,21 @@ export function evaluateLeakDrillSpot(
     activeOpponents.length > 0 &&
     oppCommitments.every((c) => c < limits.current - gap)
   ) {
-    const bettorIdx =
-      activeOpponents.length === 1
-        ? 0
-        : Math.max(
-            0,
-            activeOpponents.findIndex(({ p }) => p.action !== "checked"),
-          );
-    oppCommitments[bettorIdx] = Math.max(oppCommitments[bettorIdx], limits.current);
+    if (activeOpponents.length === 1) {
+      oppCommitments[0] = Math.max(oppCommitments[0], limits.current);
+    } else {
+      const unrecordedIdx = activeOpponents.findIndex(({ p }) => {
+        if ((p.committed || 0) > 0) return false;
+        const act = t.street === 0 ? p.preflop || "unknown" : p.action || "unknown";
+        return act === "unknown" || act === "";
+      });
+      if (unrecordedIdx >= 0) {
+        oppCommitments[unrecordedIdx] = Math.max(
+          oppCommitments[unrecordedIdx],
+          limits.current,
+        );
+      }
+    }
   }
   const heroTotal = (t.committed || 0) + callCost;
   const excessFromOpponents = oppCommitments.reduce(
