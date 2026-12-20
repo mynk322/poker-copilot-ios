@@ -3,8 +3,16 @@ import {
   STREET_ACTIONS,
   STYLES,
   exampleTable,
+  REVIEW_ACTIONS,
 } from "./types";
-import type { SavedHand, TableState } from "./types";
+import type {
+  HandAdvice,
+  PokerSession,
+  ReviewAction,
+  SavedHand,
+  TableState,
+} from "./types";
+import { CURRENCIES, normalizeTags } from "./journal";
 
 const isAmount = (n: unknown): n is number =>
   typeof n === "number" && Number.isFinite(n) && n >= 0 && n <= 1e9;
@@ -22,12 +30,7 @@ export function validTable(value: unknown): value is TableState {
     !t.board.every(isCard)
   )
     return false;
-  if (
-    !Number.isInteger(t.street) ||
-    t.street < 0 ||
-    t.street > 3
-  )
-    return false;
+  if (!Number.isInteger(t.street) || t.street < 0 || t.street > 3) return false;
   const cards = [...t.hero, ...t.board].filter(Boolean);
   if (
     new Set(cards).size !== cards.length ||
@@ -47,7 +50,8 @@ export function validTable(value: unknown): value is TableState {
         STYLES.includes(p.style) &&
         isAmount(p.stack) &&
         (p.committed === undefined || isAmount(p.committed)) &&
-        (p.range === undefined || (typeof p.range === 'string' && p.range.length <= 4000)) &&
+        (p.range === undefined ||
+          (typeof p.range === "string" && p.range.length <= 4000)) &&
         typeof p.active === "boolean" &&
         (p.preflop === undefined || PREFLOP_ACTIONS.includes(p.preflop)) &&
         (p.action === undefined || STREET_ACTIONS.includes(p.action)),
@@ -70,7 +74,8 @@ export function validTable(value: unknown): value is TableState {
     t.dealer >= 0 &&
     t.dealer <= t.players.length &&
     typeof t.example === "boolean" &&
-    (t.bettingConfirmed === undefined || typeof t.bettingConfirmed === 'boolean')
+    (t.bettingConfirmed === undefined ||
+      typeof t.bettingConfirmed === "boolean")
   );
 }
 export function readTable(): TableState {
@@ -90,22 +95,102 @@ export function readHands(fallback: SavedHand[] = []): SavedHand[] {
     );
     return Array.isArray(h)
       ? h
-          .filter(
-            (x): x is SavedHand =>
-              x &&
-              typeof x.id === "string" &&
-              typeof x.date === "string" &&
-              Number.isFinite(Date.parse(x.date)) &&
-              typeof x.note === "string" &&
-              validTable(x.table),
-          )
+          .map(migrateHand)
+          .filter((x): x is SavedHand => x !== null)
           .slice(0, 100)
       : [];
   } catch {
     return fallback;
   }
 }
-export function persist(key: "table" | "hands", value: unknown) {
+// Additive migration: keep the existing storage key, identifiers, dates and table.
+// Invalid optional review data is omitted, never allowed to destroy a legacy hand.
+export function migrateHand(value: unknown): SavedHand | null {
+  if (!value || typeof value !== "object") return null;
+  const x = value as Record<string, unknown>;
+  if (
+    typeof x.id !== "string" ||
+    !x.id ||
+    typeof x.date !== "string" ||
+    !Number.isFinite(Date.parse(x.date)) ||
+    !validTable(x.table)
+  )
+    return null;
+  const validAction = (v: unknown): v is ReviewAction =>
+    REVIEW_ACTIONS.includes(v as ReviewAction);
+  const a = x.advice as HandAdvice | undefined;
+  const advice =
+    a &&
+    validAction(a.action) &&
+    isAmount(a.amount) &&
+    typeof a.reason === "string"
+      ? { action: a.action, amount: a.amount, reason: a.reason }
+      : undefined;
+  const actualAction = validAction(x.actualAction) ? x.actualAction : undefined;
+  return {
+    id: x.id,
+    date: x.date,
+    table: x.table,
+    note: typeof x.note === "string" ? x.note : "",
+    tags: normalizeTags(
+      Array.isArray(x.tags)
+        ? x.tags.filter((t): t is string => typeof t === "string")
+        : [],
+    ),
+    advice,
+    actualAction,
+    actualAmount:
+      actualAction &&
+      !["Fold", "Check"].includes(actualAction) &&
+      isAmount(x.actualAmount)
+        ? x.actualAmount
+        : undefined,
+  };
+}
+export function validSession(value: unknown): value is PokerSession {
+  if (!value || typeof value !== "object") return false;
+  const s = value as PokerSession;
+  const cents = (n: unknown): n is number =>
+    typeof n === "number" &&
+    Number.isSafeInteger(n) &&
+    n >= 0 &&
+    n <= 100_000_000_000;
+  return (
+    typeof s.id === "string" &&
+    !!s.id &&
+    typeof s.date === "string" &&
+    /^\d{4}-\d{2}-\d{2}$/.test(s.date) &&
+    Number.isFinite(Date.parse(s.date)) &&
+    new Date(s.date).toISOString().slice(0, 10) === s.date &&
+    typeof s.name === "string" &&
+    s.name.length <= 80 &&
+    typeof s.stakes === "string" &&
+    !!s.stakes.trim() &&
+    s.stakes.length <= 80 &&
+    CURRENCIES.includes(s.currency) &&
+    cents(s.buyInCents) &&
+    s.buyInCents > 0 &&
+    cents(s.cashOutCents) &&
+    Array.isArray(s.handIDs) &&
+    s.handIDs.every((id) => typeof id === "string")
+  );
+}
+export function readSessions(fallback: PokerSession[] = []): PokerSession[] {
+  try {
+    const value: unknown = JSON.parse(
+      localStorage.getItem("river.web.sessions.v1") || "[]",
+    );
+    return Array.isArray(value)
+      ? value
+          .filter(validSession)
+          .map((s) => ({ ...s, handIDs: [...new Set(s.handIDs)] }))
+          .sort((a, b) => b.date.localeCompare(a.date))
+      : [];
+  } catch {
+    return fallback;
+  }
+}
+export function persist(key: "table" | "hands" | "sessions", value: unknown) {
   try {
     localStorage.setItem(`river.web.${key}.v1`, JSON.stringify(value));
     return true;
