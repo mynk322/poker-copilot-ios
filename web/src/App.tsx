@@ -925,7 +925,7 @@ export default function App() {
       {sheet?.type === "scan" && (
         <PhotoEntry
           table={table}
-          onApply={t => setDraft(loadReplayDraft(normalizedTable(t), []))}
+          onApply={t => setDraft(restoreSavedDraft({ table: t, streetConfirmed: !!t.bettingConfirmed }))}
           onClose={() => setSheet(null)}
         />
       )}
@@ -1026,7 +1026,7 @@ export default function App() {
       {sheet?.type === 'spot' && <Modal title="Open this spot at the table?" onClose={() => setSheet(null)}>
         <p className="muted">This replaces your current table. Save any hand you want to keep before continuing. Your saved library is unchanged.</p>
         <div className="modal-actions"><button className="secondary-button" onClick={() => setSheet(null)}>Keep current table</button><button className="primary-button" onClick={() => {
-          setDraft(loadReplayDraft(clone(sheet.table), [])); setContextDirty(false); setPage('table');
+          setDraft(restoreSavedDraft({ table: clone(sheet.table) })); setContextDirty(false); setPage('table');
           setToast('Shared spot loaded. Review the opponent assumptions in betting context.');
         }}>Open spot <ArrowUpRight size={16}/></button></div>
       </Modal>}
