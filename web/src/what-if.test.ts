@@ -124,6 +124,26 @@ test('pot validation includes implied outstanding bets and other known contribut
   assert.throws(() => buildWhatIf(original, { ...initialWhatIf(original), pot: '30' }), /street contributions \(40\)/);
 });
 
+test('unrecorded earlier opening bets are not inflated to a later raise price', () => {
+  const original = spot(); original.pot = 30; original.toCall = 20;
+  original.players[0].committed = undefined;
+  original.players.push({ ...original.players[0], id: 'raiser', action: 'raised', committed: 20 });
+  const draft = initialWhatIf(original);
+  assert.equal(buildWhatIf(original, draft).table.pot, 30);
+  draft.call = '25'; draft.pot = '35';
+  assert.equal(buildWhatIf(original, draft).table.players[1].committed, 25);
+});
+
+test('a short all-in big blind does not invent unposted pot contributions', () => {
+  const original = readSpot('?spot=1&hero=AsKd&street=preflop&pot=2&call=1&stack=200&players=3')!.table!;
+  original.dealer = 2; original.committed = 1;
+  original.players[0].committed = 1; original.players[0].stack = 0;
+  original.players[1].active = false; original.players[1].committed = 0;
+  const draft = initialWhatIf(original);
+  assert.equal(draft.call, '1');
+  assert.equal(buildWhatIf(original, draft).table.pot, 2);
+});
+
 test('invalid, incomplete, impossible, and below-minimum sizing never produces a comparison', () => {
   const original = spot();
   for (const patch of [{ pot: '' }, { call: '-1' }, { pot: 'Infinity' }, { call: 'NaN' }, { pot: '4' }, { call: '300', pot: '400' }, { raiseTo: '2' }, { raiseTo: '500' }])
