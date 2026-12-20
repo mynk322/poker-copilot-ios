@@ -130,12 +130,11 @@ struct SessionRecapSummary {
         reviewedCount = alignment.reviewed
         adviceMatchPercent = alignment.matchRate.map { Int(($0 * 100).rounded()) }
 
-        let ranked = linked.filter { $0.table.pot.isFinite }.sorted {
+        let ranked = linked.map(\.decisionSnapshot).filter { $0.table.pot.isFinite }.sorted {
             $0.table.pot == $1.table.pot ? $0.id.uuidString < $1.id.uuidString : $0.table.pot > $1.table.pot
         }
-        if let playable = ranked.lazy.compactMap({ hand -> (SavedHand, URL)? in
-            guard hand.table.isReady, hand.table.heroStack > 0 else { return nil }
-            let snapshot = hand.decisionSnapshot
+        if let playable = ranked.lazy.compactMap({ snapshot -> (SavedHand, URL)? in
+            guard snapshot.table.isReady, snapshot.table.heroStack > 0 else { return nil }
             return snapshot.replayURL.map { (snapshot, $0) }
         }).first {
             (biggestPotHand, replayURL) = playable

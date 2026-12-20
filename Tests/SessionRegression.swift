@@ -142,11 +142,12 @@ struct SessionRegression {
         var inferred = SavedHand(table: TableState())
         inferred.table.street = .preflop
         inferred.table.pot = 0
-        let beforeFlop = SessionRecapSummary(session: PokerSession(handIDs: [folded.id, inferred.id]), hands: [folded, inferred])
-        precondition(beforeFlop.biggestPotHand?.id == inferred.id, "Skip pots without an active opponent")
+        inferred.table.heroCommitted = 40
+        let beforeFlop = SessionRecapSummary(session: PokerSession(handIDs: [folded.id, low.id, inferred.id]), hands: [folded, low, inferred])
+        precondition(beforeFlop.biggestPotHand?.id == inferred.id, "Rank by normalized pot and skip pots without an active opponent")
         let normalizedPot = beforeFlop.biggestPotHand!.table.pot
         let preflopQuery = URLComponents(url: beforeFlop.replayURL!, resolvingAgainstBaseURL: false)?.queryItems
-        precondition(normalizedPot > 0 && preflopQuery?.first { $0.name == "pot" }?.value == String(normalizedPot),
+        precondition(normalizedPot > low.table.pot && preflopQuery?.first { $0.name == "pot" }?.value == String(normalizedPot),
                      "Share a preflop spot with the same normalized pot shown on the card")
 
         let empty = BankrollAnalytics.summarize(sessions: [], hands: [], currency: "USD")
