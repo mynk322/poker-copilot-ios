@@ -42,12 +42,14 @@ const ACTIONS: readonly Choice[] = ["Fold", "Call", "Raise"];
 type Phase = "ready" | "active" | "summary";
 
 function useSprintPrefetch(spots: LeakDrillSpot[], runId: number) {
-  const [evals, setEvals] = useState<Record<number, LeakDrillEvaluation>>({});
-  const [errors, setErrors] = useState<Record<number, string>>({});
+  const [state, setState] = useState<{
+    runId: number;
+    evals: Record<number, LeakDrillEvaluation>;
+    errors: Record<number, string>;
+  }>({ runId, evals: {}, errors: {} });
 
   useEffect(() => {
-    setEvals({});
-    setErrors({});
+    setState({ runId, evals: {}, errors: {} });
     let worker: Worker | undefined;
     try {
       worker = new Worker(new URL("./quick-drill.worker.ts", import.meta.url), {
@@ -63,22 +65,38 @@ function useSprintPrefetch(spots: LeakDrillSpot[], runId: number) {
       }>) => {
         if (data.runId !== runId) return;
         if (data.evaluation) {
-          setEvals((prev) => ({ ...prev, [data.index]: data.evaluation! }));
+          setState((prev) =>
+            prev.runId === runId
+              ? { ...prev, evals: { ...prev.evals, [data.index]: data.evaluation! } }
+              : { runId, evals: { [data.index]: data.evaluation! }, errors: {} },
+          );
         } else if (data.error) {
-          setErrors((prev) => ({ ...prev, [data.index]: data.error! }));
+          setState((prev) =>
+            prev.runId === runId
+              ? { ...prev, errors: { ...prev.errors, [data.index]: data.error! } }
+              : { runId, evals: {}, errors: { [data.index]: data.error! } },
+          );
         }
       };
       worker.onerror = () => {
-        setErrors((prev) => ({ ...prev, 0: "Could not evaluate sprint spots." }));
+        setState((prev) =>
+          prev.runId === runId
+            ? { ...prev, errors: { ...prev.errors, 0: "Could not evaluate sprint spots." } }
+            : { runId, evals: {}, errors: { 0: "Could not evaluate sprint spots." } },
+        );
       };
       worker.postMessage({ runId, spots });
     } catch {
-      setErrors({ 0: "Could not start sprint worker." });
+      setState({ runId, evals: {}, errors: { 0: "Could not start sprint worker." } });
     }
     return () => worker?.terminate();
   }, [spots, runId]);
 
-  return { evals, errors };
+  const isCurrent = state.runId === runId;
+  return {
+    evals: isCurrent ? state.evals : {},
+    errors: isCurrent ? state.errors : {},
+  };
 }
 
 export function QuickDrillSprint({
