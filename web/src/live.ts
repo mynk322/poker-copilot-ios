@@ -161,7 +161,9 @@ export function startHand(
   const { sb, bb } = blindSeats(n(h), h.dealer);
   post(h, sb, config.smallBlind);
   post(h, bb, config.bigBlind);
-  h.currentBet = config.bigBlind;
+  h.currentBet = n(h) === 2 && h.seats[bb].stack === 0
+    ? Math.max(h.seats[sb].committed, h.seats[bb].committed)
+    : config.bigBlind;
   h.lastRaise = config.bigBlind;
   advance(h, bb);
   return h;

@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { act, deal, dealerForHeroPosition, foldToHero, legal, nextHand, pot, positionOf, positionsFor, settle, startHand, toTable, validLive } from "./live";
+import { act, deal, dealerForHeroPosition, foldToHero, legal, newSeats, nextHand, pot, positionOf, positionsFor, settle, startHand, toTable, validLive } from "./live";
 import { normalizedTable } from "./betting";
 import { analyze } from "./engine";
 import { seatPosition } from "./types";
@@ -58,6 +58,20 @@ test("a raise reopens action and the round closes only when bets match", () => {
   h = act(h, "call");
   assert.equal(h.stage, "deal");
   assert.equal(pot(h), 63);
+});
+
+test("heads-up short big blind only requires matching its actual all-in", () => {
+  const c = { ...config, players: 2 };
+  const seats = newSeats(c);
+  seats[1].stack = 0.5;
+  const runout = startHand(c, 0, [null, null], seats);
+  assert.equal(runout.stage, "deal");
+  assert.equal(runout.toAct, null);
+  seats[1].stack = 1.5;
+  const call = startHand(c, 0, [null, null], seats);
+  assert.equal(call.toAct, 0);
+  assert.equal(legal(call).toCall, 0.5);
+  assert.equal(act(call, "call").stage, "deal");
 });
 
 test("fold-to-hero skips opponents; a fold with a free check is recorded as a check", () => {
