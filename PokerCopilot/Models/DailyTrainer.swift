@@ -61,14 +61,17 @@ final class DailyTrainerStore: ObservableObject {
     var totalCorrect: Int { days.values.reduce(0) { $0 + $1.correct } }
     var accuracy: String { totalAnswers == 0 ? "—" : "\(Int((Double(totalCorrect) / Double(totalAnswers) * 100).rounded()))%" }
 
-    var streak: Int {
+    var streak: Int { streak(including: []) }
+
+    func streak(including practiceDays: Set<String>) -> Int {
         guard var date = date(for: dayID) else { return 0 }
-        if !today.isComplete {
+        func studied(_ key: String) -> Bool { days[key]?.isComplete == true || practiceDays.contains(key) }
+        if !studied(dayID) {
             guard let yesterday = calendar.date(byAdding: .day, value: -1, to: date) else { return 0 }
             date = yesterday
         }
         var count = 0
-        while days[Self.dayKey(date, calendar: calendar)]?.isComplete == true {
+        while studied(Self.dayKey(date, calendar: calendar)) {
             count += 1
             guard let previous = calendar.date(byAdding: .day, value: -1, to: date) else { break }
             date = previous

@@ -3,6 +3,7 @@ import PokerEngine
 
 struct DailyTrainerCard: View {
     @EnvironmentObject private var trainer: DailyTrainerStore
+    @EnvironmentObject private var drills: LeakDrillStore
 
     var body: some View {
         NavigationLink {
@@ -20,7 +21,7 @@ struct DailyTrainerCard: View {
                 Text("A two-minute ritual for your next real game.")
                     .font(.subheadline).foregroundStyle(.white.opacity(0.8))
                 HStack(spacing: 24) {
-                    Label("\(trainer.streak) day streak", systemImage: "flame")
+                    Label("\(trainer.streak(including: drills.practiceDays)) day streak", systemImage: "flame")
                     Text("\(trainer.accuracy) accuracy")
                 }.font(.caption.weight(.medium)).foregroundStyle(.white.opacity(0.85))
                 HStack {
@@ -38,12 +39,14 @@ struct DailyTrainerCard: View {
 
 struct DailyTrainerView: View {
     @EnvironmentObject private var trainer: DailyTrainerStore
+    @EnvironmentObject private var drills: LeakDrillStore
     @Environment(\.scenePhase) private var scenePhase
     @State private var evaluation: TrainerEvaluation?
     @State private var error: String?
     @State private var retry = 0
 
     private var day: TrainerDay { trainer.today }
+    private var streak: Int { trainer.streak(including: drills.practiceDays) }
     private var answer: TrainerAnswer? { day.answers.indices.contains(day.index) ? day.answers[day.index] : nil }
     private var taskID: String { "\(trainer.dayID)-\(day.index)-\(retry)" }
 
@@ -92,8 +95,8 @@ struct DailyTrainerView: View {
             HStack {
                 Eyebrow(text: "Today's five · Hand \(day.index + 1) of 5")
                 Spacer()
-                Label("\(trainer.streak)", systemImage: "flame.fill").foregroundStyle(Palette.green).font(.caption.bold())
-                    .accessibilityLabel("\(trainer.streak) day streak")
+                Label("\(streak)", systemImage: "flame.fill").foregroundStyle(Palette.green).font(.caption.bold())
+                    .accessibilityLabel("\(streak) day streak")
             }
             HStack(spacing: 6) {
                 ForEach(0..<5) { index in
@@ -228,7 +231,7 @@ struct DailyTrainerView: View {
                 HStack(alignment: .top, spacing: 18) {
                     metric("\(day.correct)/5", label: "Today’s accuracy")
                     Spacer(minLength: 0)
-                    metric("\(trainer.streak)", label: "Day streak")
+                    metric("\(streak)", label: "Day streak")
                     Spacer(minLength: 0)
                     metric(trainer.accuracy, label: "All-time accuracy")
                 }
@@ -254,7 +257,7 @@ struct DailyTrainerView: View {
                     }.padding(15).background(.white, in: RoundedRectangle(cornerRadius: 16))
                 }
             }
-            Text("A fresh five unlocks at local midnight. Completing another drill on consecutive days builds your streak; missing a day resets it.")
+            Text("A fresh five unlocks at local midnight. Finish a daily drill or sprint, or answer a Range Trainer question to keep your streak going.")
                 .font(.footnote).foregroundStyle(Palette.muted).lineSpacing(3)
             modelNote
         }.accessibilityIdentifier("trainer-summary")
