@@ -13,6 +13,9 @@ struct StateRegression {
         store.table.toCall = 8
         store.table.players[0].streetAction = "bet"
         store.table.players[0].committed = 28
+        for index in store.table.players.indices.dropFirst() {
+            store.table.players[index].isInHand = false
+        }
         precondition(defaults.data(forKey: "river.hands.v1") == nil && defaults.data(forKey: "river.sessions.v1") == nil)
         var streetUpdates: [TableState] = []
         let observation = store.$table.dropFirst().sink { streetUpdates.append($0) }
@@ -40,7 +43,10 @@ struct StateRegression {
         store.table.players[0].style = .tight
         store.table.players[0].stack = 149
         store.setPlayerCount(7)
+        store.table.players[5].isInHand = false
         let addedPlayer = store.table.players.last!
+        store.table.players[0].isInHand = false
+        precondition(store.table.activeOpponents == 0)
         var restoredUpdates: [TableState] = []
         let restoration = store.$table.dropFirst().sink { restoredUpdates.append($0) }
         store.setStreet(.flop)
@@ -51,6 +57,8 @@ struct StateRegression {
                      store.table.players.last == addedPlayer, "Rewinding must preserve profile and lineup corrections")
         precondition(store.table.pot == 24 && store.table.heroCommitted == 20 && store.table.heroStack == 172)
         precondition(store.table.players[0].streetAction == "bet" && store.table.players[0].committed == 28)
+        precondition(store.table.players[0].isInHand, "Rewinding to the flop must restore an opponent who folded on the turn")
+        precondition(store.table.engineState?.opponents.count == 1, "Restoring the only opponent must make the flop analyzable again")
         restoration.cancel()
         precondition(restoredUpdates == [store.table], "Restoring a street must publish one complete decision")
         precondition(store.table.board[3] == PlayingCard(rank: "K", suit: "d"), "Restoration must retain future board cards")

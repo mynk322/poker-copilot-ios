@@ -206,9 +206,10 @@ final class TableStore: ObservableObject {
             draft.toCall = recorded.toCall
             draft.heroCommitted = recorded.heroCommitted
             for index in draft.players.indices {
-                let player = recorded.players.first { $0.id == draft.players[index].id }
-                draft.players[index].streetAction = player?.streetAction
-                draft.players[index].committed = player?.committed
+                guard let player = recorded.players.first(where: { $0.id == draft.players[index].id }) else { continue }
+                draft.players[index].isInHand = player.isInHand
+                draft.players[index].streetAction = player.streetAction
+                draft.players[index].committed = player.committed
             }
         }
     }
