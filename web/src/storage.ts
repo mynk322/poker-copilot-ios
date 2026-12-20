@@ -139,6 +139,9 @@ export function migrateHand(value: unknown): SavedHand | null {
     ),
     advice,
     actualAction,
+    ...(typeof x.reviewedAt === "string" && Number.isFinite(Date.parse(x.reviewedAt))
+      ? { reviewedAt: x.reviewedAt }
+      : {}),
     actualAmount:
       actualAction &&
       !["Fold", "Check"].includes(actualAction) &&
@@ -171,6 +174,11 @@ export function validSession(value: unknown): value is PokerSession {
     cents(s.buyInCents) &&
     s.buyInCents > 0 &&
     cents(s.cashOutCents) &&
+    (s.durationMinutes === undefined ||
+      (Number.isSafeInteger(s.durationMinutes) && s.durationMinutes > 0)) &&
+    (s.handsPlayed === undefined ||
+      (Number.isSafeInteger(s.handsPlayed) && s.handsPlayed > 0)) &&
+    (s.bigBlindCents === undefined || (cents(s.bigBlindCents) && s.bigBlindCents > 0)) &&
     Array.isArray(s.handIDs) &&
     s.handIDs.every((id) => typeof id === "string")
   );

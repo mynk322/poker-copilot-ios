@@ -48,12 +48,15 @@ import { persist, readHands, readSessions, readTable } from "./storage";
 import { SavedHands } from './SavedHands';
 import { pruneSessionLinks } from './journal';
 import { DailyTrainer, SharedChallenge, ShareSpot } from "./SpotTrainer";
-import { readSpot } from "./spots";
+import { localDay, readSpot } from "./spots";
 import { LeakDrillsCard, LeakDrillsPage } from "./LeakDrills";
 import {
   LEAK_DRILLS_KEY,
+  LEAK_STUDY_DAYS_KEY,
   readLeakDrillProgress,
+  readLeakStudyDays,
   writeLeakDrillProgress,
+  writeLeakStudyDays,
 } from "./leak-drills";
 import type { LeakDrillProgressMap } from "./leak-drills";
 
@@ -407,6 +410,7 @@ export default function App() {
   const [hands, setHands] = useState(readHands);
   const [sessions, setSessions] = useState(readSessions);
   const [leakProgress, setLeakProgress] = useState<LeakDrillProgressMap>(readLeakDrillProgress);
+  const [leakStudyDays, setLeakStudyDays] = useState(readLeakStudyDays);
   const [leakStorageError, setLeakStorageError] = useState(false);
   const [drillOrigin, setDrillOrigin] = useState<"learn" | "saved">("learn");
   const [page, setPageState] = useState<Page>(pageFromURL);
@@ -456,13 +460,21 @@ export default function App() {
       if (e.key === "river.web.hands.v1" || e.key === null) setHands(readHands());
       if (e.key === "river.web.sessions.v1" || e.key === null) setSessions(readSessions());
       if (e.key === LEAK_DRILLS_KEY || e.key === null) setLeakProgress(readLeakDrillProgress());
+      if (e.key === LEAK_STUDY_DAYS_KEY || e.key === null) setLeakStudyDays(readLeakStudyDays());
     };
     window.addEventListener("storage", sync);
     return () => window.removeEventListener("storage", sync);
   }, []);
   const updateLeakProgress = (next: LeakDrillProgressMap) => {
+    if (next === leakProgress) return;
     setLeakProgress(next);
     if (!writeLeakDrillProgress(next)) setLeakStorageError(true);
+    const day = localDay();
+    if (!leakStudyDays.has(day)) {
+      const days = new Set([...readLeakStudyDays(), ...leakStudyDays, day]);
+      setLeakStudyDays(days);
+      if (!writeLeakStudyDays(days)) setLeakStorageError(true);
+    }
   };
   const openDrills = (origin: "learn" | "saved") => {
     setDrillOrigin(origin);
@@ -807,6 +819,7 @@ export default function App() {
             sessions={sessions}
             currency={table.currency}
             leakProgress={leakProgress}
+            leakStudyDays={leakStudyDays}
             onOpenDrills={() => openDrills("saved")}
             goTable={() => setPage("table")}
             onRestore={setConfirmHand}
@@ -814,7 +827,11 @@ export default function App() {
             onNote={(id, note) =>
               changeHands((h) => h.map((x) => (x.id === id ? { ...x, note } : x)))
             }
-            onReview={(id, patch) => changeHands(h => h.map(x => x.id === id ? { ...x, ...patch } : x))}
+            onReview={(id, patch) => changeHands(h => h.map(x => x.id === id ? {
+              ...x,
+              ...patch,
+              reviewedAt: patch.actualAction && !x.actualAction ? new Date().toISOString() : x.reviewedAt,
+            } : x))}
             onSession={session => changeSessions(s => [session, ...s.filter(x => x.id !== session.id)])}
             onDeleteSession={id => changeSessions(s => s.filter(x => x.id !== id))}
           />
