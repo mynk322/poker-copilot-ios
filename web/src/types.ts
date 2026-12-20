@@ -34,6 +34,8 @@ export const STYLES = [
   "Regular",
   "Tight",
   "Aggressive",
+  "Loose",
+  "Passive",
 ] as const;
 export type Style = (typeof STYLES)[number];
 export type Card = string;

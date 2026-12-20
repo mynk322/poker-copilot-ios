@@ -1,0 +1,58 @@
+.what-if-explorer { grid-column: 1 / -1; min-width: 0; background: var(--surface); border: 1px solid #d8ddc9; border-radius: 22px; padding: 30px; margin-top: 12px; }
+.what-if-header { display: flex; justify-content: space-between; align-items: center; gap: 16px; }
+.what-if-header .eyebrow { display: flex; align-items: center; gap: 7px; color: #8b733e; font-size: 9px; line-height: 1.6; }
+.what-if-header h2 { font: 46px/1.1 var(--serif); margin: 10px 0 8px; }
+.what-if-header h2 span { color: #a1874d; }
+.what-if-header p:last-child { color: #68745b; font-size: 12px; }
+.what-if-header button { flex-shrink: 0; }
+.what-if-header button:disabled { opacity: .45; cursor: default; }
+.what-if-private { font-size: 11px; line-height: 1.7; color: #69765d; padding: 14px 0 23px; border-bottom: 1px solid var(--border); }
+.what-if-layout { display: grid; grid-template-columns: minmax(230px, .85fr) minmax(0, 1.3fr); gap: 34px; padding-top: 23px; }
+.what-if-controls, .what-if-output { min-width: 0; }
+.what-if-controls fieldset { border: 0; padding: 0; margin: 0; min-width: 0; }
+.what-if-controls legend { font-size: 12px; font-weight: 600; margin-bottom: 9px; }
+.what-if-controls legend span { color: #79836a; font-weight: 400; }
+.what-if-help { font-size: 10px; line-height: 1.75; color: #6d775f; margin: 0 0 12px; }
+.what-if-profile { display: flex; justify-content: space-between; align-items: center; gap: 10px; padding: 11px 0; border-bottom: 1px solid #ececdf; font-size: 11px; }
+.what-if-profile>span { min-width: 0; }
+.what-if-profile small { display: block; color: #7a826d; font-size: 9px; margin-top: 5px; line-height: 1.6; }
+.what-if-profile select { width: 145px; max-width: 53%; border: 1px solid #d8ddc9; background: #f8f8ee; border-radius: 8px; padding: 11px 7px; font: inherit; color: var(--accent); }
+.what-if-controls>p { margin-top: 12px; }
+.what-if-controls .what-if-sizes { display: grid; grid-template-columns: 1fr 1fr; gap: 14px 12px; margin-top: 24px; }
+.what-if-sizes label { font-size: 11px; min-width: 0; }
+.what-if-sizes input { display: block; width: 100%; min-width: 0; margin: 8px 0 5px; border: 1px solid #d8ddc9; border-radius: 8px; background: #fbfbf4; padding: 11px 10px; color: var(--accent); font: inherit; font-size: 16px; }
+.what-if-sizes small { display: block; font-size: 9px; color: #7a826d; line-height: 1.6; }
+.what-if-bet { grid-column: 1 / -1; }
+.what-if-results { position: relative; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+.what-if-result { padding: 19px 17px; background: #f6f6ed; border: 1px solid #e6e7da; border-radius: 13px; min-width: 0; }
+.what-if-result.hypothetical { background: #edf2e5; border-color: #ccd7bb; }
+.what-if-result .eyebrow { font-size: 9px; color: #687559; }
+.what-if-result h3 { font: 31px/1.2 var(--serif); margin: 14px 0 20px; }
+.what-if-result h3 small { display: block; font: 10px/1.6 var(--font); color: #67725b; margin-top: 5px; }
+.what-if-equity { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; font-size: 10px; }
+.what-if-equity strong { font-size: 22px; font-weight: 500; }
+.what-if-equity-delta { font-size: 9px; color: var(--accent); margin-top: 5px; text-align: right; }
+.what-if-result-context { font-size: 9px; line-height: 1.8; color: #6e785f; margin-top: 13px; }
+.what-if-between { position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%); color: #8a794d; background: var(--surface); border-radius: 50%; box-sizing: content-box; border: 1px solid #e1e4d4; padding: 4px; }
+.what-if-pending { display: flex; align-items: center; gap: 7px; font-size: 11px; line-height: 1.8; margin-top: 22px; color: #657458; }
+.what-if-error { color: #9c5137; font-size: 11px; line-height: 1.8; margin: 12px 0; overflow-wrap: anywhere; }
+.what-if-error:empty { margin: 0; }
+.what-if-ev { width: 100%; border-collapse: collapse; table-layout: fixed; margin-top: 22px; font-size: 11px; }
+.what-if-ev caption { text-align: left; font-weight: 600; margin-bottom: 13px; }
+.what-if-ev caption span { display: block; font-size: 9px; color: #778268; font-weight: 400; margin-top: 6px; line-height: 1.7; }
+.what-if-ev th, .what-if-ev td { padding: 12px 4px; border-bottom: 1px solid var(--border); text-align: right; font-weight: 400; overflow-wrap: anywhere; }
+.what-if-ev thead th { font-size: 9px; color: #768168; }
+.what-if-ev th:first-child { text-align: left; }
+.what-if-ev td:last-child { color: #6f7257; }
+.what-if-ev td.positive { color: #2d6842; }
+.what-if-ev small { display: block; font-size: 8px; color: #7a826d; margin-top: 5px; }
+.what-if-reason { margin-top: 17px; font-size: 11px; line-height: 1.9; color: #657458; }
+.what-if-caveat { border-top: 1px solid var(--border); margin-top: 24px; padding-top: 17px; color: #79816c; font-size: 9px; line-height: 1.9; }
+.what-if-ranges { font-size: 10px; color: #657458; margin: 12px 0; }
+.what-if-ranges summary { cursor: pointer; padding: 8px 0; }
+.what-if-ranges strong, .what-if-ranges code { display: block; line-height: 1.9; margin-top: 8px; overflow-wrap: anywhere; }
+.saved-hand.exploring { grid-column: 1 / -1; }
+.saved-hand>div>.what-if-explorer { margin-top: 20px; }
+.saved-hand>.what-if-toggle { color: #8b733e; }
+@media(max-width:1050px) { .what-if-layout { gap: 22px; grid-template-columns: minmax(220px, .9fr) minmax(0, 1fr); } .what-if-explorer { padding: 25px; } .what-if-result { padding: 16px 12px; } }
+@media(max-width:760px) { .what-if-explorer { padding: 22px 17px; border-radius: 17px; } .what-if-header h2 { font-size: 40px; } .what-if-header .eyebrow { font-size: 8px; max-width: 220px; } .what-if-header .secondary-button { font-size: 10px; padding: 11px; } .what-if-layout { grid-template-columns: minmax(0, 1fr); gap: 24px; } .what-if-header p:last-child { font-size: 11px; } .what-if-private { padding-bottom: 17px; font-size: 10px; } .what-if-results { gap: 10px; } .what-if-result h3 { font-size: 29px; } .what-if-ev { font-size: 10px; } .what-if-ev td, .what-if-ev th { padding-left: 2px; padding-right: 2px; } .saved-hand>div>.what-if-explorer { margin-left: -9px; margin-right: -9px; padding-left: 12px; padding-right: 12px; } }

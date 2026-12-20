@@ -14,6 +14,7 @@ import {
   X,
 } from "lucide-react";
 import { Modal, PlayingCard } from "./components";
+import { WhatIfExplorer } from "./WhatIfExplorer";
 import {
   BOARD_COUNT,
   REVIEW_ACTIONS,
@@ -663,6 +664,7 @@ export function SavedHands({
     () => history.state?.riverJournal || null,
   );
   const [deleteError, setDeleteError] = useState("");
+  const [exploring, setExploring] = useState<string | null>(null);
   // Journal dialogs participate in Back/Forward just like the table editors.
   const openSheet = (next: JournalSheet) => {
     history.pushState({ riverJournal: next }, "");
@@ -835,7 +837,7 @@ export function SavedHands({
           <>
             <div className="saved-grid">
               {filtered.map((h) => (
-                <article className="saved-hand" key={h.id}>
+                <article className={`saved-hand ${exploring === h.id ? 'exploring' : ''}`} key={h.id}>
                   <div className="panel-top">
                     <span className="eyebrow">
                       {position(h.table)} · {STREETS[h.table.street]} ·{" "}
@@ -885,6 +887,15 @@ export function SavedHands({
                   >
                     Review at the table <ArrowUpRight size={16} />
                   </button>
+                  <button
+                    className="restore-button what-if-toggle"
+                    aria-expanded={exploring === h.id}
+                    aria-controls={`explore-${h.id}`}
+                    onClick={() => setExploring(exploring === h.id ? null : h.id)}
+                  >
+                    {exploring === h.id ? 'Close What if?' : 'What if? Explore this hand'} <SlidersHorizontal size={16} />
+                  </button>
+                  {exploring === h.id && <div id={`explore-${h.id}`}><WhatIfExplorer key={h.id} table={h.table} context="saved hand" /></div>}
                 </article>
               ))}
             </div>

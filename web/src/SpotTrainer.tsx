@@ -8,6 +8,7 @@ import { assumeMissingRiverBettingRanges, compareChoices, dailySpots, localDay, 
 import type { Choice, ChoiceEV, SharedSpot, TrainerHistory } from './spots';
 import { downloadCard, handCard } from './share-card';
 import { normalizedTable } from './betting';
+import { WhatIfExplorer } from './WhatIfExplorer';
 
 export function ShareSpot({ table }: { table: TableState }) {
   const [message, setMessage] = useState(''), [busy, setBusy] = useState(false), [fallback, setFallback] = useState('');
@@ -60,9 +61,9 @@ function useSpotAnalysis(table: TableState) {
   return { data, error, retry: () => setRetry(v => v + 1) };
 }
 
-function Challenge({ table: originalTable, choice, onChoose, onAdvisor, next, subtitle }: {
+function Challenge({ table: originalTable, choice, onChoose, onAdvisor, next, subtitle, explore = false }: {
   table: TableState; choice?: Choice; onChoose: (choice: Choice, correct: boolean) => void;
-  onAdvisor: (table: TableState) => void; next?: () => void; subtitle: string;
+  onAdvisor: (table: TableState) => void; next?: () => void; subtitle: string; explore?: boolean;
 }) {
   const [uniform, setUniform] = useState(false);
   const baseTable = useMemo(() => normalizedTable(originalTable), [originalTable]);
@@ -116,13 +117,14 @@ function Challenge({ table: originalTable, choice, onChoose, onAdvisor, next, su
       <p className="spot-assumptions">{spotAssumptions(table)}</p>
       <button className="text-button advisor-link" onClick={() => onAdvisor(table)}>Open spot in full table advisor <ArrowUpRight size={16}/></button>
     </aside>
+    {explore && choice && <WhatIfExplorer table={table} />}
   </div>;
 }
 
 export function SharedChallenge({ spot, onAdvisor, onTrain }: { spot: SharedSpot; onAdvisor: (table: TableState) => void; onTrain: () => void }) {
   const [choice, setChoice] = useState<Choice>();
   if (!spot.table) return <section className="spot-invalid"><p className="eyebrow">LET’S GET THE WHOLE PICTURE.</p><h1>This spot link needs a fix.</h1><p role="alert">{spot.error}</p><button className="primary-button" onClick={onTrain}>Try the daily trainer <ArrowRight size={16}/></button></section>;
-  return <><div className="page-title"><div><p className="eyebrow">ONE HAND. YOUR CALL.</p><h1>What would you do<span>?</span></h1><p className="page-subtitle">A friend dealt you a decision. Play it your way.</p></div><button className="secondary-button" onClick={onTrain}><Target size={16}/>Daily trainer</button></div><Challenge key={spotURL(spot.table, 'https://river.invalid')} table={spot.table} choice={choice} onChoose={c => setChoice(c)} onAdvisor={onAdvisor} subtitle="SHARED SPOT" /></>;
+  return <><div className="page-title"><div><p className="eyebrow">ONE HAND. YOUR CALL.</p><h1>What would you do<span>?</span></h1><p className="page-subtitle">A friend dealt you a decision. Play it your way.</p></div><button className="secondary-button" onClick={onTrain}><Target size={16}/>Daily trainer</button></div><Challenge key={spotURL(spot.table, 'https://river.invalid')} table={spot.table} choice={choice} onChoose={c => setChoice(c)} onAdvisor={onAdvisor} subtitle="SHARED SPOT" explore /></>;
 }
 
 export function DailyTrainer({ onAdvisor }: { onAdvisor: (table: TableState) => void }) {

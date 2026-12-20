@@ -71,6 +71,8 @@ const profiles: Record<
   Regular: { vpip: 0.21, pfr: 0.17, three: 0.06, bet: 0.42, continues: 0.55 },
   Tight: { vpip: 0.12, pfr: 0.09, three: 0.025, bet: 0.28, continues: 0.4 },
   Aggressive: { vpip: 0.32, pfr: 0.25, three: 0.1, bet: 0.55, continues: 0.6 },
+  Loose: { vpip: 0.45, pfr: 0.22, three: 0.07, bet: 0.45, continues: 0.8 },
+  Passive: { vpip: 0.3, pfr: 0.08, three: 0.02, bet: 0.22, continues: 0.78 },
 };
 export function drawInfo(hero: number[], board: number[]) {
   const cards = [...hero, ...board],
