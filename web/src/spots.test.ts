@@ -17,7 +17,7 @@ test('iPhone core contract opens the exact hand with no stored state', () => {
   assert.equal(s.table.smallBlind, 1); assert.equal(s.table.bigBlind, 2);
   assert.equal(readSpot('?hero=AsKd'), null);
 });
-test('shared spots default to the public River URL', () => {
+test('shared spots default to the public River URL at the site root', () => {
   const spot = readSpot(core);
   assert.ok(spot?.table);
   const url = new URL(spotURL(spot.table));

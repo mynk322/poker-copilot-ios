@@ -1,5 +1,7 @@
 import { BOARD_COUNT, STREETS, SYMBOLS, money } from './types';
 import type { TableState } from './types';
+import { recapStats } from './session-recap';
+import type { SessionRecap } from './session-recap';
 
 // Native canvas avoids external services, image uploads, and DOM screenshot dependencies.
 export async function handCard(table: TableState): Promise<Blob> {
@@ -47,4 +49,65 @@ export function downloadCard(blob: Blob) {
   const url = URL.createObjectURL(blob), a = document.createElement('a');
   a.href = url; a.download = 'river-what-would-you-do.png'; a.click();
   setTimeout(() => URL.revokeObjectURL(url), 10000);
+}
+
+export async function sessionCard(recap: SessionRecap): Promise<Blob> {
+  await Promise.allSettled([
+    document.fonts.load('68px "Instrument Serif"'),
+    document.fonts.load('700 28px "DM Sans"'),
+  ]);
+  const canvas = document.createElement('canvas');
+  canvas.width = 960;
+  canvas.height = recap.keyHand ? 952 : 768;
+  const ctx = canvas.getContext('2d');
+  if (!ctx) throw new Error('Could not create the recap image.');
+  const tokens = getComputedStyle(document.documentElement);
+  const color = (name: string) => tokens.getPropertyValue(name).trim();
+  const ivory = color('--bg'), paper = color('--surface'), ink = color('--text');
+  const green = color('--accent'), gold = color('--gold'), muted = color('--text-muted');
+  const text = (value: string, x: number, y: number, size: number, fill: string,
+    font = 'DM Sans, sans-serif', maxWidth = 832) => {
+    ctx.font = `${size}px ${font}`;
+    ctx.fillStyle = fill;
+    ctx.fillText(value, x, y, maxWidth);
+  };
+  const box = (x: number, y: number, w: number, h: number, fill: string, radius: number) => {
+    ctx.fillStyle = fill;
+    ctx.beginPath(); ctx.roundRect(x, y, w, h, radius); ctx.fill();
+  };
+  const serif = 'Instrument Serif, Georgia, serif';
+  box(0, 0, 960, canvas.height, ivory, 0);
+  text('♠ river.', 48, 100, 63, green, serif);
+  ctx.textAlign = 'right';
+  text('SESSION RECAP', 912, 94, 24, green);
+  ctx.textAlign = 'left';
+  box(48, 130, 864, 3, gold, 1);
+  text(recap.stakes.toUpperCase(), 48, 190, 24, green);
+  text(recap.title, 48, 270, 68, ink, serif);
+  text(recap.date, 48, 316, 28, muted);
+  box(48, 356, 864, 364, paper, 28);
+  text('NET P&L', 80, 406, 24, muted);
+  text(recap.netLabel, 80, 508, 94, recap.negative ? color('--red') : green, serif, 800);
+  box(80, 530, 800, 2, color('--border'), 1);
+  recapStats(recap).forEach(([label, value], i) => {
+    const x = 80 + (i % 2) * 410, y = 574 + Math.floor(i / 2) * 80;
+    text(label.toUpperCase(), x, y, 20, muted);
+    text(value, x, y + 35, 29, ink, undefined, 380);
+  });
+  if (recap.keyHand) {
+    box(48, 744, 864, 160, green, 28);
+    recap.keyHand.table.hero.forEach((card, i) => {
+      if (!card) return;
+      const x = 80 + i * 90;
+      box(x, 772, 76, 104, paper, 8);
+      text(`${card[0] === 'T' ? '10' : card[0]}${SYMBOLS[card[1]]}`, x + 9, 831, 26,
+        'hd'.includes(card[1]) ? color('--red') : green);
+    });
+    ctx.textAlign = 'right';
+    text(recap.url ? 'KEY HAND · POT' : 'BIGGEST POT', 880, 789, 20, gold);
+    text(recap.pot!, 880, 838, 39, paper, undefined, 610);
+    if (recap.url) text('PLAY THE KEY HAND ↗', 880, 877, 20, gold);
+  }
+  return new Promise((resolve, reject) => canvas.toBlob(blob => blob ? resolve(blob)
+    : reject(new Error('Could not create the recap image.')), 'image/png'));
 }

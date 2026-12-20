@@ -54,6 +54,7 @@ struct HandReplayRegression {
             let url = spot.shareURL!
             let params = Dictionary(uniqueKeysWithValues: URLComponents(url: url, resolvingAgainstBaseURL: false)!
                 .queryItems!.map { ($0.name, $0.value ?? "") })
+            precondition(url.absoluteString.hasPrefix("https://river.mynk322.in/?"))
             precondition(url.query?.hasPrefix("spot=1&") == true)
             precondition(params["street"] == spot.id.title.lowercased() && params["board"] == expectedBoard,
                          "Share Spot must serialize the exact street without future cards")

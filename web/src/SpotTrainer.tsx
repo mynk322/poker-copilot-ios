@@ -7,6 +7,7 @@ import { PlayingCard } from './components';
 import { assumeMissingRiverBettingRanges, compareChoices, dailySpots, localDay, readTrainer, recommendedChoice, spotAssumptions, spotURL, trainerStats, writeTrainer, TRAINER_KEY } from './spots';
 import type { Choice, ChoiceEV, SharedSpot, TrainerHistory } from './spots';
 import { downloadCard, handCard } from './share-card';
+import { canAssumeRiverRanges } from './spot-analysis';
 import { normalizedTable } from './betting';
 import { WhatIfExplorer } from './WhatIfExplorer';
 
@@ -71,7 +72,7 @@ function Challenge({ table: originalTable, choice, onChoose, onAdvisor, next, su
   const baseTable = useMemo(() => normalizedTable(originalTable), [originalTable]);
   const table = useMemo(() => uniform ? assumeMissingRiverBettingRanges(baseTable) : baseTable, [baseTable, uniform]);
   const { data, error, retry } = useSpotAnalysis(table);
-  const needsRiverRanges = table.street === 3 && /River value\/bluff range needed/.test(error);
+  const needsRiverRanges = canAssumeRiverRanges(table, error);
   const buttons = data?.choices || compareChoices(table, { equity: 0, callEV: 0, action: 'Call', amount: 0 } as Analysis);
   const selected = choice && data?.choices.find(c => c.choice === choice);
   const best = data && recommendedChoice(table, data.analysis);

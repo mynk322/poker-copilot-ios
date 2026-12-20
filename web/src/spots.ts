@@ -6,7 +6,7 @@ import type { Analysis } from './engine';
 
 export type Choice = 'Fold' | 'Call' | 'Raise';
 export type SharedSpot = { table: TableState; error?: never } | { error: string; table?: never };
-const publicSpotBase = 'https://river.mynk322.in';
+const publicSpotBase = 'https://river.mynk322.in/';
 const streets = STREETS.map(s => s.toLowerCase());
 const amount = (value: string | null, fallback?: number) => {
   if (value === null && fallback !== undefined) return fallback;
