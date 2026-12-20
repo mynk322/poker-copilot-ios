@@ -5,7 +5,7 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { act, deal, dealerForHeroPosition, foldToHero, legal, newSeats, nextHand, pot, positionOf, positionsFor, settle, startHand, toTable, validLive } from "./live";
 import { normalizedTable } from "./betting";
 import { analyze } from "./engine";
-import { seatPosition } from "./types";
+import { seatPosition, tableError } from "./types";
 import { LiveTableView } from "./LiveTable";
 
 const config = { players: 6, smallBlind: 1, bigBlind: 2, buyIn: 200, currency: "USD" };
@@ -116,6 +116,17 @@ test("everyone folding awards the pot and the next hand moves the button", () =>
   assert.equal(next.handNo, 2);
   assert.deepEqual(next.hero, ["As", "Ad"]);
   assert.equal(next.seats[0].stack, 201, "hero is now the big blind");
+});
+
+test("a live fold-out win can pass card validation for saving without advisor opponents", () => {
+  let h = startHand(config, 3, ["As", "Kd"]);
+  h = act(h, "raise", 6);
+  for (let i = 0; i < 5; i++) h = act(h, "fold");
+  assert.deepEqual(h.winners, [0]);
+  const table = toTable(h);
+  assert.notEqual(tableError(table), "");
+  assert.equal(tableError(table, false), "");
+  assert.notEqual(tableError({ ...table, hero: ["As", null] }, false), "");
 });
 
 test("all-in run-out skips betting and side pots pay the right players", () => {

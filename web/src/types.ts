@@ -228,7 +228,7 @@ export function freshHand(table: TableState): TableState {
     })),
   };
 }
-export function tableError(table: TableState) {
+export function tableError(table: TableState, requireOpponent = true) {
   if (table.hero.some((c) => !c))
     return "Add your two hole cards to see your next move.";
   if (table.board.slice(0, BOARD_COUNT[table.street]).some((c) => !c))
@@ -239,7 +239,7 @@ export function tableError(table: TableState) {
   const cards = [...table.hero, ...table.board].filter(Boolean);
   if (new Set(cards).size !== cards.length)
     return "A card can only appear once. Check your hand and board.";
-  if (!table.players.some((p) => p.active))
+  if (requireOpponent && !table.players.some((p) => p.active))
     return "Mark at least one opponent as in the hand.";
   return "";
 }

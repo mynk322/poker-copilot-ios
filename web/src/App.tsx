@@ -597,7 +597,8 @@ export default function App() {
   const openCards = (hero: boolean, index: number) =>
     setSheet({ type: "cards", hero, index });
   const save = () => {
-    if (error) {
+    const foldOutWin = liveMode && live.stage === "over" && live.winners?.includes(0);
+    if (foldOutWin ? tableError(table, false) : error) {
       setToast("Complete your cards before saving this hand.");
       return;
     }
@@ -614,7 +615,7 @@ export default function App() {
           ...clone(savedReplayContext(liveMode ? restoreSavedDraft({ table }) : draft)),
           note: "",
           tags: [],
-          advice: result && !loading && !provisional ? { action: result.action, amount: result.amount, reason: result.reason } : undefined,
+          advice: result && !error && !loading && !provisional ? { action: result.action, amount: result.amount, reason: result.reason } : undefined,
         },
         ...h,
       ],
