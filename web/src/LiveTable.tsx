@@ -18,6 +18,7 @@ import {
   ListRestart,
   SkipForward,
   Sparkles,
+  StickyNote,
   Undo2,
 } from "lucide-react";
 import { Modal, PlayingCard } from "./components";
@@ -54,7 +55,7 @@ import {
 import type { LiveConfig, LiveHand, LiveSeat } from "./live";
 import type { Analysis } from "./engine";
 import { encode, evaluate } from "./evaluator";
-import { CURRENCIES, RANKS, STYLES, SUITS, SYMBOLS, formatAmount } from "./types";
+import { CURRENCIES, RANKS, SEAT_NOTE_LIMIT, STYLES, SUITS, SYMBOLS, TENDENCY_PRESETS, formatAmount, isTendency, seatNote } from "./types";
 import type { Card, Style } from "./types";
 
 const avatarText = (name: string) => /^Seat (\d+)$/.exec(name)?.[1] ?? name.slice(0, 1).toUpperCase();
@@ -105,7 +106,13 @@ const STYLE_HINTS: Record<Style, string> = {
   Aggressive: "Bets and raises a lot, including bluffs.",
   Loose: "Plays a wide range of hands and often keeps calling.",
   Passive: "Calls more than they raise. Pay attention when they bet.",
+  Nit: GLOSSARY.Nit.def,
+  TAG: GLOSSARY.TAG.def,
+  LAG: GLOSSARY.LAG.def,
+  "Calling Station": GLOSSARY["Calling Station"].def,
+  Maniac: GLOSSARY.Maniac.def,
 };
+const OTHER_STYLES = STYLES.filter(style => !isTendency(style));
 const reduced = () => typeof matchMedia !== "undefined" && matchMedia("(prefers-reduced-motion: reduce)").matches;
 const r2 = (n: number) => Math.round(n * 100) / 100;
 
@@ -556,11 +563,17 @@ function Felt({ h, money, onSeat, hidden }: { h: LiveHand; money: (n: number) =>
               className={`lseat ${i === heroSeat ? "hero" : ""} ${acting ? "acting" : ""} ${s.folded ? "folded" : ""} ${winner ? "winner" : ""}`}
               style={{ left: `${50 + x * 46}%`, top: `${50 + y * 43}%` }}
               onClick={() => onSeat(i)}
-              aria-label={`${i === heroSeat ? "You" : s.name}, ${pos}, stack ${money(s.stack)}${s.folded ? ", folded" : ""}${acting ? ", to act" : ""}. Edit seat`}
+              aria-label={`${i === heroSeat ? "You" : s.name}, ${pos}, stack ${money(s.stack)}${s.style !== "Unknown" ? `, ${s.style}` : ""}${s.note ? ", has note" : ""}${s.folded ? ", folded" : ""}${acting ? ", to act" : ""}. Edit seat`}
             >
               <span className="lseat-avatar">
                 {i === heroSeat ? "You" : avatarText(s.name)}
                 {h.dealer === i && <span className="dchip"><DealerButton size={22} /></span>}
+                {(s.style !== "Unknown" || s.note) && (
+                  <span className="lseat-read" aria-hidden="true">
+                    {s.style === "Calling Station" ? "Station" : s.style !== "Unknown" && s.style}
+                    {s.note && <StickyNote size={10} />}
+                  </span>
+                )}
               </span>
               {i !== heroSeat && <span className="lseat-name">{s.name}</span>}
               <span className="lseat-meta">
@@ -892,6 +905,7 @@ export function LiveTableView({
                   {!hidden && <span>{made}</span>}
                 </p>
                 <p className="rec-reason">{result.reason}</p>
+                {result.exploit && <p className="exploit-line">{result.exploit}</p>}
                 {!hidden && <HowCalculated h={h} r={result} refining={refining} opponents={h.seats.flatMap((s, i) => (i === heroSeat || s.folded ? [] : [s.name]))} />}
               </div>
             ) : null}
@@ -1332,6 +1346,7 @@ function SeatEditor({
 }) {
   const [name, setName] = useState(seat.name);
   const [style, setStyle] = useState<Style>(seat.style);
+  const [note, setNote] = useState(seat.note ?? "");
   const [stack, setStack] = useState(String(seat.stack));
   return (
     <Modal title={seat.name} eyebrow={`${label} · EDIT SEAT`} onClose={onClose}>
@@ -1339,7 +1354,7 @@ function SeatEditor({
         className="wizard-body"
         onSubmit={(e) => {
           e.preventDefault();
-          onSave({ name: name.trim().slice(0, 30) || seat.name, style, stack: Math.max(0, Number(stack) || 0) });
+          onSave({ name: name.trim().slice(0, 30) || seat.name, style, note: seatNote(note), stack: Math.max(0, Number(stack) || 0) });
         }}
       >
         <label className="wlabel">
@@ -1348,11 +1363,21 @@ function SeatEditor({
         </label>
         <fieldset className="wfield">
           <legend>
-            <Term k="style">Player style</Term>
+            <Term k="style">Tendency presets</Term>
           </legend>
           <div className="pill-row">
-            {STYLES.map((st) => (
-              <button type="button" key={st} className={`pill wide ${style === st ? "on" : ""}`} onClick={() => setStyle(st)}>
+            {TENDENCY_PRESETS.map((st) => (
+              <button type="button" key={st} aria-pressed={style === st} className={`pill wide ${style === st ? "on" : ""}`} onClick={() => setStyle(st)}>
+                {st}
+              </button>
+            ))}
+          </div>
+        </fieldset>
+        <fieldset className="wfield">
+          <legend>Other profiles</legend>
+          <div className="pill-row">
+            {OTHER_STYLES.map((st) => (
+              <button type="button" key={st} aria-pressed={style === st} className={`pill wide ${style === st ? "on" : ""}`} onClick={() => setStyle(st)}>
                 {st}
               </button>
             ))}
@@ -1361,11 +1386,15 @@ function SeatEditor({
             {STYLE_HINTS[style]}
           </p>
         </fieldset>
+        <label className="wlabel wlabel-note">
+          <span>Note <small>private · optional</small></span>
+          <input maxLength={SEAT_NOTE_LIMIT} value={note} placeholder="Calls down light, overfolds to 3-bets" onChange={(e) => setNote(e.target.value)} />
+        </label>
         <label className="wlabel">
           <span>
             <Term k="stack">Chips behind</Term> <small>now {money(seat.stack)}</small>
           </span>
-          <input type="number" min="0" inputMode="decimal" value={stack} onChange={(e) => setStack(e.target.value)} />
+          <input type="number" min="0" step="any" inputMode="decimal" value={stack} onChange={(e) => setStack(e.target.value)} />
         </label>
         <div className="rebuy-row">
           <p>

@@ -123,6 +123,12 @@ button:not(:disabled):active { transform: scale(0.97); }
   transition: box-shadow var(--mid), transform var(--mid) var(--ease-spring);
 }
 .lseat.hero .lseat-avatar { background: var(--accent); color: var(--accent-fg); font: 600 15px var(--font); letter-spacing: 0.5px; }
+.lseat-read {
+  position: absolute; top: -7px; left: 50%; transform: translateX(-50%);
+  display: inline-flex; align-items: center; gap: 2px; white-space: nowrap;
+  padding: 1px 4px; border-radius: 6px; background: var(--bg); color: var(--text-muted);
+  font: 650 9px/1.25 var(--font);
+}
 .lseat-name { font-size: 15px; font-weight: 650; background: var(--bg); padding: 1px 7px; border-radius: 6px; max-width: 112px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .lseat-meta { font-size: 14px; color: var(--text-muted); background: var(--bg); padding: 1px 7px; border-radius: 6px; white-space: nowrap; display: inline-flex; align-items: center; gap: 4px; }
 .lseat-meta b { color: var(--accent); font-weight: 700; margin-right: 2px; }
@@ -215,6 +221,7 @@ button:not(:disabled):active { transform: scale(0.97); }
 .rec-stats b { color: #fff; font-size: 20px; }
 .rec-eq b { font-size: 28px !important; }
 .rec-reason { font-size: 14px; line-height: 1.5; color: #c9d6c6; margin-top: 10px; }
+.exploit-line { margin-top: 8px; font-size: 13px; line-height: 1.4; color: #f3e8cd; }
 .rec-empty { display: flex; flex-direction: column; gap: 10px; align-items: flex-start; font-size: 14px; line-height: 1.5; }
 .rec-empty .secondary-button { background: #ffffff1a; color: #fff; border-color: #ffffff30; }
 .rec-loading { display: flex; align-items: center; gap: 10px; font-size: 15px; min-height: 60px; }
@@ -319,6 +326,7 @@ button:not(:disabled):active { transform: scale(0.97); }
   min-height: 44px; border: 1px solid var(--border); border-radius: 12px; padding: 0 12px; background: #fff; font-size: 16px;
 }
 .wlabel input { width: 140px; }
+.wlabel-note input { width: 100%; }
 .wizard-note { font-size: 15px; line-height: 1.55; color: var(--text-muted); }
 .wizard-note.small { font-size: 12px; }
 .wizard-note b { color: var(--text); }
@@ -404,6 +412,8 @@ button:not(:disabled):active { transform: scale(0.97); }
   .live-pot strong { font-size: 32px; }
   .lseat { width: 84px; }
   .lseat-avatar { width: 48px; height: 48px; font-size: 22px; border-width: 3px; }
+  .lseat-read { top: -3px; padding: 0 3px; font-size: 8.5px; line-height: 1.15; }
+  .lseat-read svg { width: 8px; height: 8px; }
   .lseat-name { font-size: 13px; max-width: 84px; }
   .lseat-meta { font-size: 12px; padding: 0 5px; }
   .lseat-meta .chip-sprite { display: none; }

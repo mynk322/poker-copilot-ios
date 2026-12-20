@@ -6,6 +6,7 @@ import {
   exampleTable,
   REVIEW_ACTIONS,
   CURRENCIES,
+  seatNote,
 } from "./types";
 import type {
   HandAdvice,
@@ -53,6 +54,7 @@ export function validTable(value: unknown): value is TableState {
         p.name.trim().length > 0 &&
         p.name.length <= 30 &&
         STYLES.includes(p.style) &&
+        (p.note === undefined || typeof p.note === "string") &&
         isAmount(p.stack) &&
         (p.committed === undefined || isAmount(p.committed)) &&
         (p.range === undefined ||
@@ -82,6 +84,12 @@ export function validTable(value: unknown): value is TableState {
     (t.bettingConfirmed === undefined ||
       typeof t.bettingConfirmed === "boolean")
   );
+}
+function withSeatNotes(table: TableState): TableState {
+  return { ...table, players: table.players.map(({ note: raw, ...player }) => {
+    const note = seatNote(raw);
+    return { ...player, ...(note ? { note } : {}) };
+  }) };
 }
 function readEarlierStreets(value: unknown, street: number): StreetDecision[] {
   return readStreetSnapshots(value).filter(t => t.street < street).slice(-3);
@@ -124,7 +132,7 @@ export function readTableDraft(): ReplayDraft & { reviewing?: boolean } {
         earlierStreets?: unknown; estimated?: unknown; reviewing?: unknown;
       };
       return {
-        table, earlierStreets: readStreetSnapshots(earlierStreets).slice(-STREETS.length),
+        table: withSeatNotes(table), earlierStreets: readStreetSnapshots(earlierStreets).slice(-STREETS.length),
         ...(typeof estimated === "boolean" ? { estimated } : {}),
         ...(typeof reviewing === "boolean" ? { reviewing } : {}),
       };
@@ -175,7 +183,7 @@ export function migrateHand(value: unknown): SavedHand | null {
   return {
     id: x.id,
     date: x.date,
-    table: x.table,
+    table: withSeatNotes(x.table),
     ...(earlierStreets.length ? { earlierStreets } : {}),
     ...(typeof x.streetConfirmed === "boolean" ? { streetConfirmed: x.streetConfirmed } : {}),
     note: typeof x.note === "string" ? x.note : "",

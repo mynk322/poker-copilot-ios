@@ -67,20 +67,8 @@ import type { RangeAction, RangeSpot } from "./preflop";
 import { recordRangeDecisionIntoLeakProgress } from "./range-trainer";
 import { readQuickDrillStats } from "./quick-drill";
 import { LiveTableView, SetupWizard } from "./LiveTable";
-import { heroSeat, legal, persistLive, readLive, toTable } from "./live";
+import { heroSeat, legal, persistLive, readLive, toTable, withAssumedRanges } from "./live";
 import type { LiveHand } from "./live";
-
-// Opt-in defaults when the engine needs an explicit range the live tracker can't observe.
-const STRONG_RERAISE = "TT+, AQs+, AKo, KQs:0.5";
-const RIVER_BETTING = "TT+, 88-22:0.5, AJs+, KQs, QJs, JTs:0.5, T9s:0.5, 98s:0.5, A5s-A2s:0.5, AQo+, KQo:0.5";
-function withAssumedRanges(t: TableState): TableState {
-  return {...t, players: t.players.map(p => {
-    if (!p.active || p.range?.trim()) return p;
-    if (["threeBet","fourBet","squeeze"].includes(p.preflop || "")) return {...p, range: STRONG_RERAISE};
-    if (t.street === 3 && t.toCall > 0 && ["bet","raised"].includes(p.action || "")) return {...p, range: RIVER_BETTING};
-    return p;
-  })};
-}
 
 type Page = "table" | "saved" | "learn" | "trainer" | "challenge" | "drills";
 const CardEditor=lazy(()=>import("./entry").then(module=>({default:module.CardEditor})));
@@ -272,6 +260,7 @@ function Advice({
                 </p>
               )}
               <p className="recommendation-reason">{result.reason}</p>
+              {result.exploit && <p className="exploit-line">{result.exploit}</p>}
               {provisional && <p className="range-caveat">This can change when you confirm the pot, call and player actions above.</p>}
             </div>
             <div className="advice-divider" />
@@ -630,7 +619,8 @@ export default function App() {
       );
     };
     setRefining(false);
-    worker.postMessage({ id, table: liveMode && assume ? withAssumedRanges(table) : table, precise: liveMode, raiseAllowed });
+    const assumeTendencyRange = liveMode && assume;
+    worker.postMessage({ id, table: assumeTendencyRange ? withAssumedRanges(table) : table, precise: liveMode, raiseAllowed, assumeTendencyRange });
     return () => worker.terminate();
   }, [table, error, analysisEpoch, page, assume, liveMode, raiseAllowed]);
   const changeLive = (next: LiveHand, record = true) => {
