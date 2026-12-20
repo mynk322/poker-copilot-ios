@@ -99,6 +99,23 @@ test('without EV, identical bet sizing matches and different or unknown sizing d
   const free = { ...table, toCall: 0 };
   assert.equal(headToHead(free, revealSpot('Call', null, { actual: { action: 'check' } })!).verdict, 'matched');
 });
+test('a locked raise still matches after uniform river ranges change River’s preferred size', () => {
+  const opponents = encodeURIComponent(JSON.stringify([{ streetAction: 'bet', committed: 8, stack: 200 }]));
+  const spot = readSpot(`?spot=1&hero=AsAd&board=Kc8c8h2s3d&pot=48&call=8&stack=200&players=2&street=river&minRaise=16&challenge=1&actual=raise&actualAmt=16&opponents=${opponents}`)!;
+  assert.ok(spot.table);
+  assert.throws(() => analyzeSpot(spot.table!), /River value\/bluff range needed/);
+  const raiseTo = compareChoices(spot.table).find(c => c.choice === 'Raise')!.amount;
+  assert.equal(raiseTo, 16);
+  assert.equal(headToHead(spot.table, revealSpot('Raise', null, spot.challenge, raiseTo)!).verdict, 'matched');
+  const table = assumeMissingRiverBettingRanges(spot.table);
+  const data = analyzeSpot(table);
+  const river = data.choices.find(c => c.choice === 'Raise')!;
+  assert.notEqual(river.amount, raiseTo);
+  const locked = compareChoices(table, data.analysis, raiseTo).find(c => c.choice === 'Raise')!;
+  const result = headToHead(table, revealSpot('Raise', data, spot.challenge, raiseTo)!);
+  assert.equal(result.verdict, 'matched');
+  assert.equal(result.riverDelta, locked.ev! - river.ev!);
+});
 test('CAD and AUD links shared from iPhone retain the original currency', () => {
   for (const currency of ['CAD', 'AUD']) {
     const spot = readSpot(`${core}&currency=${currency}`);

@@ -202,25 +202,24 @@ export function compareChoices(input: TableState, a: Pick<Analysis, 'action' | '
 }
 
 export function revealSpot(choice: Choice | undefined, data: { analysis: Analysis; choices: ChoiceEV[] } | null,
-  challenge?: BeatMySpot) {
-  return choice ? { choice, data, challenge } : null;
+  challenge?: BeatMySpot, raiseTo?: number) {
+  return choice ? { choice, data, challenge, raiseTo } : null;
 }
 
 export function headToHead(input: TableState, reveal: NonNullable<ReturnType<typeof revealSpot>>) {
-  const { data, choice, challenge } = reveal;
+  const { data, choice, challenge, raiseTo } = reveal;
   const actual = challenge?.actual;
   const table = normalizedTable(input);
-  if (!data) {
-    const pick = compareChoices(table).find(c => c.choice === choice && c.available);
-    const action = choice === 'Fold' ? 'fold' : choice === 'Raise' ? 'raise' : table.toCall > 0 ? 'call' : 'check';
-    const amount = pick && pick.amount + (choice === 'Raise' ? table.committed || 0 : 0);
-    const matched = pick && actual?.action === action && (actual.amount === undefined
-      ? choice !== 'Raise' : amount !== undefined && Math.abs(actual.amount - amount) < 1e-6);
-    return { verdict: matched ? 'matched' : null, riverDelta: null, actual } as const;
-  }
+  const picks = raiseTo !== undefined || !data ? compareChoices(table, data?.analysis, raiseTo) : data.choices;
+  const pick = picks.find(c => c.choice === choice && c.available);
+  const action = choice === 'Fold' ? 'fold' : choice === 'Raise' ? 'raise' : table.toCall > 0 ? 'call' : 'check';
+  const amount = pick && pick.amount + (choice === 'Raise' ? table.committed || 0 : 0);
+  const matched = pick && actual?.action === action && (actual.amount === undefined
+    ? choice !== 'Raise' : amount !== undefined && Math.abs(actual.amount - amount) < 1e-6);
+  if (!data) return { verdict: matched ? 'matched' : null, riverDelta: null, actual } as const;
   const { analysis, choices } = data;
   const value = (pick?: ChoiceEV) => pick?.available ? pick.ev : null;
-  const yours = value(choices.find(c => c.choice === choice));
+  const yours = value(pick);
   const river = value(choices.find(c => c.choice === recommendedChoice(table, analysis)));
   let theirs: number | null = null;
   if (actual?.action === 'fold') theirs = 0;
@@ -234,7 +233,7 @@ export function headToHead(input: TableState, reveal: NonNullable<ReturnType<typ
   }
   const delta = yours === null || theirs === null ? null : yours - theirs;
   return {
-    verdict: delta === null ? null : Math.abs(delta) < 0.005 ? 'matched' : delta > 0 ? 'beat' : 'trailed',
+    verdict: matched ? 'matched' : delta === null ? null : Math.abs(delta) < 0.005 ? 'matched' : delta > 0 ? 'beat' : 'trailed',
     riverDelta: yours === null || river === null ? null : yours - river,
     actual,
   };
