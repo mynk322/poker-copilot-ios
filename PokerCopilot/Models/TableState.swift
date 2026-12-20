@@ -195,14 +195,21 @@ final class TableStore: ObservableObject {
         if draft != table { table = draft }
     }
     func setStreet(_ street: Street) {
-        if street.rawValue < table.street.rawValue, var recorded = earlierStreets.last(where: {
+        let recorded = street.rawValue < table.street.rawValue ? earlierStreets.last(where: {
             $0.street == street && $0.hero == table.hero && $0.currency == table.currency &&
                 $0.board.prefix(street.cardCount).elementsEqual(table.board.prefix(street.cardCount))
-        }) {
-            recorded.board = table.board
-            table = recorded
-        } else {
-            updateTable { $0.setStreet(street) }
+        }) : nil
+        updateTable { draft in
+            draft.setStreet(street)
+            guard let recorded else { return }
+            draft.pot = recorded.pot
+            draft.toCall = recorded.toCall
+            draft.heroCommitted = recorded.heroCommitted
+            for index in draft.players.indices {
+                let player = recorded.players.first { $0.id == draft.players[index].id }
+                draft.players[index].streetAction = player?.streetAction
+                draft.players[index].committed = player?.committed
+            }
         }
     }
     func setBoard(_ cards: [PlayingCard?]) { updateTable { $0.setBoard(cards) } }

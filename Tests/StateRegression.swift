@@ -34,11 +34,22 @@ struct StateRegression {
         store.table.pot = 55
         store.table.heroStack = 172
         store.table.board[3] = PlayingCard(rank: "K", suit: "d")
+        store.table.smallBlind = 2
+        store.table.bigBlind = 4
+        store.table.dealerSeat = 1
+        store.table.players[0].style = .tight
+        store.table.players[0].stack = 149
+        store.setPlayerCount(7)
+        let addedPlayer = store.table.players.last!
         var restoredUpdates: [TableState] = []
         let restoration = store.$table.dropFirst().sink { restoredUpdates.append($0) }
         store.setStreet(.flop)
         precondition(store.table.toCall == 8, "Revisiting a recorded flop must restore its call amount")
-        precondition(store.table.pot == 24 && store.table.heroStack == 200 && store.table.heroCommitted == 20)
+        precondition(store.table.smallBlind == 2 && store.table.bigBlind == 4 && store.table.dealerSeat == 1,
+                     "Rewinding must not undo later blind and dealer corrections")
+        precondition(store.table.players[0].style == .tight && store.table.players[0].stack == 149 &&
+                     store.table.players.last == addedPlayer, "Rewinding must preserve profile and lineup corrections")
+        precondition(store.table.pot == 24 && store.table.heroCommitted == 20 && store.table.heroStack == 172)
         precondition(store.table.players[0].streetAction == "bet" && store.table.players[0].committed == 28)
         restoration.cancel()
         precondition(restoredUpdates == [store.table], "Restoring a street must publish one complete decision")
