@@ -18,10 +18,17 @@ struct ReplaySpot: Identifiable {
                 $0.street == street && $0.hero == hand.table.hero && $0.currency == hand.table.currency &&
                     $0.board.prefix(street.cardCount).elementsEqual(visible)
             }
-            var table = recorded ?? hand.table
-            table.setStreet(street)
-            table.board = Array(visible) + Array(repeating: nil, count: 5 - visible.count)
-            return Self(table: table, isEstimated: recorded == nil)
+            let board = Array(visible) + Array(repeating: nil, count: 5 - visible.count)
+            var estimate = hand.table
+            estimate.setStreet(street)
+            estimate.board = board
+            if var recorded {
+                recorded.board = board
+                if street == hand.table.street || recorded.engineState != nil || estimate.engineState == nil {
+                    return Self(table: recorded, isEstimated: false)
+                }
+            }
+            return Self(table: estimate, isEstimated: true)
         }
     }
 }

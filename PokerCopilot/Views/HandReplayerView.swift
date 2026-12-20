@@ -127,7 +127,7 @@ struct HandReplayerView: View {
                 Text(spot.isEstimated ? "Estimated context" : "Recorded context")
                     .font(.headline).accessibilityAddTraits(.isHeader)
                 if spot.isEstimated {
-                    Text("No decision was recorded for this street. This estimate uses the saved pot, stacks and opponents without later-street wagers.")
+                    Text("No usable decision was recorded for this street. This estimate uses the saved pot, stacks and opponents without later-street wagers.")
                         .font(.footnote).foregroundStyle(Palette.muted)
                 }
                 metric("Pot", table.money(game?.pot ?? table.pot))

@@ -29,6 +29,21 @@ struct HandReplayRegression {
         var folded = river
         folded.players[0].isInHand = false
         precondition(ReplaySpot.timeline(for: SavedHand(table: folded)).last?.shareURL == nil, "Do not share a link the spot explorer will reject")
+        var noPotFlop = flop
+        noPotFlop.pot = 0
+        var fundedTurn = river
+        fundedTurn.setStreet(.turn)
+        let fallbackTimeline = ReplaySpot.timeline(for: SavedHand(table: fundedTurn, earlierStreets: [noPotFlop]))
+        let fallbackFlop = fallbackTimeline[1]
+        precondition(fallbackFlop.isEstimated && fallbackFlop.table.pot == fundedTurn.pot &&
+                     fallbackFlop.table.engineState != nil, "A zero-pot historical flop must use playable estimated context")
+        precondition(fallbackFlop.table.toCall == 0 && fallbackFlop.table.board[3] == nil)
+        var fallbackResults: [Street: ReplayAnalysis] = [:]
+        for spot in fallbackTimeline.dropFirst() {
+            fallbackResults[spot.id] = try await ReplayAnalysis.evaluate(spot.table,
+                                                                        options: EquityOptions(maxExactTrials: 0, iterations: 500))
+        }
+        precondition(ReplaySwing.timeline(fallbackResults)[.turn] != nil, "Fallback analysis must restore the flop-to-turn swing")
 
         let expectedBoards = ["", "Qh8c2s", "Qh8c2sKd", "Qh8c2sKdJh"]
         var results: [Street: ReplayAnalysis] = [:]
