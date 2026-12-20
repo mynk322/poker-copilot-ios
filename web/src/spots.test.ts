@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { analyze } from './engine';
 import { exampleTable, money } from './types';
-import { assumeMissingRiverBettingRanges, challengeURL, compareChoices, dailySpots, headToHead, localDay, previousDay, readSpot, readTrainer, recommendedChoice, revealSpot, seeded, spotSeed, spotURL, trainerStats, writeTrainer, TRAINER_KEY } from './spots';
+import { assumeMissingRiverBettingRanges, challengeURL, compareChoices, dailySpots, headToHead, localDay, previousDay, readSpot, readTrainer, recommendedChoice, revealSpot, savedChallengeURL, seeded, spotSeed, spotURL, trainerStats, writeTrainer, TRAINER_KEY } from './spots';
 import { validTable } from './storage';
 import { normalizedTable } from './betting';
 import { analyzeSpot, canChooseSpot } from './spot-analysis';
@@ -242,6 +242,18 @@ test('all-in choices distinguish calling from raising and disallow impossible ra
   assert.equal(compareChoices(t, a)[2].available, false);
   t.stack = 100;
   assert.equal(recommendedChoice(t, { ...a, action: 'All-in', amount: 100 }), 'Raise');
+});
+test('a recorded all-in raise encodes the raise-to total while an all-in call encodes chips added', () => {
+  const opponents = encodeURIComponent(JSON.stringify([{ streetAction: 'bet', committed: 18, stack: 200 }]));
+  const table = readSpot(`?spot=1&hero=AsKd&board=Kc8c8h&pot=48&call=8&stack=20&players=2&street=flop&committed=10&opponents=${opponents}`)!.table!;
+  const hand = { id: 'all-in', date: '2026-12-20', note: '', tags: [], table, actualAction: 'All-in' as const, actualAmount: 20 };
+  const spot = readSpot(new URL(savedChallengeURL(hand)).search)!;
+  assert.deepEqual(spot.challenge?.actual, { action: 'raise', amount: 30 });
+  const analysis = { ...analyze(spot.table!, 25, seeded(2)), action: 'All-in' as const, amount: 20 };
+  const reveal = revealSpot('Raise', { analysis, choices: compareChoices(spot.table!, analysis) }, spot.challenge);
+  assert.equal(headToHead(spot.table!, reveal!).verdict, 'matched');
+  const call = readSpot(new URL(savedChallengeURL({ ...hand, table: { ...table, stack: 8 }, actualAmount: 8 })).search);
+  assert.deepEqual(call?.challenge?.actual, { action: 'call', amount: 8 });
 });
 test('fractional outstanding bets use chip-scale tolerance when comparing commitments', () => {
   const t = exampleTable(); t.players = t.players.slice(0, 1); t.dealer = 0;

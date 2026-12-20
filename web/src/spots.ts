@@ -136,7 +136,8 @@ export function savedChallengeURL(hand: SavedHand, table = hand.table, estimated
     case 'All-in': {
       const t = normalizedTable(table);
       const call = t.stack <= t.toCall;
-      return challengeURL(table, { action: call ? 'call' : 'raise', amount: hand.actualAmount });
+      const amount = call || hand.actualAmount === undefined ? hand.actualAmount : hand.actualAmount + (t.committed || 0);
+      return challengeURL(table, { action: call ? 'call' : 'raise', amount });
     }
     default: return challengeURL(table);
   }
