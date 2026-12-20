@@ -23,7 +23,7 @@ The static production server listens on `0.0.0.0:4173`. Set `PORT` to choose ano
 
 ## Public hosting
 
-Shared challenges link to `https://mynk322.github.io/poker-copilot-ios/`. In the repository’s [Pages settings](https://github.com/mynk322/poker-copilot-ios/settings/pages), set the build and deployment source to **GitHub Actions** and ensure the site is public. Pages on a private repository requires an eligible GitHub plan. The Pages workflow builds and deploys `web/` on pushes to `main` or when run manually. To preview the same project path locally, run `npm run build -- --base /poker-copilot-ios/` and `npx vite preview --base /poker-copilot-ios/`.
+Shared challenges link to `https://river.mynk322.in/`. Vercel hosts the Vite app with `web/` as the project root and `dist/` as the build output. To preview the production build locally, run `npm run build` followed by `npm start` from `web/`.
 
 ## Features
 
