@@ -134,6 +134,15 @@ test('unrecorded earlier opening bets are not inflated to a later raise price', 
   assert.equal(buildWhatIf(original, draft).table.players[1].committed, 25);
 });
 
+test('funded unrecorded callers count toward a single postflop bet price', () => {
+  const original = spot();
+  original.players.push({ ...original.players[0], id: 'unrecorded-caller', action: 'called', committed: undefined });
+  assert.throws(() => buildWhatIf(original, { ...initialWhatIf(original), pot: '8' }), /street contributions \(16\)/);
+  assert.equal(buildWhatIf(original, { ...initialWhatIf(original), pot: '16' }).table.pot, 16);
+  const changed = { ...initialWhatIf(original), call: '12', pot: '20' };
+  assert.throws(() => buildWhatIf(original, changed), /street contributions \(24\)/);
+});
+
 test('a short all-in big blind does not invent unposted pot contributions', () => {
   const original = readSpot('?spot=1&hero=AsKd&street=preflop&pot=2&call=1&stack=200&players=3')!.table!;
   original.dealer = 2; original.committed = 1;
