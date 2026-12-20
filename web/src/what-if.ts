@@ -70,9 +70,10 @@ export function buildWhatIf(original: TableState, draft: WhatIfDraft) {
   }
   const normalized = normalizedTable(table);
   if (normalized.toCall > toCall + 1e-6) throw new Error('To call is below the required preflop blind.');
-  // Without a later raise, a funded postflop bet/call shares the current price.
-  // Once someone raises, an earlier action alone no longer reveals its amount.
-  const singlePostflopPrice = table.street > 0 && !players.some(p => p.active && p.action === 'raised');
+  // Infer a single price only when action labels explain every entered wager.
+  // A raise or an unlabeled investment can leave earlier bet/call amounts unknown.
+  const singlePostflopPrice = table.street > 0 && !players.some(p =>
+    p.action === 'raised' || ((p.committed || 0) > 0 && !['bet', 'called'].includes(p.action || '')));
   const contributions = table.players.map((p, i) => ({ p, amount: p.committed || (p.active && p.stack > 0 && (
     (table.street === 0 && ['unknown', 'limped'].includes(p.preflop || 'unknown')) ||
     (singlePostflopPrice && ['bet', 'called'].includes(p.action || ''))

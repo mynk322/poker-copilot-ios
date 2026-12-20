@@ -143,6 +143,18 @@ test('funded unrecorded callers count toward a single postflop bet price', () =>
   assert.throws(() => buildWhatIf(original, changed), /street contributions \(24\)/);
 });
 
+test('unlabeled entered wagers keep earlier unrecorded calls ambiguous', () => {
+  const original = spot(); original.toCall = 20; original.pot = 36;
+  original.players[0].committed = undefined;
+  original.players.push({ ...original.players[0], id: 'earlier-caller', action: 'called' });
+  original.players.push({ ...original.players[0], id: 'unlabeled-raiser', action: 'none', committed: 20 });
+  for (const action of ['none', undefined] as const) {
+    original.players[2].action = action;
+    assert.equal(buildWhatIf(original, initialWhatIf(original)).table.pot, 36);
+    assert.equal(buildWhatIf(original, { ...initialWhatIf(original), call: '25', pot: '41' }).table.pot, 41);
+  }
+});
+
 test('a short all-in big blind does not invent unposted pot contributions', () => {
   const original = readSpot('?spot=1&hero=AsKd&street=preflop&pot=2&call=1&stack=200&players=3')!.table!;
   original.dealer = 2; original.committed = 1;
