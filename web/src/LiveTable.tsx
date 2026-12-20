@@ -28,12 +28,14 @@ import { GLOSSARY, Term } from "./glossary";
 import {
   STREET_NAMES,
   act,
+  addSeatBuyIn,
   boardNeeded,
   deal,
   dealerForHeroPosition,
   describe,
   foldToHero,
   heroSeat,
+  lastBuyIn,
   legal,
   newSeats,
   net,
@@ -47,6 +49,7 @@ import {
   positionsFor,
   settle,
   startHand,
+  totalBuyIns,
 } from "./live";
 import type { LiveConfig, LiveHand, LiveSeat } from "./live";
 import type { Analysis } from "./engine";
@@ -265,6 +268,13 @@ export function SetupWizard({
   const faux = seats.length === count ? seats : newSeats(config, seats);
   const first = useMemo(() => startHand(config, dealer % count, [null, null], faux).toAct, [config, dealer, count, faux]);
   const valid = config.bigBlind > 0 && config.smallBlind > 0 && config.smallBlind <= config.bigBlind && config.buyIn >= config.bigBlind;
+  const updateStartingStacks = (buyIn: number) => {
+    if (!carry) setSeats(prev => prev.map(seat => ({
+      ...seat,
+      stack: r2(Math.max(0, seat.stack + buyIn - config.buyIn)),
+      buyInAmounts: [buyIn, ...(seat.buyInAmounts ?? []).slice(1)],
+    })));
+  };
   const setCount = (players: number) => {
     const label = heroPos;
     setConfig({ ...config, players });
@@ -315,7 +325,7 @@ export function SetupWizard({
                       setCustom(false);
                       const buyIn = config.buyIn === config.bigBlind * 100 || !live ? b * 100 : config.buyIn;
                       setConfig({ ...config, smallBlind: s, bigBlind: b, buyIn });
-                      setSeats((prev) => prev.map((x) => ({ ...x, stack: carry ? x.stack : buyIn })));
+                      updateStartingStacks(buyIn);
                     }}
                   >
                     {s}/{b}
@@ -351,7 +361,7 @@ export function SetupWizard({
                     onChange={(e) => {
                       const buyIn = Number(e.target.value);
                       setConfig({ ...config, buyIn });
-                      if (!carry) setSeats((prev) => prev.map((x) => ({ ...x, stack: buyIn })));
+                      updateStartingStacks(buyIn);
                     }}
                   />
                 </label>
@@ -364,7 +374,7 @@ export function SetupWizard({
                       onClick={() => {
                         const buyIn = m * config.bigBlind;
                         setConfig({ ...config, buyIn });
-                        if (!carry) setSeats((prev) => prev.map((x) => ({ ...x, stack: buyIn })));
+                        updateStartingStacks(buyIn);
                       }}
                     >
                       {m} BB
@@ -423,7 +433,7 @@ export function SetupWizard({
                           <option key={st}>{st}</option>
                         ))}
                       </select>
-                      <button type="button" className="pill rebuy-pill" aria-label={`Add a buy-in for ${s.name}`} onClick={() => setSeats(faux.map((x, j) => (j === i ? { ...x, stack: r2(x.stack + config.buyIn), buyIns: (x.buyIns ?? 1) + 1 } : x)))}>
+                      <button type="button" className="pill rebuy-pill" aria-label={`Add a buy-in for ${s.name}`} onClick={() => setSeats(faux.map((x, j) => j === i ? addSeatBuyIn(x, config.buyIn) : x))}>
                         <Plus size={14} /> {(s.buyIns ?? 1) > 1 ? `×${s.buyIns}` : "Rebuy"}
                       </button>
                     </div>
@@ -759,7 +769,7 @@ export function LiveTableView({
   };
   const dropBuyIn = (i: number) => {
     onLive(removeBuyIn(h, i));
-    notify(`Removed ${i === heroSeat ? "your" : `${who(i)}’s`} last buy-in (−${money(h.config.buyIn)}).`, true);
+    notify(`Removed ${i === heroSeat ? "your" : `${who(i)}’s`} last buy-in (−${money(lastBuyIn(h.seats[i], h.config.buyIn))}).`, true);
   };
   const [sizing, setSizing] = useState(false);
   const [boardDraft, setBoardDraft] = useState<Card[]>([]);
@@ -1177,7 +1187,7 @@ export function LiveTableView({
           <div className="wizard-body">
             <p className="dock-sub">
               {h.seats[buyInFor].buyIns ?? 1} <Term k="buyIn">buy-in</Term>
-              {(h.seats[buyInFor].buyIns ?? 1) > 1 ? "s" : ""} so far ({money((h.seats[buyInFor].buyIns ?? 1) * h.config.buyIn)}), now {money(h.seats[buyInFor].stack)} in chips. Result{" "}
+              {(h.seats[buyInFor].buyIns ?? 1) > 1 ? "s" : ""} so far ({money(totalBuyIns(h.seats[buyInFor], h.config.buyIn))}), now {money(h.seats[buyInFor].stack)} in chips. Result{" "}
               <b className={net(h, buyInFor) >= 0 ? "up" : "down"}>
                 {net(h, buyInFor) >= 0 ? "+" : "−"}
                 {money(Math.abs(net(h, buyInFor)))}
@@ -1187,7 +1197,7 @@ export function LiveTableView({
             <div className="modal-actions buyin-actions">
               {canRemoveBuyIn(h, buyInFor) && (
                 <button type="button" className="secondary-button" onClick={() => { dropBuyIn(buyInFor); setBuyInFor(null); }}>
-                  <Minus size={15} /> Remove last ({money(h.config.buyIn)})
+                  <Minus size={15} /> Remove last ({money(lastBuyIn(h.seats[buyInFor], h.config.buyIn))})
                 </button>
               )}
               <button type="button" className="secondary-button" onClick={() => setBuyInFor(null)}>
@@ -1346,7 +1356,7 @@ function SeatEditor({
         </label>
         <div className="rebuy-row">
           <p>
-            <Term k="rebuy">Buy-ins</Term>: <b>{seat.buyIns ?? 1}</b> ({money((seat.buyIns ?? 1) * buyIn)}) · result{" "}
+            <Term k="rebuy">Buy-ins</Term>: <b>{seat.buyIns ?? 1}</b> ({money(totalBuyIns(seat, buyIn))}) · result{" "}
             <b className={result >= 0 ? "up" : "down"}>{result >= 0 ? "+" : "−"}{money(Math.abs(result))}</b>
           </p>
           <div className="rebuy-actions">

@@ -16,6 +16,7 @@ export interface LiveSeat {
   folded: boolean;
   acted: boolean;
   buyIns?: number; // how many buy-ins this seat has taken in this game
+  buyInAmounts?: number[];
 }
 export interface LiveAction {
   street: number;
@@ -116,6 +117,20 @@ function advance(h: LiveHand, from: number) {
   h.stage = h.street === 3 ? "showdown" : "deal";
 }
 
+const buyInAmounts = (seat: LiveSeat, buyIn: number) =>
+  seat.buyInAmounts ?? Array.from({ length: seat.buyIns ?? 1 }, () => buyIn);
+
+export const totalBuyIns = (seat: LiveSeat, buyIn: number) =>
+  round(buyInAmounts(seat, buyIn).reduce((sum, amount) => sum + amount, 0));
+
+export const lastBuyIn = (seat: LiveSeat, buyIn: number) =>
+  seat.buyInAmounts?.at(-1) ?? buyIn;
+
+export function addSeatBuyIn(seat: LiveSeat, buyIn: number, amount = buyIn): LiveSeat {
+  const amounts = [...buyInAmounts(seat, buyIn), amount];
+  return { ...seat, stack: round(seat.stack + amount), buyIns: amounts.length, buyInAmounts: amounts };
+}
+
 export function newSeats(config: LiveConfig, previous?: LiveSeat[]): LiveSeat[] {
   return Array.from({ length: config.players }, (_, i) => {
     const old = previous?.[i];
@@ -123,12 +138,13 @@ export function newSeats(config: LiveConfig, previous?: LiveSeat[]): LiveSeat[] 
       id: old?.id ?? localId(),
       name: old?.name ?? (i === 0 ? "You" : `Seat ${i + 1}`),
       style: old?.style ?? "Unknown",
-      stack: old && old.stack > 0 ? old.stack : config.buyIn,
+      stack: old ? old.stack : config.buyIn,
       committed: 0,
       invested: 0,
       folded: false,
       acted: false,
-      buyIns: old ? (old.stack > 0 ? old.buyIns ?? 1 : (old.buyIns ?? 1) + 1) : 1,
+      buyIns: old?.buyIns ?? 1,
+      buyInAmounts: old ? buyInAmounts(old, config.buyIn) : [config.buyIn],
     };
   });
 }
@@ -146,7 +162,10 @@ export function startHand(
     handNo,
     config: { ...config, players: seats.length },
     // A busted seat buys in again automatically; the extra buy-in is counted.
-    seats: seats.map((s) => ({ ...s, committed: 0, invested: 0, folded: false, acted: false, stack: s.stack > 0 ? s.stack : config.buyIn, buyIns: s.stack > 0 ? s.buyIns ?? 1 : (s.buyIns ?? 1) + 1 })),
+    seats: seats.map((s) => ({
+      ...(s.stack > 0 ? { ...s, buyInAmounts: buyInAmounts(s, config.buyIn) } : addSeatBuyIn(s, config.buyIn)),
+      committed: 0, invested: 0, folded: false, acted: false,
+    })),
     dealer: dealer % seats.length,
     hero: [hero[0] ?? null, hero[1] ?? null],
     board: [null, null, null, null, null],
@@ -385,6 +404,8 @@ export function validLive(x: unknown): x is LiveHand {
     h.seats.length >= 2 &&
     h.seats.length <= 10 &&
     h.seats.every((s) => s && typeof s.id === "string" && typeof s.name === "string" && STYLES.includes(s.style) && [s.stack, s.committed, s.invested].every(amount) && typeof s.folded === "boolean") &&
+    h.seats.every(s => (s.buyIns === undefined || (Number.isSafeInteger(s.buyIns) && s.buyIns > 0 && s.buyIns <= 100000)) &&
+      (s.buyInAmounts === undefined || (Array.isArray(s.buyInAmounts) && s.buyInAmounts.length === (s.buyIns ?? 1) && s.buyInAmounts.every(amount)))) &&
     Array.isArray(h.hero) && h.hero.length === 2 && h.hero.every(card) &&
     Array.isArray(h.board) && h.board.length === 5 && h.board.every(card) &&
     Number.isInteger(h.street) && h.street >= 0 && h.street <= 3 &&
@@ -399,7 +420,8 @@ export function validLive(x: unknown): x is LiveHand {
 export function readLive(): LiveHand | null {
   try {
     const x: unknown = JSON.parse(localStorage.getItem("river.web.live.v1") || "null");
-    return validLive(x) ? x : null;
+    if (!validLive(x)) return null;
+    return { ...x, seats: x.seats.map(s => ({ ...s, buyInAmounts: buyInAmounts(s, x.config.buyIn) })) };
   } catch {
     return null;
   }
@@ -431,26 +453,26 @@ export function describe(h: LiveHand, a: LiveAction, money: (n: number) => strin
 /** Another buy-in for a seat: adds the table buy-in to their chips. */
 export function rebuy(prev: LiveHand, seat: number, amount = prev.config.buyIn): LiveHand {
   const h = cloneHand(prev);
-  const s = h.seats[seat];
-  s.stack = round(s.stack + amount);
-  s.buyIns = (s.buyIns ?? 1) + 1;
+  h.seats[seat] = addSeatBuyIn(h.seats[seat], h.config.buyIn, amount);
   // A player who was all-in for nothing can act again once betting resumes.
   if (h.stage === "betting" && h.toAct === null) advance(h, h.dealer);
   return h;
 }
 /** Undo a mistaken buy-in: only when they still have those chips. */
-export const canRemoveBuyIn = (h: LiveHand, seat: number) => (h.seats[seat].buyIns ?? 1) > 1 && h.seats[seat].stack >= h.config.buyIn - 1e-9;
+export const canRemoveBuyIn = (h: LiveHand, seat: number) => (h.seats[seat].buyIns ?? 1) > 1 && h.seats[seat].stack >= lastBuyIn(h.seats[seat], h.config.buyIn) - 1e-9;
 export function removeBuyIn(prev: LiveHand, seat: number): LiveHand {
   if (!canRemoveBuyIn(prev, seat)) return prev;
   const h = cloneHand(prev);
   const s = h.seats[seat];
-  s.stack = round(s.stack - h.config.buyIn);
-  s.buyIns = (s.buyIns ?? 1) - 1;
+  const amounts = buyInAmounts(s, h.config.buyIn);
+  s.stack = round(s.stack - lastBuyIn(s, h.config.buyIn));
+  s.buyInAmounts = amounts.slice(0, -1);
+  s.buyIns = s.buyInAmounts.length;
   return h;
 }
 /** Chips won or lost this session: stack + chips in the pot now − everything bought in. */
 export const net = (h: LiveHand, seat: number) =>
-  round(h.seats[seat].stack + (h.stage === "over" ? 0 : h.seats[seat].invested) - (h.seats[seat].buyIns ?? 1) * h.config.buyIn);
+  round(h.seats[seat].stack + (h.stage === "over" ? 0 : h.seats[seat].invested) - totalBuyIns(h.seats[seat], h.config.buyIn));
 
 /** The session so far, including the hand just finished (if it finished). */
 export function carrySession(prev: LiveHand): SessionHand[] {

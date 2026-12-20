@@ -217,3 +217,18 @@ test("a second buy-in adds chips and is counted; busted seats rebuy on the next 
   const next = nextHand(h);
   assert.equal(next.seats[2].buyIns, 2);
 });
+
+test("settings changes preserve each deposit and remove the actual last buy-in", async () => {
+  const { rebuy, net, removeBuyIn, totalBuyIns } = await import("./live");
+  const c = { ...config, players: 3 };
+  let h = rebuy(startHand(c, 0), 0);
+  h = startHand({ ...c, buyIn: 500 }, 0, [null, null], h.seats);
+  assert.equal(totalBuyIns(h.seats[0], h.config.buyIn), 400);
+  assert.equal(net(h, 0), 0);
+  h = removeBuyIn(h, 0);
+  assert.equal(h.seats[0].stack, 200);
+  assert.equal(net(h, 0), 0);
+  h = rebuy(h, 0);
+  assert.equal(totalBuyIns(h.seats[0], h.config.buyIn), 700);
+  assert.ok(validLive(h));
+});
