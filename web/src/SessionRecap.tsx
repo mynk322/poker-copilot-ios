@@ -51,7 +51,7 @@ export function SessionRecapDialog({ session, hands, onClose }: {
       worker.onmessage = ({ data }) => finish(data);
       worker.onerror = () => finish();
       worker.onmessageerror = () => finish();
-      worker.postMessage({ session, hands, base: window.location.href });
+      worker.postMessage({ session, hands });
     } catch {
       finish();
     }
