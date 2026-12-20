@@ -70,10 +70,10 @@ export function buildWhatIf(original: TableState, draft: WhatIfDraft) {
   }
   const normalized = normalizedTable(table);
   if (normalized.toCall > toCall + 1e-6) throw new Error('To call is below the required preflop blind.');
-  // With exactly two funded opponents and no hero investment, a caller can
+  // With exactly two opponents and no hero investment, a funded caller can
   // only have called the other opponent's wager; no third seat could raise it.
   const onlyBettorAndCaller = committed === 0 && players.length === 2 &&
-    players.every(p => p.active && p.stack > 0) && players.some(p => p.action === 'called') &&
+    players.every(p => p.active) && players.some(p => p.action === 'called') &&
     players.every(p => p.action === 'called' || (p.committed || 0) === current);
   // Otherwise infer a single price only when labels explain every wager.
   // Raised/unlabeled investments can leave earlier bet/call amounts unknown.

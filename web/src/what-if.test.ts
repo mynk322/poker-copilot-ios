@@ -161,6 +161,9 @@ test('a sole unlabeled bettor still implies the funded caller matched its price'
   assert.throws(() => buildWhatIf(original, { ...initialWhatIf(original), pot: '8' }), /street contributions \(16\)/);
   assert.equal(buildWhatIf(original, { ...initialWhatIf(original), pot: '16' }).table.pot, 16);
   assert.throws(() => buildWhatIf(original, { ...initialWhatIf(original), call: '12', pot: '20' }), /street contributions \(24\)/);
+  original.players[0].stack = 0;
+  assert.throws(() => buildWhatIf(original, { ...initialWhatIf(original), pot: '8' }), /street contributions \(16\)/);
+  original.players[0].stack = 200;
   // A folded third seat or hero's prior chips can explain a later raise.
   original.players.push({ ...original.players[0], id: 'folded-earlier-bettor', active: false, committed: 4 });
   assert.equal(buildWhatIf(original, { ...initialWhatIf(original), pot: '16' }).table.pot, 16);
