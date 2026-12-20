@@ -4,7 +4,7 @@ import { handName } from "./evaluator";
 import { visibleHandCards } from "./table-street";
 
 export const QUICK_TAGS = ["3-Bet Pot", "Bluff", "Value", "Cooler", "Mistake"];
-export const CURRENCIES = ["USD", "EUR", "GBP", "INR", "CAD", "AUD"];
+export const CURRENCIES = ["USD", "EUR", "GBP", "INR", "CAD", "AUD", "CHIPS"];
 export const POSITIONS = [
   "UTG",
   "UTG+1",
@@ -224,8 +224,7 @@ export function sessionDuration(minutes?: number) {
 }
 export const journalMoney = (currency: string, cents: number, signed = false) =>
   new Intl.NumberFormat("en-US", {
-    style: "currency",
-    currency,
+    ...(currency === "CHIPS" ? { maximumFractionDigits: 2 } : { style: "currency", currency }),
     signDisplay: signed ? "exceptZero" : "auto",
   }).format(cents / 100);
 export function currencyTotals(sessions: PokerSession[]) {
