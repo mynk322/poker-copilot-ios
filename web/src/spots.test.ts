@@ -24,6 +24,14 @@ test('shared spots default to the public Pages URL', () => {
   assert.equal(url.origin + url.pathname, 'https://mynk322.github.io/poker-copilot-ios/');
   for (const [name, value] of new URLSearchParams(core)) assert.equal(url.searchParams.get(name), value);
 });
+test('CAD and AUD links shared from iPhone retain the original currency', () => {
+  for (const currency of ['CAD', 'AUD']) {
+    const spot = readSpot(`${core}&currency=${currency}`);
+    assert.equal(spot?.table?.currency, currency, spot?.error);
+    assert.ok(spot?.table);
+    assert.equal(new URL(spotURL(spot.table)).searchParams.get('currency'), currency);
+  }
+});
 test('all streets round-trip and future cards and private names never leave the browser', () => {
   const t = exampleTable(); t.players[0].name = 'PRIVATE NAME';
   t.board = ['Kc', '8c', '8h', '2d', '3s']; t.hero = ['As', 'Kd'];
