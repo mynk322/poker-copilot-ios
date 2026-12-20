@@ -327,6 +327,25 @@ test("Free-check, short-stack all-in call, multiway, and capped short-opponent r
         coveredRaiseEV,
     ) < 1e-9,
   );
+
+  // Heads-up bet without recorded action or commitment does not double-count the bet in Raise EV
+  const unrecordedTable = makeBaseTable();
+  unrecordedTable.players[0].action = undefined;
+  unrecordedTable.players[0].committed = undefined;
+  const unrecordedSpot = buildLeakDrillDeck([
+    makeHand("h-unrec", 13_500, { tags: ["Mistake"], table: unrecordedTable }),
+  ]).spots[0];
+  const unrecordedEV = evaluateLeakDrillSpot(unrecordedSpot);
+  const unrecordedRaise = drillRaiseTo(unrecordedSpot.table);
+  const expectedUnrecordedRaise =
+    unrecordedEV.equity * ((24 + (unrecordedRaise - 8)) / 2) -
+    (1 - unrecordedEV.equity) * (unrecordedRaise / 2);
+  assert.ok(
+    Math.abs(
+      (unrecordedEV.values.find((v) => v.action === "Raise")?.value ?? 0) -
+        expectedUnrecordedRaise,
+    ) < 1e-9,
+  );
 });
 
 test("Mastery persistence tracks accuracy, rejects unavailable actions, and recovers from corrupt storage", () => {

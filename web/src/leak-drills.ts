@@ -169,6 +169,24 @@ export function evaluateLeakDrillSpot(
   const activeOpponents = t.players.flatMap((p, i) =>
     p.active ? [{ p, seat: i + 1 }] : [],
   );
+  const gap = 1e-6 * Math.max(1, t.bigBlind);
+  const oppCommitments = activeOpponents.map(({ p, seat }) =>
+    inferredCommitment(t, p, seat, limits.current),
+  );
+  if (
+    t.toCall > 0 &&
+    activeOpponents.length > 0 &&
+    oppCommitments.every((c) => c < limits.current - gap)
+  ) {
+    const bettorIdx =
+      activeOpponents.length === 1
+        ? 0
+        : Math.max(
+            0,
+            activeOpponents.findIndex(({ p }) => p.action !== "checked"),
+          );
+    oppCommitments[bettorIdx] = Math.max(oppCommitments[bettorIdx], limits.current);
+  }
   const unmatched = activeOpponents.length === 1 ? t.toCall - callCost : 0;
   const potBB = Math.max(0, t.pot - unmatched) / t.bigBlind;
 
@@ -185,8 +203,9 @@ export function evaluateLeakDrillSpot(
     const heroCommitted = t.committed || 0;
     let opponentExtra = 0;
     let matchedTarget = heroCommitted;
-    for (const { p, seat } of activeOpponents) {
-      const committed = inferredCommitment(t, p, seat, limits.current);
+    for (let idx = 0; idx < activeOpponents.length; idx++) {
+      const { p } = activeOpponents[idx];
+      const committed = oppCommitments[idx];
       const extra = Math.max(0, raiseTo - committed);
       const matched = Math.min(p.stack, extra);
       opponentExtra += matched / t.bigBlind;
