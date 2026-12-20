@@ -1,3 +1,182 @@
+.bankroll-progress {
+  display: grid;
+  gap: 14px;
+  margin-bottom: 20px;
+}
+.recap-preview {
+  display: grid;
+  gap: 6px;
+  background: var(--bg);
+  padding: clamp(14px, 4vw, 22px);
+  border-radius: 16px;
+  overflow-wrap: anywhere;
+}
+.recap-preview p, .recap-preview h3, .recap-preview dl, .recap-preview dd {
+  margin: 0;
+}
+.recap-brand {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 8px;
+  color: var(--accent);
+  border-bottom: 1px solid var(--gold);
+  margin-bottom: 7px;
+  padding-bottom: 8px;
+}
+.recap-brand strong, .recap-preview h3 {
+  font: 2rem/1 var(--serif);
+}
+.recap-date, .recap-result dt {
+  color: var(--text-muted);
+  font-size: .8rem;
+}
+.recap-result, .recap-key {
+  margin-top: 8px;
+  padding: 12px;
+  border-radius: 12px;
+  background: var(--surface);
+}
+.recap-result > strong {
+  font: 2.3rem/1.15 var(--serif);
+}
+.recap-result dl {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+  border-top: 1px solid var(--border);
+  margin-top: 7px;
+  padding-top: 8px;
+}
+.recap-result dd {
+  font-weight: 650;
+}
+.recap-key {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  color: var(--accent-fg);
+  background: var(--accent);
+  text-align: right;
+}
+.recap-key .eyebrow {
+  color: var(--gold);
+}
+.recap-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 12px;
+}
+.recap-actions a {
+  text-decoration: none;
+}
+.recap-link input {
+  width: 100%;
+  min-width: 0;
+  padding: 7px 10px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--bg);
+  color: var(--text-muted);
+}
+.recap-status {
+  margin-bottom: 0;
+  color: var(--text-muted);
+  font-size: .85rem;
+}
+.session-actions {
+  flex-wrap: wrap;
+}
+.weekly-progress {
+  padding: 15px 20px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--accent);
+  color: var(--accent-fg);
+}
+.weekly-progress .eyebrow, .weekly-progress svg {
+  color: var(--gold);
+}
+.weekly-progress-items, .bankroll-stats {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+}
+.weekly-progress-items > div {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+}
+.weekly-progress-items svg {
+  flex: none;
+}
+.weekly-progress-items span, .bankroll-inspect span {
+  display: block;
+  font-size: .8rem;
+}
+.bankroll-progress .bankroll-card {
+  margin: 0;
+}
+.bankroll-card select {
+  padding: 6px 10px;
+  color: var(--accent);
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+}
+.bankroll-net strong {
+  display: block;
+  font: 2.6rem/1 var(--serif);
+}
+.bankroll-net span, .bankroll-stats dt, .metric-context, .bankroll-inspect span {
+  color: var(--text-muted);
+  font-size: .8rem;
+}
+.bankroll-curve {
+  margin: 8px 0 14px;
+}
+.bankroll-curve svg {
+  display: block;
+  cursor: crosshair;
+}
+.bankroll-curve text {
+  fill: var(--text-muted);
+  font-size: 12px;
+}
+.bankroll-zero {
+  stroke: var(--text-muted);
+  stroke-opacity: .55;
+  stroke-dasharray: 3 4;
+}
+.bankroll-inspect {
+  min-height: 4.6rem;
+  padding: 9px 12px;
+  border-radius: 10px;
+  background: var(--bg);
+}
+.bankroll-stats {
+  margin: 0;
+}
+.bankroll-stats > div {
+  padding: 9px 12px;
+  min-width: 0;
+  background: var(--bg);
+  border-radius: 10px;
+  overflow-wrap: anywhere;
+}
+.bankroll-stats dd {
+  margin: 0;
+}
+.bankroll-stats dd:not(.metric-context) {
+  font-weight: 700;
+}
+@media (min-width: 760px) {
+  .bankroll-stats {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+}
 .journal-page {
   min-width: 0;
 }

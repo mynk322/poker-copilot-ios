@@ -6,6 +6,7 @@ import {
   Check,
   Clock3,
   Plus,
+  Share2,
   ShieldCheck,
   SlidersHorizontal,
   Tag,
@@ -14,6 +15,8 @@ import {
   X,
 } from "lucide-react";
 import { Modal, PlayingCard } from "./components";
+import { BankrollTrend } from "./BankrollTrend";
+import { SessionRecapDialog } from "./SessionRecap";
 import { WhatIfExplorer } from "./WhatIfExplorer";
 import {
   BOARD_COUNT,
@@ -40,6 +43,7 @@ import {
   matchesHand,
   normalizeTags,
   parseMoney,
+  sessionDuration,
   sessionNet,
   startingHandType,
   studyFocus,
@@ -55,6 +59,7 @@ type HandPatch = Pick<SavedHand, "tags" | "actualAction" | "actualAmount">;
 type JournalSheet =
   | { type: "hand"; id: string }
   | { type: "session"; id?: string }
+  | { type: "recap"; id: string }
   | { type: "delete"; id: string };
 const rate = (part: number, total: number) =>
   total ? `${Math.round((part / total) * 100)}%` : "—";
@@ -491,6 +496,7 @@ function SessionEditor({
   );
   const [buyIn, setBuyIn] = useState(String(draft.buyInCents / 100));
   const [cashOut, setCashOut] = useState(String(draft.cashOutCents / 100));
+  const [duration, setDuration] = useState(draft.durationMinutes?.toString() ?? "");
   const [error, setError] = useState("");
   const buy = parseMoney(buyIn),
     cash = parseMoney(cashOut);
@@ -505,12 +511,19 @@ function SessionEditor({
       <form
         onSubmit={(e) => {
           e.preventDefault();
+          const durationMinutes = duration.trim() === "" ? undefined : Number(duration);
+          if (durationMinutes !== undefined &&
+            (!/^\d+$/.test(duration.trim()) || !Number.isSafeInteger(durationMinutes) || durationMinutes <= 0)) {
+            setError("Enter a positive whole number of minutes, or leave duration blank.");
+            return;
+          }
           const next = {
             ...draft,
             name: draft.name.trim(),
             stakes: draft.stakes.trim(),
             buyInCents: buy ?? -1,
             cashOutCents: cash ?? -1,
+            durationMinutes,
             handIDs: eligible
               .filter((h) => draft.handIDs.includes(h.id))
               .map((h) => h.id),
@@ -589,6 +602,10 @@ function SessionEditor({
             />
             <small>Zero is a valid result.</small>
           </label>
+          <label className="field">
+            <span>Duration in minutes (optional)</span>
+            <input inputMode="numeric" value={duration} onChange={(e) => setDuration(e.target.value)} />
+          </label>
         </div>
         <div className="session-net-preview">
           <span>Net P&amp;L</span>
@@ -666,6 +683,7 @@ export function SavedHands({
   sessions,
   currency,
   leakProgress,
+  leakStudyDays,
   onOpenDrills,
   onRestore,
   onDelete,
@@ -679,6 +697,7 @@ export function SavedHands({
   sessions: PokerSession[];
   currency: string;
   leakProgress: LeakDrillProgressMap;
+  leakStudyDays: Set<string>;
   onOpenDrills: () => void;
   onRestore: (h: SavedHand) => void;
   onDelete: (id: string) => void;
@@ -766,6 +785,8 @@ export function SavedHands({
           {hands.length} / 100 hands · only on this browser
         </span>
       </div>
+      <BankrollTrend hands={hands} sessions={sessions} currency={currency}
+        drillDays={leakStudyDays} leakProgress={leakProgress} />
       {section === "hands" && (
         <>
           <div className="library-search">
@@ -1003,6 +1024,7 @@ export function SavedHands({
                         <dt>Linked hands</dt>
                         <dd>{linked.length}</dd>
                       </div>
+                      {s.durationMinutes && <div><dt>Duration</dt><dd>{sessionDuration(s.durationMinutes)}</dd></div>}
                     </dl>
                     <Focus hands={linked} onOpenDrills={onOpenDrills} />
                     <details className="linked-hand-details">
@@ -1035,6 +1057,12 @@ export function SavedHands({
                       )}
                     </details>
                     <div className="session-actions">
+                      <button
+                        className="primary-button"
+                        onClick={() => openSheet({ type: "recap", id: s.id })}
+                      >
+                        <Share2 size={16} /> Share recap
+                      </button>
                       <button
                         className="secondary-button"
                         onClick={() => openSheet({ type: "session", id: s.id })}
@@ -1085,6 +1113,9 @@ export function SavedHands({
             return true;
           }}
         />
+      )}
+      {sheet?.type === "recap" && selectedSession && (
+        <SessionRecapDialog key={selectedSession.id} session={selectedSession} hands={hands} onClose={closeSheet} />
       )}
       {sheet?.type === "delete" && selectedSession && (
         <Modal title="Delete this session?" onClose={closeSheet}>

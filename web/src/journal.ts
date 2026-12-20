@@ -217,6 +217,11 @@ export function parseMoney(text: string): number | undefined {
     : undefined;
 }
 export const sessionNet = (s: PokerSession) => s.cashOutCents - s.buyInCents;
+export function sessionDuration(minutes?: number) {
+  if (!minutes) return undefined;
+  const h = Math.floor(minutes / 60), m = minutes % 60;
+  return h ? `${h}h${m ? ` ${m}m` : ""}` : `${m}m`;
+}
 export const journalMoney = (currency: string, cents: number, signed = false) =>
   new Intl.NumberFormat("en-US", {
     style: "currency",

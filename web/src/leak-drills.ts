@@ -1,12 +1,34 @@
 import { analyze } from "./engine";
 import { bettingLimits, chipStep, inferredCommitment, normalizedTable } from "./betting";
 import { tagKey } from "./journal";
-import { assumeMissingRiverBettingRanges, seedOf, seeded } from "./spots";
+import { assumeMissingRiverBettingRanges, localDay, seedOf, seeded } from "./spots";
 import type { Choice } from "./spots";
 import { BOARD_COUNT, STREETS, position, seatPosition, tableError } from "./types";
 import type { Player, ReviewAction, SavedHand, Style, TableState } from "./types";
 
 export const LEAK_DRILLS_KEY = "river.web.leak-drills.v1";
+export const LEAK_STUDY_DAYS_KEY = "river.web.leak-drill-study-days.v1";
+
+export function readLeakStudyDays(): Set<string> {
+  try {
+    const days: unknown = JSON.parse(localStorage.getItem(LEAK_STUDY_DAYS_KEY) || "[]");
+    return new Set(Array.isArray(days) ? days.filter((day): day is string =>
+      typeof day === "string" && /^\d{4}-\d{2}-\d{2}$/.test(day) &&
+      localDay(new Date(`${day}T12:00:00`)) === day
+    ) : []);
+  } catch {
+    return new Set();
+  }
+}
+
+export function writeLeakStudyDays(days: Set<string>): boolean {
+  try {
+    localStorage.setItem(LEAK_STUDY_DAYS_KEY, JSON.stringify([...days]));
+    return true;
+  } catch {
+    return false;
+  }
+}
 
 export interface LeakDrillEV {
   action: Choice;

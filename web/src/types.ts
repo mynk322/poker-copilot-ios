@@ -93,6 +93,7 @@ export interface SavedHand {
   advice?: HandAdvice;
   actualAction?: ReviewAction;
   actualAmount?: number;
+  reviewedAt?: string;
 }
 export const REVIEW_ACTIONS = [
   "Fold",
@@ -118,6 +119,7 @@ export interface PokerSession {
   buyInCents: number;
   cashOutCents: number;
   handIDs: string[];
+  durationMinutes?: number;
 }
 export const cardName = (card: Card | null) =>
   card

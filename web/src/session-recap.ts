@@ -1,0 +1,44 @@
+import { normalizedTable } from "./betting";
+import { actionSummary, journalMoney, linkedHands, sessionDuration, sessionNet } from "./journal";
+import { spotURL } from "./spots";
+import { money } from "./types";
+import type { PokerSession, SavedHand } from "./types";
+
+export function summarizeRecap(session: PokerSession, hands: SavedHand[], base?: string) {
+  const linked = linkedHands(session, hands);
+  const { reviewed, matched } = actionSummary(linked);
+  const ranked = linked.map((h) => ({ ...h, table: normalizedTable(h.table) }))
+    .filter((h) => Number.isFinite(h.table.pot))
+    .sort((a, b) => b.table.pot - a.table.pot || a.id.localeCompare(b.id));
+  let keyHand = ranked.at(0), url: string | undefined;
+  for (const hand of ranked) {
+    try {
+      url = spotURL(hand.table, base);
+      keyHand = hand;
+      break;
+    } catch {
+      // A saved snapshot may have no playable decision.
+    }
+  }
+  const net = sessionNet(session);
+  return {
+    title: session.name.trim() || "Cash game",
+    stakes: `${session.stakes} · ${session.currency}`,
+    date: new Date(`${session.date}T12:00:00`).toLocaleDateString(undefined, { dateStyle: "long" }),
+    netLabel: journalMoney(session.currency, net, true),
+    negative: net < 0,
+    buyIn: journalMoney(session.currency, session.buyInCents),
+    cashOut: journalMoney(session.currency, session.cashOutCents),
+    duration: sessionDuration(session.durationMinutes) ?? "Not logged",
+    adviceMatch: reviewed ? `${Math.round(matched / reviewed * 100)}%` : "Not reviewed",
+    keyHand,
+    pot: keyHand ? money(keyHand.table, keyHand.table.pot) : undefined,
+    url,
+  };
+}
+
+export type SessionRecap = ReturnType<typeof summarizeRecap>;
+export const recapStats = (recap: SessionRecap) => [
+  ["Buy-in", recap.buyIn], ["Cash-out", recap.cashOut],
+  ["Duration", recap.duration], ["Advice match", recap.adviceMatch],
+];
