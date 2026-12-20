@@ -27,12 +27,21 @@ struct PokerSession: Codable, Identifiable {
     var buyIn: Decimal = 200
     var cashOut: Decimal = 200
     var handIDs: [UUID] = []
+    var durationMinutes: Int? = nil
     var net: Decimal { cashOut - buyIn }
+    var durationLabel: String? {
+        guard let durationMinutes, durationMinutes > 0 else { return nil }
+        let hours = durationMinutes / 60
+        let minutes = durationMinutes % 60
+        if hours == 0 { return "\(minutes)m" }
+        return minutes == 0 ? "\(hours)h" : "\(hours)h \(minutes)m"
+    }
     var title: String { name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ? "Cash game" : name }
     var isValid: Bool {
         !buyIn.isNaN && !cashOut.isNaN && buyIn > 0 && cashOut >= 0 &&
         buyIn <= MoneyEntry.maximum && cashOut <= MoneyEntry.maximum &&
-        !stakes.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+        !stakes.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty &&
+        (durationMinutes.map { $0 > 0 } ?? true)
     }
     func money(_ amount: Decimal, signed: Bool = false) -> String {
         (signed && amount > 0 ? "+" : "") + amount.formatted(.currency(code: currency))
@@ -84,6 +93,15 @@ struct LeakTakeaway {
 }
 
 extension SavedHand {
+    /// Use the same inferred blinds/wagers as advice, without changing the saved inputs.
+    var decisionSnapshot: SavedHand {
+        guard let game = table.engineState else { return self }
+        var hand = self
+        hand.table.pot = game.pot
+        hand.table.toCall = game.toCall
+        return hand
+    }
+
     var actualTitle: String {
         guard let action = actualAction else { return "Not recorded" }
         return action.title + (action.hasAmount ? actualAmount.map { "\(action == .raise ? " to" : "") \(table.money($0))" } ?? "" : "")
