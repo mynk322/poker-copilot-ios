@@ -1,0 +1,365 @@
+.page-drills {
+  min-height: calc(100vh - 91px);
+}
+
+/* Playbook entry card */
+.leak-entry-card {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  text-align: left;
+  width: 100%;
+  background: linear-gradient(115deg, #fffefa, #f5f2e6);
+  border: 1px solid #d9dfcb;
+  border-radius: 20px;
+  padding: 24px 26px;
+  margin-bottom: 26px;
+  transition: border-color 0.16s ease, box-shadow 0.16s ease, transform 0.16s ease;
+}
+.leak-entry-card:hover {
+  border-color: var(--accent);
+  box-shadow: 0 10px 26px #173e270f;
+  transform: translateY(-1px);
+}
+.leak-entry-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  width: 100%;
+  gap: 12px;
+  margin-bottom: 10px;
+}
+.leak-entry-eyebrow {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  font-size: 10px;
+  font-weight: 600;
+  letter-spacing: 1.4px;
+  color: #846322;
+}
+.leak-entry-eyebrow svg {
+  color: var(--gold);
+}
+.leak-entry-arrow {
+  color: var(--accent);
+  flex-shrink: 0;
+}
+.leak-entry-card h2 {
+  font: 30px/1.12 var(--serif);
+  color: var(--text);
+  margin: 0 0 8px;
+}
+.leak-entry-card p {
+  font-size: 13px;
+  line-height: 1.6;
+  color: var(--text-muted);
+  margin: 0 0 16px;
+  max-width: 56ch;
+}
+.leak-entry-footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  width: 100%;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+.leak-mastery-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--accent);
+  background: #e9efe4;
+  border: 1px solid #d4dfcd;
+  border-radius: 999px;
+  padding: 5px 12px;
+}
+.leak-entry-cta {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--accent);
+}
+
+/* Saved Hands Top Study Focus banner */
+.saved-leak-banner {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  width: 100%;
+  text-align: left;
+  padding: 15px 18px;
+  margin-top: 18px;
+  background: #f6f0e2;
+  border: 1px solid #e1d4b4;
+  border-left: 3px solid var(--gold);
+  border-radius: 14px;
+  transition: border-color 0.16s ease, background 0.16s ease;
+}
+.saved-leak-banner:hover {
+  background: #f2e9d4;
+  border-color: var(--gold);
+}
+.saved-leak-icon {
+  display: grid;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  border-radius: 50%;
+  background: #c3a56740;
+  color: var(--accent);
+  flex-shrink: 0;
+}
+.saved-leak-body {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  min-width: 0;
+  flex: 1;
+}
+.saved-leak-body .eyebrow {
+  font-size: 9px;
+  letter-spacing: 1.4px;
+  color: #76623a;
+  margin: 0;
+}
+.saved-leak-body strong {
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--accent);
+  overflow-wrap: anywhere;
+}
+.saved-leak-body small {
+  font-size: 12px;
+  color: var(--text-muted);
+}
+.saved-leak-action {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--accent);
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+
+/* Leak Drills page */
+.leak-drills-page {
+  min-width: 0;
+}
+.leak-drills-nav {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 12px;
+  flex-wrap: wrap;
+}
+.leak-drills-nav .text-button {
+  min-height: 40px;
+  padding-left: 0;
+}
+.leak-spot-header {
+  padding: 0 25px 16px;
+}
+.leak-spot-header h2 {
+  font: 30px/1.15 var(--serif);
+  margin: 0;
+  color: var(--text);
+}
+.leak-felt-pot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 14px;
+  color: #e4cf98;
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 1.4px;
+}
+.leak-felt-pot > span {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+.leak-felt-pot strong {
+  font: 22px/1 var(--serif);
+  color: #fffdf5;
+  letter-spacing: 0;
+}
+.leak-felt-divider {
+  height: 1px;
+  background: #ffffff30;
+  margin: 18px 0;
+}
+.leak-felt-hero {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+  flex-wrap: wrap;
+}
+.leak-felt-hero-cards {
+  display: flex;
+  gap: 9px;
+}
+.leak-felt-hero-cards .playing-card {
+  width: 62px;
+  height: 88px;
+  min-width: 0;
+}
+.leak-felt-hero-cards .card-suit {
+  font-size: 34px;
+}
+.leak-felt-hero-meta {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 6px;
+  text-align: right;
+}
+.leak-felt-hero-meta strong {
+  font-size: 15px;
+  font-weight: 500;
+  color: #fffdf5;
+}
+.leak-drill-meta {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+  padding: 15px 25px;
+  border-bottom: 1px solid var(--border);
+  font-size: 12px;
+}
+.leak-meta-opponents {
+  color: var(--text-muted);
+}
+.leak-meta-call {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-weight: 600;
+  color: var(--accent);
+}
+.leak-drill-error {
+  text-align: left;
+  padding: 14px 0 4px;
+}
+.leak-error-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin-top: 14px;
+}
+.leak-hand-summary {
+  font-size: 14px !important;
+  font-weight: 600;
+  color: var(--accent);
+  margin: 14px 0 6px !important;
+}
+.leak-feedback-divider {
+  height: 1px;
+  background: var(--border);
+  margin: 18px 0;
+}
+.leak-mastery-status {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  font-size: 13px !important;
+  font-weight: 600;
+  color: var(--accent);
+  margin: 0 0 14px !important;
+}
+.leak-journal-reveal {
+  background: #f6f0e2;
+  border-left: 3px solid var(--gold);
+  border-radius: 0 10px 10px 0;
+  padding: 12px 14px;
+  margin: 0 0 14px;
+}
+.leak-journal-reveal .eyebrow {
+  font-size: 9px;
+  letter-spacing: 1.4px;
+  color: #76623a;
+  margin: 0 0 6px;
+}
+.leak-journal-reveal p:not(.eyebrow) {
+  font-size: 13px;
+  line-height: 1.5;
+  margin: 0;
+  color: var(--text);
+}
+.leak-complete .leak-summary-card {
+  background: #f7f5ee;
+  border: 1px solid var(--border);
+  border-radius: 16px;
+  padding: 20px 22px;
+  margin: 22px auto 26px;
+  max-width: 480px;
+  text-align: left;
+}
+.leak-summary-card strong {
+  display: block;
+  font-size: 18px;
+  font-weight: 600;
+  margin-bottom: 8px;
+}
+.leak-summary-card p {
+  font-size: 13px;
+  line-height: 1.6;
+  margin: 6px 0 0;
+}
+.leak-summary-mastery {
+  font-weight: 600;
+  color: var(--accent);
+}
+.leak-complete-actions {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+@media (max-width: 760px) {
+  .leak-entry-card {
+    padding: 19px 18px;
+  }
+  .leak-entry-card h2 {
+    font-size: 26px;
+  }
+  .saved-leak-banner {
+    padding: 14px;
+    gap: 12px;
+  }
+  .saved-leak-action {
+    display: none;
+  }
+  .leak-spot-header {
+    padding: 0 18px 14px;
+  }
+  .leak-spot-header h2 {
+    font-size: 25px;
+  }
+  .leak-drill-meta {
+    padding: 14px 18px;
+  }
+  .leak-felt-hero {
+    justify-content: center;
+  }
+  .leak-felt-hero-meta {
+    align-items: center;
+    text-align: center;
+    width: 100%;
+  }
+  .page-drills .page-title h1 {
+    font-size: 40px;
+  }
+}

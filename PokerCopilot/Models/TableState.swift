@@ -137,10 +137,11 @@ struct SavedHand: Codable, Identifiable {
     var advice: HandAdvice? = nil
     var actualAction: ReviewAction? = nil
     var actualAmount: Double? = nil
+    var reviewedAt: Date? = nil
     var tags: [String] = []
     var earlierStreets: [TableState] = []
 
-    enum CodingKeys: String, CodingKey { case id, date, table, advice, actualAction, actualAmount, tags, earlierStreets }
+    enum CodingKeys: String, CodingKey { case id, date, table, advice, actualAction, actualAmount, reviewedAt, tags, earlierStreets }
 
     init(table: TableState, earlierStreets: [TableState] = []) {
         self.table = table
@@ -155,6 +156,7 @@ struct SavedHand: Codable, Identifiable {
         advice = try values.decodeIfPresent(HandAdvice.self, forKey: .advice)
         actualAction = try values.decodeIfPresent(ReviewAction.self, forKey: .actualAction)
         actualAmount = try values.decodeIfPresent(Double.self, forKey: .actualAmount)
+        reviewedAt = try values.decodeIfPresent(Date.self, forKey: .reviewedAt)
         tags = HandTags.normalized(try values.decodeIfPresent([String].self, forKey: .tags) ?? [])
         earlierStreets = try values.decodeIfPresent([TableState].self, forKey: .earlierStreets) ?? []
     }
@@ -245,9 +247,10 @@ final class TableStore: ObservableObject {
         defaults.removeObject(forKey: "river.table.streets.v1")
     }
     func saveHand() { saved.insert(SavedHand(table: table, earlierStreets: earlierStreets), at: 0) }
-    func updateHand(_ hand: SavedHand) {
+    func updateHand(_ hand: SavedHand, now: Date = Date()) {
         guard let index = saved.firstIndex(where: { $0.id == hand.id }) else { return }
         var hand = hand
+        if hand.actualAction != nil && saved[index].actualAction == nil { hand.reviewedAt = now }
         hand.tags = HandTags.normalized(hand.tags)
         saved[index] = hand
     }

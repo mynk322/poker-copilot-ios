@@ -14,6 +14,7 @@ import {
   X,
 } from "lucide-react";
 import { Modal, PlayingCard } from "./components";
+import { WhatIfExplorer } from "./WhatIfExplorer";
 import {
   BOARD_COUNT,
   REVIEW_ACTIONS,
@@ -46,6 +47,8 @@ import {
 } from "./journal";
 import type { Dimension } from "./journal";
 import { validSession } from "./storage";
+import { SavedHandsLeakDrillBanner } from "./LeakDrills";
+import type { LeakDrillProgressMap } from "./leak-drills";
 import "./journal.css";
 
 type HandPatch = Pick<SavedHand, "tags" | "actualAction" | "actualAmount">;
@@ -124,7 +127,13 @@ function Comparison({ hand }: { hand: SavedHand }) {
     </div>
   );
 }
-function Focus({ hands }: { hands: SavedHand[] }) {
+function Focus({
+  hands,
+  onOpenDrills,
+}: {
+  hands: SavedHand[];
+  onOpenDrills: () => void;
+}) {
   const focus = studyFocus(hands);
   return (
     <aside className="study-focus">
@@ -135,17 +144,31 @@ function Focus({ hands }: { hands: SavedHand[] }) {
         {focus.reviewed} reviewed · {focus.different} action differences. A
         study prompt, not a proven mistake or lost profit.
       </small>
+      <button
+        type="button"
+        className="text-button"
+        style={{ marginTop: "10px", paddingLeft: 0 }}
+        onClick={onOpenDrills}
+      >
+        Practice leak drills <ArrowUpRight size={14} />
+      </button>
     </aside>
   );
 }
 function Performance({
   hands,
+  allHands,
   sessions,
   filtered,
+  leakProgress,
+  onOpenDrills,
 }: {
   hands: SavedHand[];
+  allHands: SavedHand[];
   sessions: PokerSession[];
   filtered: boolean;
+  leakProgress: LeakDrillProgressMap;
+  onOpenDrills: () => void;
 }) {
   const [dimension, setDimension] = useState<Dimension>("Position");
   const summary = actionSummary(hands);
@@ -162,6 +185,11 @@ function Performance({
         </div>
         <TrendingUp size={23} strokeWidth={1.4} />
       </div>
+      <SavedHandsLeakDrillBanner
+        hands={allHands}
+        progress={leakProgress}
+        onOpen={onOpenDrills}
+      />
       <div className="performance-totals">
         <div>
           <span>All session P&amp;L · unfiltered</span>
@@ -637,6 +665,8 @@ export function SavedHands({
   hands,
   sessions,
   currency,
+  leakProgress,
+  onOpenDrills,
   onRestore,
   onDelete,
   onNote,
@@ -648,6 +678,8 @@ export function SavedHands({
   hands: SavedHand[];
   sessions: PokerSession[];
   currency: string;
+  leakProgress: LeakDrillProgressMap;
+  onOpenDrills: () => void;
   onRestore: (h: SavedHand) => void;
   onDelete: (id: string) => void;
   onNote: (id: string, note: string) => void;
@@ -663,6 +695,7 @@ export function SavedHands({
     () => history.state?.riverJournal || null,
   );
   const [deleteError, setDeleteError] = useState("");
+  const [exploring, setExploring] = useState<string | null>(null);
   // Journal dialogs participate in Back/Forward just like the table editors.
   const openSheet = (next: JournalSheet) => {
     history.pushState({ riverJournal: next }, "");
@@ -818,8 +851,11 @@ export function SavedHands({
       )}
       <Performance
         hands={section === "hands" ? filtered : hands}
+        allHands={hands}
         sessions={sessions}
         filtered={section === "hands" && active}
+        leakProgress={leakProgress}
+        onOpenDrills={onOpenDrills}
       />
       {section === "hands" ? (
         !hands.length ? (
@@ -835,7 +871,7 @@ export function SavedHands({
           <>
             <div className="saved-grid">
               {filtered.map((h) => (
-                <article className="saved-hand" key={h.id}>
+                <article className={`saved-hand ${exploring === h.id ? 'exploring' : ''}`} key={h.id}>
                   <div className="panel-top">
                     <span className="eyebrow">
                       {position(h.table)} · {STREETS[h.table.street]} ·{" "}
@@ -885,6 +921,15 @@ export function SavedHands({
                   >
                     Review at the table <ArrowUpRight size={16} />
                   </button>
+                  <button
+                    className="restore-button what-if-toggle"
+                    aria-expanded={exploring === h.id}
+                    aria-controls={`explore-${h.id}`}
+                    onClick={() => setExploring(exploring === h.id ? null : h.id)}
+                  >
+                    {exploring === h.id ? 'Close What if?' : 'What if? Explore this hand'} <SlidersHorizontal size={16} />
+                  </button>
+                  {exploring === h.id && <div id={`explore-${h.id}`}><WhatIfExplorer key={h.id} table={h.table} context="saved hand" /></div>}
                 </article>
               ))}
             </div>
@@ -959,7 +1004,7 @@ export function SavedHands({
                         <dd>{linked.length}</dd>
                       </div>
                     </dl>
-                    <Focus hands={linked} />
+                    <Focus hands={linked} onOpenDrills={onOpenDrills} />
                     <details className="linked-hand-details">
                       <summary>
                         Linked hands &amp; advice comparison ({linked.length})

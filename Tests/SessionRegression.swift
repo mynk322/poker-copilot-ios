@@ -81,9 +81,128 @@ struct SessionRegression {
         let restored = TableStore(defaults: defaults)
         precondition(restored.sessions.count == 1 && restored.sessions[0].cashOut == 0 && restored.sessions[0].handIDs == [original.id])
         precondition(restored.saved[0].actualAction == .call && restored.saved[0].advice?.action == .fold && restored.saved[0].actualAmount == 8)
+        precondition(restored.saved[0].reviewedAt != nil, "Recording actual play must persist the review date")
         restored.deleteHands(at: IndexSet(integer: 0))
         precondition(restored.sessions[0].handIDs.isEmpty, "Deleting hands must remove dangling session links")
         precondition(TableStore(defaults: defaults).sessions[0].handIDs.isEmpty)
         print("Session regressions passed: v1 migration, money validation, decimal P&L, session editing, currency-safe links, leak focus, replay privacy, persistence, and deletion")
+        try bankrollAndRecap()
+        weeklyProgress(defaults: defaults)
+        print("Bankroll regressions passed: duration migration, currency-safe curve and win rates, advice and leak trends, weekly study, and recap spot selection")
+    }
+
+    static func bankrollAndRecap() throws {
+        let legacy = PokerSession()
+        let legacyJSON = try JSONEncoder().encode(legacy)
+        let decoded = try JSONDecoder().decode(PokerSession.self, from: legacyJSON)
+        precondition(decoded.durationMinutes == nil && decoded.durationLabel == nil)
+        let date = Date(timeIntervalSince1970: 1000)
+
+        var low = SavedHand(table: TableState())
+        low.date = date
+        low.advice = HandAdvice(action: .fold, amount: 0, reason: "")
+        low.actualAction = .call
+        var high = SavedHand(table: TableState())
+        high.date = date.addingTimeInterval(10)
+        high.table.pot = 80
+        high.advice = low.advice
+        high.actualAction = .fold
+        var unplayable = SavedHand(table: TableState())
+        unplayable.table.pot = 100
+        unplayable.table.hero[0] = nil
+        var unlinked = SavedHand(table: TableState())
+        unlinked.table.pot = 200
+        let hands = [unplayable, unlinked, high, low]
+        let firstID = UUID(uuidString: "00000000-0000-0000-0000-000000000001")!
+        let secondID = UUID(uuidString: "00000000-0000-0000-0000-000000000002")!
+        let first = PokerSession(id: firstID, date: date, name: "First", cashOut: 160)
+        var second = PokerSession(id: secondID, date: date, name: "Second", cashOut: 275,
+                                  handIDs: [high.id, low.id, unplayable.id, high.id, UUID()], durationMinutes: 150)
+        let euros = PokerSession(currency: "EUR", cashOut: 999)
+        let summary = BankrollAnalytics.summarize(sessions: [second, euros, first], hands: hands, currency: "USD")
+        precondition(summary.points.map(\.id) == [firstID, secondID])
+        precondition(summary.points.map(\.cumulativeNet) == [-40, 35] && summary.totalNet == 35 && summary.sessionCount == 2)
+        precondition(summary.hourlyRate == 30, "Exclude the untimed session from both parts of the hourly rate")
+        precondition(summary.averageNetPerSession == Decimal(string: "17.50"))
+        precondition(summary.adviceAlignmentRate == 0.5 && summary.adviceAlignmentDelta == 1)
+        precondition(summary.biggestLeakImproved?.action == .fold && summary.biggestLeakImproved?.differenceRateDrop == 1)
+        let encoded = try JSONEncoder().encode(second)
+        let roundTrip = try JSONDecoder().decode(PokerSession.self, from: encoded)
+        precondition(roundTrip.durationMinutes == 150 && roundTrip.durationLabel == "2h 30m")
+
+        let recap = SessionRecapSummary(session: second, hands: hands)
+        precondition(recap.reviewedCount == 2 && recap.adviceMatchPercent == 50)
+        precondition(recap.biggestPotHand?.id == high.id, "Use the highest playable linked pot, not a larger incomplete or unlinked hand")
+        let url = recap.replayURL!
+        precondition(url.query?.hasPrefix("spot=1&") == true)
+        precondition(URLComponents(url: url, resolvingAgainstBaseURL: false)?.queryItems?.first { $0.name == "pot" }?.value == "80.0")
+        var folded = SavedHand(table: TableState())
+        folded.table.pot = 1_000
+        for index in folded.table.players.indices { folded.table.players[index].isInHand = false }
+        var inferred = SavedHand(table: TableState())
+        inferred.table.street = .preflop
+        inferred.table.pot = 0
+        inferred.table.heroCommitted = 40
+        let beforeFlop = SessionRecapSummary(session: PokerSession(handIDs: [folded.id, low.id, inferred.id]), hands: [folded, low, inferred])
+        precondition(beforeFlop.biggestPotHand?.id == inferred.id, "Rank by normalized pot and skip pots without an active opponent")
+        let normalizedPot = beforeFlop.biggestPotHand!.table.pot
+        let preflopQuery = URLComponents(url: beforeFlop.replayURL!, resolvingAgainstBaseURL: false)?.queryItems
+        precondition(normalizedPot > low.table.pot && preflopQuery?.first { $0.name == "pot" }?.value == String(normalizedPot),
+                     "Share a preflop spot with the same normalized pot shown on the card")
+
+        let empty = BankrollAnalytics.summarize(sessions: [], hands: [], currency: "USD")
+        precondition(empty.points.isEmpty && empty.totalNet == 0 && empty.hourlyRate == nil && empty.averageNetPerSession == nil)
+        precondition(empty.adviceAlignmentRate == nil && empty.adviceAlignmentDelta == nil && empty.biggestLeakImproved == nil)
+        second.stakes = "unknown"
+        second.durationMinutes = 0
+        second.handIDs = [unplayable.id]
+        let invalid = BankrollAnalytics.summarize(sessions: [second], hands: [low, unplayable], currency: "USD")
+        precondition(!second.isValid && second.durationLabel == nil && invalid.hourlyRate == nil)
+        precondition(invalid.averageNetPerSession == 75, "Average P&L must not depend on parseable stakes or duration")
+        var relinked = second
+        relinked.handIDs += [low.id, high.id]
+        let relinkedSummary = BankrollAnalytics.summarize(sessions: [relinked], hands: hands, currency: "USD")
+        precondition(relinkedSummary.averageNetPerSession == invalid.averageNetPerSession,
+                     "Linking more study hands must not change the average session result")
+        precondition(invalid.adviceAlignmentRate == 0 && invalid.adviceAlignmentDelta == nil && invalid.biggestLeakImproved == nil)
+        let noReplay = SessionRecapSummary(session: second, hands: hands)
+        precondition(noReplay.biggestPotHand?.id == unplayable.id && noReplay.replayURL == nil && noReplay.adviceMatchPercent == nil)
+        let noHands = SessionRecapSummary(session: second, hands: [])
+        precondition(noHands.reviewedCount == 0 && noHands.biggestPotHand == nil && noHands.replayURL == nil)
+    }
+
+    @MainActor static func weeklyProgress(defaults: UserDefaults) {
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = TimeZone(secondsFromGMT: 0)!
+        calendar.firstWeekday = 2
+        let now = calendar.date(from: DateComponents(year: 2026, month: 5, day: 20, hour: 12))!
+        let monday = now.addingTimeInterval(-2 * 86_400)
+        let tuesday = now.addingTimeInterval(-86_400)
+        var old = SavedHand(table: TableState())
+        old.date = now.addingTimeInterval(-3 * 86_400)
+        old.actualAction = .call
+        var reviewed = old
+        reviewed.id = UUID()
+        reviewed.reviewedAt = monday
+        var unreviewed = SavedHand(table: TableState())
+        unreviewed.date = now
+        var future = reviewed
+        future.reviewedAt = now.addingTimeInterval(60)
+
+        let drills = LeakDrillStore(defaults: defaults, calendar: calendar)
+        let evaluation = TrainerEvaluation(values: [.init(action: .call, value: 1)], equity: 0.5, hand: "Pair", explanation: "")
+        drills.recordAnswer(spotID: "invalid", action: .raise, evaluation: evaluation, now: now)
+        drills.recordAnswer(spotID: "drill", action: .call, evaluation: evaluation, now: tuesday)
+        let restored = LeakDrillStore(defaults: defaults, calendar: calendar)
+        precondition(restored.studyDays == [DailyTrainerStore.dayKey(tuesday, calendar: calendar)])
+        let digest = WeeklyProgressDigest(hands: [old, reviewed, unreviewed, future],
+                                          trainerDays: [DailyTrainerStore.dayKey(monday, calendar: calendar)],
+                                          drillDays: restored.studyDays, leakDrillsMastered: 1,
+                                          leakDrillsTotal: 5, now: now, calendar: calendar)
+        precondition(digest.studyStreakDays == 2 && digest.handsReviewedThisWeek == 1)
+        precondition(digest.leakDrillsMastered == 1 && digest.leakDrillsTotal == 5)
+        let empty = WeeklyProgressDigest(hands: [], trainerDays: [], drillDays: [], leakDrillsMastered: 0,
+                                         leakDrillsTotal: 5, now: now, calendar: calendar)
+        precondition(empty.studyStreakDays == 0 && empty.handsReviewedThisWeek == 0)
     }
 }

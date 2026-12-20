@@ -101,7 +101,7 @@ final class DailyTrainerStore: ObservableObject {
         if let data = try? JSONEncoder().encode(days) { defaults.set(data, forKey: Self.key) }
     }
 
-    static func dayKey(_ date: Date, calendar: Calendar) -> String {
+    nonisolated static func dayKey(_ date: Date, calendar: Calendar) -> String {
         let c = calendar.dateComponents([.year, .month, .day], from: date)
         return String(format: "%04d-%02d-%02d", c.year!, c.month!, c.day!)
     }

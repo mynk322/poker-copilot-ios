@@ -26,30 +26,39 @@ struct SavedHandRow: View {
 
 struct SessionLibraryView: View {
     @EnvironmentObject private var store: TableStore
+    @EnvironmentObject private var trainer: DailyTrainerStore
+    @EnvironmentObject private var leakDrills: LeakDrillStore
+    @State private var selectedCurrency: String?
     var onNew: () -> Void
     private var currencies: [String] { Array(Set(store.sessions.map(\.currency))).sorted() }
+    private var currency: Binding<String> {
+        Binding {
+            if let selectedCurrency, currencies.contains(selectedCurrency) { return selectedCurrency }
+            return currencies.first ?? store.table.currency
+        } set: { selectedCurrency = $0 }
+    }
+
     var body: some View {
+        let deck = LeakDrillDeck.build(from: store.saved)
+        let digest = WeeklyProgressDigest(hands: store.saved, trainerDays: Set(trainer.days.values.filter(\.isComplete).map(\.id)),
+                                          drillDays: leakDrills.studyDays, leakDrillsMastered: leakDrills.masteredCount(for: deck.spots),
+                                          leakDrillsTotal: deck.spots.count)
+        let summary = BankrollAnalytics.summarize(sessions: store.sessions, hands: store.saved, currency: currency.wrappedValue)
         List {
             Section {
                 VStack(alignment: .leading, spacing: 12) {
                     Eyebrow(text: "Your game, over time")
                     Text("Keep the lesson.\nNot just the result.").font(.system(size: 29, design: .serif)).foregroundStyle(Palette.ink)
+                        .fixedSize(horizontal: false, vertical: true)
                     if store.sessions.isEmpty {
                         Text("Log your buy-in and cash-out. Link the hands that stayed with you and leave with one thing to work on.")
                             .font(.subheadline).foregroundStyle(Palette.muted)
-                    } else {
-                        ForEach(currencies, id: \.self) { currency in
-                            let sessions = store.sessions.filter { $0.currency == currency }
-                            let net = sessions.reduce(Decimal.zero) { $0 + $1.net }
-                            HStack {
-                                Text("\(currency) net · \(sessions.count) session\(sessions.count == 1 ? "" : "s")").font(.caption)
-                                Spacer()
-                                Text(sessions[0].money(net, signed: true)).font(.system(.title2, design: .rounded, weight: .medium))
-                            }.foregroundStyle(net < 0 ? Palette.red : Palette.green)
-                        }
+                            .fixedSize(horizontal: false, vertical: true)
                     }
                     PrimaryButton(title: "Log a session", icon: "plus", action: onNew)
                 }.padding(.vertical, 8)
+                BankrollTrendCard(summary: summary, currencies: currencies, currency: currency)
+                WeeklyProgressStrip(digest: digest)
             }.listRowBackground(Color.clear).listRowSeparator(.hidden)
             Section("Session journal") {
                 if store.sessions.isEmpty {
@@ -61,11 +70,13 @@ struct SessionLibraryView: View {
                         VStack(alignment: .leading, spacing: 10) {
                             HStack(alignment: .firstTextBaseline) {
                                 Text(session.title).font(.headline).foregroundStyle(Palette.ink)
+                                    .fixedSize(horizontal: false, vertical: true)
                                 Spacer()
                                 Text(session.money(session.net, signed: true)).font(.system(.headline, design: .rounded))
                                     .foregroundStyle(session.net < 0 ? Palette.red : Palette.green)
                             }
                             Text("\(session.stakes) · \(session.currency) · \(session.handIDs.count) linked hand\(session.handIDs.count == 1 ? "" : "s")").font(.caption).foregroundStyle(Palette.muted)
+                                .fixedSize(horizontal: false, vertical: true)
                             Text(session.date, format: .dateTime.month(.abbreviated).day().year()).font(.caption2).foregroundStyle(Palette.muted)
                         }.padding(.vertical, 9)
                     }.listRowBackground(Color.white)
@@ -81,17 +92,23 @@ struct SessionEditorView: View {
     @State private var draft: PokerSession
     @State private var buyIn: String
     @State private var cashOut: String
+    @State private var duration: String
     private let isNew: Bool
 
     init(session: PokerSession, isNew: Bool = true) {
         _draft = State(initialValue: session)
         _buyIn = State(initialValue: NSDecimalNumber(decimal: session.buyIn).stringValue)
         _cashOut = State(initialValue: NSDecimalNumber(decimal: session.cashOut).stringValue)
+        _duration = State(initialValue: session.durationMinutes.map(String.init) ?? "")
         self.isNew = isNew
     }
     private var valid: Bool {
         guard let buy = MoneyEntry.parse(buyIn), buy > 0, MoneyEntry.parse(cashOut) != nil else { return false }
-        return !draft.stakes.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+        return !draft.stakes.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty && (duration.isEmpty || durationMinutes != nil)
+    }
+    private var durationMinutes: Int? {
+        guard let minutes = Int(duration), minutes > 0 else { return nil }
+        return minutes
     }
     private var selectedHandCount: Int {
         store.saved.filter { $0.table.currency == draft.currency && draft.handIDs.contains($0.id) }.count
@@ -103,6 +120,7 @@ struct SessionEditorView: View {
                     TextField("Session name (optional)", text: $draft.name)
                     DatePicker("Date", selection: $draft.date, in: ...Date(), displayedComponents: .date)
                     TextField("Stakes, e.g. 1 / 2 NLH", text: $draft.stakes)
+                    TextField("Duration in minutes (optional)", text: $duration).keyboardType(.numberPad)
                     Picker("Currency", selection: $draft.currency) {
                         ForEach(Array(Set(TableState.supportedCurrencies + [draft.currency])).sorted(), id: \.self) { Text($0).tag($0) }
                     }
@@ -136,7 +154,12 @@ struct SessionEditorView: View {
                 } header: { Text("Link hands · \(selectedHandCount) selected") } footer: {
                     Text("Link the decisions worth studying. Record your actual action on each hand to unlock a leak review. Only hands in the session’s currency are shown.")
                 }
-                if !valid { Text("Enter a buy-in above zero, a non-negative cash-out, and your stakes.").font(.caption).foregroundStyle(Palette.red) }
+                if !duration.isEmpty && durationMinutes == nil {
+                    Text("Enter a positive whole number of minutes, or leave duration blank.")
+                        .font(.caption).foregroundStyle(Palette.red)
+                } else if !valid {
+                    Text("Enter a buy-in above zero, a non-negative cash-out, and your stakes.").font(.caption).foregroundStyle(Palette.red)
+                }
             }.scrollContentBackground(.hidden).background(Palette.canvas)
                 .navigationTitle(isNew ? "Log session" : "Edit session").navigationBarTitleDisplayMode(.inline)
                 .toolbar {
@@ -145,6 +168,7 @@ struct SessionEditorView: View {
                         Button("Save") {
                             guard let buy = MoneyEntry.parse(buyIn), let cash = MoneyEntry.parse(cashOut) else { return }
                             draft.buyIn = buy; draft.cashOut = cash
+                            draft.durationMinutes = durationMinutes
                             store.saveSession(draft)
                             dismiss()
                         }.fontWeight(.semibold).disabled(!valid)
@@ -169,6 +193,7 @@ struct SessionDetailView: View {
     let sessionID: UUID
     @State private var editing: PokerSession?
     @State private var deleting = false
+    @State private var sharing: SessionSharePayload?
     var body: some View {
         Group {
             if let session = store.sessions.first(where: { $0.id == sessionID }) {
@@ -181,11 +206,17 @@ struct SessionDetailView: View {
                             Text(session.money(session.net, signed: true)).font(.system(size: 46, weight: .medium, design: .rounded))
                                 .foregroundStyle(session.net < 0 ? Palette.red : Palette.green).minimumScaleFactor(0.5).lineLimit(1)
                             Text("Net P&L · \(session.date.formatted(date: .abbreviated, time: .omitted))").font(.subheadline).foregroundStyle(Palette.muted)
+                            if let duration = session.durationLabel {
+                                Label(duration, systemImage: "clock").font(.subheadline).foregroundStyle(Palette.muted)
+                            }
                             HStack {
                                 resultAmount("BUY-IN", session.money(session.buyIn))
                                 Spacer()
                                 resultAmount("CASH-OUT", session.money(session.cashOut))
                             }.padding(.top, 8)
+                        }
+                        PrimaryButton(title: "Share recap", icon: "square.and.arrow.up") {
+                            sharing = .make(session: session, hands: hands)
                         }
                         VStack(alignment: .leading, spacing: 12) {
                             Label("TOP STUDY FOCUS", systemImage: "sparkle").font(.system(size: 10, weight: .bold)).tracking(1.5).foregroundStyle(Palette.gold)
@@ -210,6 +241,9 @@ struct SessionDetailView: View {
                     }.padding(22).padding(.bottom, 100)
                 }.background(Palette.canvas).navigationTitle(session.title).navigationBarTitleDisplayMode(.inline)
                     .toolbar {
+                        Button {
+                            sharing = .make(session: session, hands: hands)
+                        } label: { Label("Share recap", systemImage: "square.and.arrow.up") }
                         Menu {
                             Button("Edit session", systemImage: "pencil") { editing = session }
                             Button("Delete session", systemImage: "trash", role: .destructive) { deleting = true }
@@ -221,6 +255,7 @@ struct SessionDetailView: View {
                     } message: { Text("Your saved hands and their reviews will be kept.") }
             } else { ContentUnavailableView("Session no longer available", systemImage: "chart.xyaxis.line") }
         }.sheet(item: $editing) { SessionEditorView(session: $0, isNew: false) }
+            .sheet(item: $sharing) { SessionActivitySheet(payload: $0) }
     }
     private func resultAmount(_ label: String, _ value: String) -> some View {
         VStack(alignment: .leading, spacing: 6) { Eyebrow(text: label); Text(value).font(.system(.title3, design: .rounded)).foregroundStyle(Palette.ink) }
