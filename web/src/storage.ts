@@ -165,6 +165,7 @@ export function migrateHand(value: unknown): SavedHand | null {
     date: x.date,
     table: x.table,
     ...(earlierStreets.length ? { earlierStreets } : {}),
+    ...(typeof x.streetConfirmed === "boolean" ? { streetConfirmed: x.streetConfirmed } : {}),
     note: typeof x.note === "string" ? x.note : "",
     tags: normalizeTags(
       Array.isArray(x.tags)

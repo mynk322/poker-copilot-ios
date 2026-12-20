@@ -528,7 +528,8 @@ export default function App() {
     worker.postMessage({ id, table });
     return () => worker.terminate();
   }, [table, error, analysisEpoch, page]);
-  const update = (t: TableState, submitted = true) => setDraft(draft => updateReplayDraft(draft, t, submitted));
+  const update = (t: TableState, operation: Parameters<typeof updateReplayDraft>[2]) =>
+    setDraft(draft => updateReplayDraft(draft, t, operation));
   const openSpotAdvisor = (t: TableState) => {
     setSheet({ type: 'spot', table: t });
   };
@@ -555,6 +556,7 @@ export default function App() {
           date: new Date().toISOString(),
           table: clone(table),
           earlierStreets: clone(savedStreetSnapshots(table, earlierStreets)),
+          streetConfirmed: earlierStreets.some(snapshot => snapshot.street === table.street && snapshot.bettingConfirmed),
           note: "",
           tags: [],
           advice: result && !loading && !provisional ? { action: result.action, amount: result.amount, reason: result.reason } : undefined,
@@ -669,7 +671,7 @@ export default function App() {
               <a href="#advice" onClick={e=>{e.preventDefault();const advice=document.querySelector<HTMLElement>('.advice-panel');advice?.focus({preventScroll:true});document.getElementById('advice')?.scrollIntoView({behavior:'smooth'});}}>See advice <ArrowRight size={16}/></a>
               <button onClick={()=>setSheet({type:'new'})}>New hand</button>
             </div>
-            <QuickContext table={table} onApply={update} onActions={()=>setSheet({type:'setup',context:true})} onDirty={setContextDirty} dirty={contextDirty}/>
+            <QuickContext table={table} onApply={(t, submitted) => update(t, submitted ? "confirm" : "open-actions")} onActions={()=>setSheet({type:'setup',context:true})} onDirty={setContextDirty} dirty={contextDirty}/>
             <div className="workspace">
               <section
                 className="table-column"
@@ -907,7 +909,7 @@ export default function App() {
           table={table}
           initialHero={sheet.hero}
           initialIndex={sheet.index}
-          onApply={update}
+          onApply={t => update(t, "cards")}
           onClose={() => setSheet(null)}
         />
       )}
@@ -916,7 +918,7 @@ export default function App() {
           table={table}
           player={sheet.player}
           context={sheet.context}
-          onApply={update}
+          onApply={t => update(t, "setup")}
           onClose={() => setSheet(null)}
         />
       )}
@@ -1011,7 +1013,8 @@ export default function App() {
             <button
               className="primary-button"
               onClick={() => {
-                setDraft(loadReplayDraft(clone(confirmHand.table), clone(confirmHand.earlierStreets ?? [])));
+                setDraft(loadReplayDraft(clone(confirmHand.table), clone(confirmHand.earlierStreets ?? []),
+                  false, confirmHand.streetConfirmed === true));
                 setPage("table");
                 setToast("Saved hand restored.");
               }}

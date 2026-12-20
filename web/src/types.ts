@@ -94,6 +94,7 @@ export interface SavedHand {
   date: string;
   table: TableState;
   earlierStreets?: StreetDecision[];
+  streetConfirmed?: boolean;
   note: string;
   tags: string[];
   advice?: HandAdvice;

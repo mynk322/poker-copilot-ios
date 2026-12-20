@@ -38,7 +38,8 @@ function useReplayResults(spots: ReturnType<typeof replayTimeline>) {
 
 export function HandReplayer({ hand }: { hand: SavedHand }) {
   const id = useId();
-  const spots = useMemo(() => replayTimeline(hand.table, hand.earlierStreets), [hand.table, hand.earlierStreets]);
+  const spots = useMemo(() => replayTimeline(hand.table, hand.earlierStreets, hand.streetConfirmed),
+    [hand.table, hand.earlierStreets, hand.streetConfirmed]);
   const [selectedStreet, setSelectedStreet] = useState(0);
   const [exploring, setExploring] = useState(false);
   const explorer = useRef<HTMLDivElement>(null);
@@ -114,7 +115,7 @@ export function HandReplayer({ hand }: { hand: SavedHand }) {
       </div>
       <div className="replay-decision" aria-live="polite">
         <h3>{estimated ? "Estimated context" : "Recorded context"}</h3>
-        {estimated && <p>No usable snapshot for this street. Uses the saved pot, stacks and opponents without later-street wagers or custom ranges.</p>}
+        {estimated && <p>No confirmed context for this street. Uses the saved pot, stacks and opponents without unconfirmed or later-street wagers and ranges.</p>}
         {!estimated && !table.bettingConfirmed && <p>Betting context was not confirmed.</p>}
         <dl className="replay-metrics">
           <div><dt>Pot</dt><dd>{money(table, table.pot)}</dd></div>
