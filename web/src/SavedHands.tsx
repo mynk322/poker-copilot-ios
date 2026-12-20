@@ -497,6 +497,8 @@ function SessionEditor({
   const [buyIn, setBuyIn] = useState(String(draft.buyInCents / 100));
   const [cashOut, setCashOut] = useState(String(draft.cashOutCents / 100));
   const [duration, setDuration] = useState(draft.durationMinutes?.toString() ?? "");
+  const [handsPlayedText, setHandsPlayed] = useState(draft.handsPlayed?.toString() ?? "");
+  const [bigBlind, setBigBlind] = useState(draft.bigBlindCents === undefined ? "" : String(draft.bigBlindCents / 100));
   const [error, setError] = useState("");
   const buy = parseMoney(buyIn),
     cash = parseMoney(cashOut);
@@ -517,6 +519,17 @@ function SessionEditor({
             setError("Enter a positive whole number of minutes, or leave duration blank.");
             return;
           }
+          const handsPlayed = handsPlayedText.trim() === "" ? undefined : Number(handsPlayedText);
+          if (handsPlayed !== undefined &&
+            (!/^\d+$/.test(handsPlayedText.trim()) || !Number.isSafeInteger(handsPlayed) || handsPlayed <= 0)) {
+            setError("Enter a positive whole number of hands played, or leave it blank.");
+            return;
+          }
+          const bigBlindCents = parseMoney(bigBlind);
+          if (bigBlind.trim() && !bigBlindCents) {
+            setError("Enter a positive big blind with up to two decimal places, or leave it blank.");
+            return;
+          }
           const next = {
             ...draft,
             name: draft.name.trim(),
@@ -524,6 +537,8 @@ function SessionEditor({
             buyInCents: buy ?? -1,
             cashOutCents: cash ?? -1,
             durationMinutes,
+            handsPlayed,
+            bigBlindCents,
             handIDs: eligible
               .filter((h) => draft.handIDs.includes(h.id))
               .map((h) => h.id),
@@ -605,6 +620,16 @@ function SessionEditor({
           <label className="field">
             <span>Duration in minutes (optional)</span>
             <input inputMode="numeric" value={duration} onChange={(e) => setDuration(e.target.value)} />
+          </label>
+          <label className="field">
+            <span>Hands played (optional)</span>
+            <input inputMode="numeric" value={handsPlayedText} onChange={(e) => setHandsPlayed(e.target.value)} />
+            <small>All hands played, not just hands saved.</small>
+          </label>
+          <label className="field">
+            <span>Big blind ({draft.currency}, optional)</span>
+            <input inputMode="decimal" value={bigBlind} onChange={(e) => setBigBlind(e.target.value)} />
+            <small>Enter for sessions played at one blind level.</small>
           </label>
         </div>
         <div className="session-net-preview">

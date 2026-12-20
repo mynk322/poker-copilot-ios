@@ -146,3 +146,28 @@ test("bankroll shows advice alignment and leak improvement before any sessions a
   assert.match(trend, /Biggest leak improved<\/dt><dd>Call/);
   assert.doesNotMatch(trend, /role="slider"|Sessions logged/);
 });
+
+test("BB/100 weights sessions by total hands played, and hourly win rate takes precedence", () => {
+  const s = session("six max", 26000, { handsPlayed: 100, bigBlindCents: 200 });
+  const sessions = [
+    s,
+    session("heads up", 18000, { handsPlayed: 300, bigBlindCents: 100 }),
+    session("incomplete", 40000, { handsPlayed: 100 }),
+    session("different currency", 28000, { currency: "EUR", handsPlayed: 80, bigBlindCents: 400 }),
+  ];
+  const summary = summarizeBankroll(sessions, [], "USD");
+  assert.equal(summary.bbPerHundred, 2.5);
+  assert.equal(summary.hourlyRate, undefined);
+  assert.equal(summarizeBankroll([sessions[2]], [], "USD").bbPerHundred, undefined);
+  assert.ok(validSession(s));
+  assert.equal(validSession({ ...s, handsPlayed: 0 }), false);
+  assert.equal(validSession({ ...s, bigBlindCents: 1.5 }), false);
+  const render = (sessions: PokerSession[]) => renderToStaticMarkup(createElement(BankrollTrend, {
+    hands: [], sessions, currency: "USD", drillDays: new Set<string>(), leakProgress: {},
+  }));
+  assert.match(render(sessions), /Win rate<\/dt><dd>\+2\.5 BB\/100/);
+  const timed = render([{ ...s, durationMinutes: 60 }, ...sessions.slice(1)]);
+  assert.match(timed, /Win rate<\/dt><dd>\+\$60\.00\/hr/);
+  assert.doesNotMatch(timed, /BB\/100/);
+  assert.match(render([sessions[2]]), /Avg\. session P&amp;L/);
+});

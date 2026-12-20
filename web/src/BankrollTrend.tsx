@@ -10,6 +10,7 @@ import type { PokerSession, SavedHand } from "./types";
 type Summary = ReturnType<typeof summarizeBankroll>;
 const percentages = new Intl.NumberFormat(undefined, { style: "percent", maximumFractionDigits: 0 });
 const pointsFormat = new Intl.NumberFormat(undefined, { maximumFractionDigits: 1 });
+const bbFormat = new Intl.NumberFormat(undefined, { maximumFractionDigits: 2, signDisplay: "exceptZero" });
 const plotHeight = 150;
 
 function BankrollCurve({ points, currency }: Summary) {
@@ -107,9 +108,14 @@ export function BankrollTrend({ hands, sessions, currency, drillDays, leakProgre
   const summary = summarizeBankroll(sessions, hands, selectedCurrency);
   const { streak, reviewed } = weeklyProgress(hands, readTrainer(), drillDays);
   const { spots } = buildLeakDrillDeck(hands);
-  const { hourlyRate, averageNet, adviceAlignment, alignmentDelta, biggestLeakImproved } = summary;
+  const { hourlyRate, bbPerHundred, averageNet, adviceAlignment, alignmentDelta, biggestLeakImproved } = summary;
   const hasSessions = summary.points.length > 0;
   const money = (cents: number) => journalMoney(selectedCurrency, cents, true);
+  const winRate = hourlyRate !== undefined ? {
+    value: `${money(hourlyRate)}/hr`, context: "Timed sessions only",
+  } : bbPerHundred !== undefined ? {
+    value: `${bbFormat.format(bbPerHundred)} BB/100`, context: "Sessions with hands played and big blind",
+  } : undefined;
   return (
     <div className="bankroll-progress">
       <section className="weekly-progress" aria-label="Weekly progress">
@@ -142,9 +148,9 @@ export function BankrollTrend({ hands, sessions, currency, drillDays, leakProgre
           <dl className="bankroll-stats">
             {hasSessions && (
               <>
-                <Metric label={hourlyRate === undefined ? "Avg. session P&L" : "Win rate"}
-                  value={hourlyRate === undefined ? money(averageNet!) : `${money(hourlyRate)}/hr`}
-                  context={hourlyRate === undefined ? "Log duration to see your hourly rate" : "Timed sessions only"} />
+                <Metric label={winRate ? "Win rate" : "Avg. session P&L"}
+                  value={winRate?.value ?? money(averageNet!)}
+                  context={winRate?.context ?? "Log duration or hands played and big blind to see your win rate"} />
                 <Metric label="Sessions logged" value={String(summary.points.length)} />
               </>
             )}

@@ -120,6 +120,8 @@ export interface PokerSession {
   cashOutCents: number;
   handIDs: string[];
   durationMinutes?: number;
+  handsPlayed?: number;
+  bigBlindCents?: number;
 }
 export const cardName = (card: Card | null) =>
   card
