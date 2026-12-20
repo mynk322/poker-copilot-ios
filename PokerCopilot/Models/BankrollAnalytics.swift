@@ -17,6 +17,7 @@ struct BankrollSummary {
     let currency: String
     let points: [BankrollPoint]
     let hourlyRate: Decimal?
+    let bbPerHundred: Decimal?
     let adviceAlignmentRate: Double?
     let adviceAlignmentDelta: Double?
     let biggestLeakImproved: LeakImprovement?
@@ -24,6 +25,16 @@ struct BankrollSummary {
     var totalNet: Decimal { points.last?.cumulativeNet ?? 0 }
     var sessionCount: Int { points.count }
     var averageNetPerSession: Decimal? { points.isEmpty ? nil : totalNet / Decimal(sessionCount) }
+
+    func formattedWinRate(locale: Locale = .autoupdatingCurrent) -> String? {
+        if let hourlyRate {
+            let amount = hourlyRate.formatted(.currency(code: currency).locale(locale))
+            return "\(hourlyRate > 0 ? "+" : "")\(amount)/hr"
+        }
+        return bbPerHundred.map {
+            "\($0.formatted(.number.precision(.fractionLength(0...2)).rounded(rule: .toNearestOrAwayFromZero).sign(strategy: .always(includingZero: false)).locale(locale))) BB/100"
+        }
+    }
 }
 
 enum BankrollAnalytics {
@@ -34,11 +45,18 @@ enum BankrollAnalytics {
         var cumulative: Decimal = 0
         var timedNet: Decimal = 0
         var totalMinutes: Decimal = 0
+        var netInBB: Decimal = 0
+        var totalHandsPlayed: Decimal = 0
         let points = ordered.map { session in
             cumulative += session.net
             if let duration = session.durationMinutes, duration > 0 {
                 timedNet += session.net
                 totalMinutes += Decimal(duration)
+            }
+            if let handsPlayed = session.handsPlayed, handsPlayed > 0,
+               let bigBlind = session.bigBlind, !bigBlind.isNaN, bigBlind > 0 {
+                netInBB += session.net / bigBlind
+                totalHandsPlayed += Decimal(handsPlayed)
             }
             return BankrollPoint(id: session.id, date: session.date, title: session.title,
                                  sessionNet: session.net, cumulativeNet: cumulative)
@@ -62,6 +80,7 @@ enum BankrollAnalytics {
 
         return .init(currency: currency, points: points,
                      hourlyRate: totalMinutes > 0 ? timedNet * 60 / totalMinutes : nil,
+                     bbPerHundred: totalHandsPlayed > 0 ? netInBB * 100 / totalHandsPlayed : nil,
                      adviceAlignmentRate: ActionBreakdown.summary(reviewed).matchRate,
                      adviceAlignmentDelta: delta, biggestLeakImproved: improvement)
     }

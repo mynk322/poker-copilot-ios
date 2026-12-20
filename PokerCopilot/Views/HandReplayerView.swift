@@ -187,6 +187,12 @@ struct HandReplayerView: View {
                 Label("Share Spot needs a playable decision.", systemImage: "square.and.arrow.up")
                     .font(.footnote).foregroundStyle(Palette.muted)
             }
+            if let url = spot.challengeURL {
+                ShareLink(item: url) {
+                    Label("Beat My Spot", systemImage: "square.and.arrow.up")
+                        .frame(maxWidth: .infinity, minHeight: 36, alignment: .leading)
+                }
+            }
         }.font(.subheadline.weight(.semibold)).buttonStyle(.bordered).tint(Palette.green)
     }
 
