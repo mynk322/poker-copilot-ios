@@ -163,7 +163,7 @@ export function startHand(
     config: { ...config, players: seats.length },
     // A busted seat buys in again automatically; the extra buy-in is counted.
     seats: seats.map((s) => ({
-      ...(s.stack > 0 ? { ...s, buyInAmounts: buyInAmounts(s, config.buyIn) } : addSeatBuyIn(s, config.buyIn)),
+      ...(s.stack > 0 ? { ...s, buyInAmounts: buyInAmounts(s, config.buyIn) } : addSeatBuyIn({ ...s, stack: 0 }, config.buyIn)),
       committed: 0, invested: 0, folded: false, acted: false,
     })),
     dealer: dealer % seats.length,

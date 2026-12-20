@@ -10,6 +10,15 @@ import { LiveTableView } from "./LiveTable";
 
 const config = { players: 6, smallBlind: 1, bigBlind: 2, buyIn: 200, currency: "USD" };
 
+test("a negative setup stack starts from zero before the automatic rebuy", () => {
+  const seats = newSeats(config);
+  seats[0].stack = -300;
+  const h = startHand(config, 0, [null, null], seats);
+  assert.equal(h.seats[0].stack, 200);
+  assert.equal(h.seats[0].buyIns, 2);
+  assert.ok(validLive(JSON.parse(JSON.stringify(h))));
+});
+
 function renderShowdown(h: ReturnType<typeof startHand>, hidden: boolean) {
   const noop = () => {};
   return renderToStaticMarkup(createElement(LiveTableView, {
