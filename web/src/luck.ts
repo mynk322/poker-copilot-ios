@@ -57,14 +57,19 @@ export function decisiveStreet(h: LiveHand) {
   return 0;
 }
 
-/** Who wins at showdown when every contender's cards are known. */
-export function winnersFromCards(h: LiveHand, shown: (Card[] | null)[]): number[] | null {
+export function showdownScores(h: LiveHand, shown: (Card[] | null)[]) {
   const contenders = h.seats.flatMap((s, i) => (s.folded ? [] : [i]));
   if (contenders.some((i) => shown[i]?.length !== 2) || h.board.some((c) => !c)) return null;
   const board = (h.board as Card[]).map(encode);
-  const scores = contenders.map((i) => evaluate([...shown[i]!.map(encode), ...board]));
-  const best = Math.max(...scores);
-  return contenders.filter((_, k) => scores[k] === best);
+  return new Map(contenders.map((i) => [i, evaluate([...shown[i]!.map(encode), ...board])]));
+}
+
+/** Who wins at showdown when every contender's cards are known. */
+export function winnersFromCards(h: LiveHand, shown: (Card[] | null)[]): number[] | null {
+  const scores = showdownScores(h, shown);
+  if (!scores) return null;
+  const best = Math.max(...scores.values());
+  return [...scores.keys()].filter((i) => scores.get(i) === best);
 }
 
 /** Summarise a finished hand. `heroEquity` is River's estimate at the hero's last decision. */

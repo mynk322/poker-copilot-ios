@@ -2,7 +2,7 @@
 // Seat 0 is always the hero; seats run clockwise, matching TableState.players order.
 import { CURRENCIES, STYLES, localId, seatPosition } from "./types";
 import type { Card, Player, Style, TableState } from "./types";
-import { summarise } from "./luck";
+import { showdownScores, summarise } from "./luck";
 import type { SessionHand } from "./luck";
 
 export type ActionKind = "post" | "fold" | "check" | "call" | "bet" | "raise";
@@ -268,14 +268,20 @@ export function deal(prev: LiveHand, cards: Card[]): LiveHand {
 function award(h: LiveHand, winners: number[]) {
   const payouts = h.seats.map(() => 0);
   const contenders = h.seats.flatMap((s, i) => (s.folded ? [] : [i]));
+  const scores = h.stage === "showdown"
+    ? showdownScores(h, h.seats.map((_, i) => i === heroSeat ? h.hero.filter((c): c is Card => !!c) : h.shown?.[i] ?? null))
+    : null;
   const levels = [...new Set(h.seats.map((s) => s.invested).filter((x) => x > 0))].sort((a, b) => a - b);
   let floor = 0;
   for (const level of levels) {
     const layer = round(h.seats.reduce((sum, s) => sum + Math.max(0, Math.min(s.invested, level) - floor), 0));
     const eligible = contenders.filter((i) => h.seats[i].invested >= level);
     const chosen = winners.filter((i) => eligible.includes(i));
-    // An unselected side pot goes to whoever could still win it (or back to its only contributor).
-    const takers = chosen.length ? chosen : eligible.length ? eligible : h.seats.flatMap((s, i) => (s.invested >= level ? [i] : []));
+    const best = scores ? Math.max(...eligible.map((i) => scores.get(i)!)) : null;
+    // Use shown hands for unselected side pots, retaining manual settlement when cards are unknown.
+    const takers = chosen.length ? chosen : eligible.length
+      ? eligible.filter((i) => !scores || scores.get(i) === best)
+      : h.seats.flatMap((s, i) => (s.invested >= level ? [i] : []));
     const share = Math.floor((layer / takers.length) * 100) / 100;
     takers.forEach((i, k) => (payouts[i] = round(payouts[i] + share + (k === 0 ? round(layer - share * takers.length) : 0))));
     floor = level;

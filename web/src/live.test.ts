@@ -113,6 +113,17 @@ test("legal sizes follow the last full raise", () => {
   assert.equal(rules.toCall, 7);
 });
 
+test("shown hands award each side pot to the best eligible player", () => {
+  let h = startHand({ ...config, players: 3 }, 0, ["Ks", "Kh"]);
+  h.seats[1].stack = 49;
+  h = act(h, "raise", 200);
+  h = act(h, "call");
+  h = act(h, "call");
+  h = deal(deal(deal(h, ["2c", "3d", "4h"]), ["9s"]), ["Jd"]);
+  h.shown = [null, ["As", "Ah"], ["Qs", "Qh"]];
+  assert.deepEqual(settle(h, [1]).payouts, [300, 150, 0]);
+});
+
 test("live tables are valid advisor input and persist", () => {
   let h = startHand(config, 3, ["As", "Kd"]);
   h = act(h, "raise", 6);
