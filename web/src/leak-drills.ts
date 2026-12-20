@@ -187,7 +187,12 @@ export function evaluateLeakDrillSpot(
           );
     oppCommitments[bettorIdx] = Math.max(oppCommitments[bettorIdx], limits.current);
   }
-  const unmatched = activeOpponents.length === 1 ? t.toCall - callCost : 0;
+  const heroTotal = (t.committed || 0) + callCost;
+  const excessFromOpponents = oppCommitments.reduce(
+    (sum, c) => sum + Math.max(0, c - heroTotal),
+    0,
+  );
+  const unmatched = Math.max(t.toCall - callCost, excessFromOpponents);
   const potBB = Math.max(0, t.pot - unmatched) / t.bigBlind;
 
   const values: LeakDrillEV[] = [];

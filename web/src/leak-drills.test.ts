@@ -346,6 +346,45 @@ test("Free-check, short-stack all-in call, multiway, and capped short-opponent r
         expectedUnrecordedRaise,
     ) < 1e-9,
   );
+
+  // Multiway short-stack call excludes uncalled overbet chips Hero cannot win
+  const multiShortTable = makeBaseTable();
+  multiShortTable.stack = 10;
+  multiShortTable.toCall = 50;
+  multiShortTable.pot = 60;
+  multiShortTable.players = [
+    {
+      id: "p1",
+      name: "Player 1",
+      style: "Unknown",
+      stack: 0,
+      committed: 10,
+      active: true,
+      action: "called",
+    },
+    {
+      id: "p2",
+      name: "Player 2",
+      style: "Unknown",
+      stack: 100,
+      committed: 50,
+      active: true,
+      action: "bet",
+    },
+  ];
+  const multiShortSpot = buildLeakDrillDeck([
+    makeHand("h-multi-short", 13_600, { tags: ["Mistake"], table: multiShortTable }),
+  ]).spots[0];
+  const multiShortEV = evaluateLeakDrillSpot(multiShortSpot);
+  // Hero can win only the 20-chip (10 BB) main pot, not the 40-chip uncalled overbet
+  const expectedMultiShortCall =
+    multiShortEV.equity * 10 - (1 - multiShortEV.equity) * 5;
+  assert.ok(
+    Math.abs(
+      (multiShortEV.values.find((v) => v.action === "Call")?.value ?? 0) -
+        expectedMultiShortCall,
+    ) < 1e-9,
+  );
 });
 
 test("Mastery persistence tracks accuracy, rejects unavailable actions, and recovers from corrupt storage", () => {
