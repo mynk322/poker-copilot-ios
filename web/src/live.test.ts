@@ -14,11 +14,22 @@ const config = { players: 6, smallBlind: 1, bigBlind: 2, buyIn: 200, currency: "
 test("changing the initial buy-in updates untouched stacks without wiping custom stacks", () => {
   const seats = newSeats(config);
   seats[1].stack = 30;
-  const updated = updateStartingStacks(seats, 100);
+  const updated = updateStartingStacks(seats, 100, new Set([seats[1].id]));
   assert.equal(updated[0].stack, 100);
   assert.equal(updated[1].stack, 30);
   const h = startHand({ ...config, buyIn: 100 }, 5, [null, null], updated);
   assert.equal(h.seats[1].buyIns, 1);
+});
+
+test("a custom setup stack stays edited after the buy-in matches it", () => {
+  const seats = newSeats(config);
+  seats[1].stack = 100;
+  const edited = new Set([seats[1].id]);
+  const matching = updateStartingStacks(seats, 100, edited);
+  const updated = updateStartingStacks(matching, 50, edited);
+  assert.equal(updated[0].stack, 50);
+  assert.equal(updated[1].stack, 100);
+  assert.deepEqual(updated[1].buyInAmounts, [50]);
 });
 
 test("a negative setup stack starts from zero before the automatic rebuy", () => {

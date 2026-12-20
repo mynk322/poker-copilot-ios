@@ -241,13 +241,12 @@ function MiniTable({ seats, dealer }: { seats: number; dealer: number }) {
   );
 }
 
-export function updateStartingStacks(seats: LiveSeat[], buyIn: number) {
+export function updateStartingStacks(seats: LiveSeat[], buyIn: number, editedStacks: ReadonlySet<string>) {
   return seats.map(seat => {
-    const [initial, ...additional] = seat.buyInAmounts!;
-    const defaultStack = r2(initial + additional.reduce((sum, amount) => sum + amount, 0));
+    const additional = seat.buyInAmounts?.slice(1) ?? [];
     return {
       ...seat,
-      stack: seat.stack === defaultStack ? r2(defaultStack + buyIn - initial) : seat.stack,
+      stack: editedStacks.has(seat.id) ? seat.stack : r2(buyIn + additional.reduce((sum, amount) => sum + amount, 0)),
       buyInAmounts: [buyIn, ...additional],
     };
   });
@@ -271,6 +270,7 @@ export function SetupWizard({
   const [dir, setDir] = useState(1);
   const [config, setConfig] = useState<LiveConfig>(base);
   const [seats, setSeats] = useState<LiveSeat[]>(() => (carry && live ? live.seats.map((s) => ({ ...s })) : newSeats(base)));
+  const editedStacks = useRef(new Set<string>());
   const [dealer, setDealer] = useState(() => (carry && live ? (live.dealer + 1) % live.seats.length : dealerForHeroPosition(base.players, "BTN")));
   const [cards, setCards] = useState<Card[]>([]);
   const [custom, setCustom] = useState(!BLIND_PRESETS.some(([s, b]) => s === base.smallBlind && b === base.bigBlind));
@@ -281,7 +281,7 @@ export function SetupWizard({
   const first = useMemo(() => startHand(config, dealer % count, [null, null], faux).toAct, [config, dealer, count, faux]);
   const valid = config.bigBlind > 0 && config.smallBlind > 0 && config.smallBlind <= config.bigBlind && config.buyIn >= config.bigBlind;
   const updateBuyIn = (buyIn: number) => {
-    if (!carry) setSeats(prev => updateStartingStacks(prev, buyIn));
+    if (!carry) setSeats(prev => updateStartingStacks(prev, buyIn, editedStacks.current));
   };
   const setCount = (players: number) => {
     const label = heroPos;
@@ -435,7 +435,10 @@ export function SetupWizard({
                     <div className="player-row" key={s.id}>
                       <span className="pos-tag">{positionOf({ seats: faux, dealer: dealer % count }, i)}</span>
                       <input aria-label={`Seat ${i + 1} name`} maxLength={30} value={s.name} onChange={(e) => setSeats(faux.map((x, j) => (j === i ? { ...x, name: e.target.value } : x)))} />
-                      <input aria-label={`${s.name} stack`} type="number" min="0" inputMode="decimal" value={s.stack} onChange={(e) => setSeats(faux.map((x, j) => (j === i ? { ...x, stack: Number(e.target.value) } : x)))} />
+                      <input aria-label={`${s.name} stack`} type="number" min="0" inputMode="decimal" value={s.stack} onChange={(e) => {
+                        editedStacks.current.add(s.id);
+                        setSeats(faux.map((x, j) => j === i ? { ...x, stack: Number(e.target.value) } : x));
+                      }} />
                       <select aria-label={`${s.name} style`} value={s.style} onChange={(e) => setSeats(faux.map((x, j) => (j === i ? { ...x, style: e.target.value as Style } : x)))}>
                         {STYLES.map((st) => (
                           <option key={st}>{st}</option>
