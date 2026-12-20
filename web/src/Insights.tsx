@@ -118,7 +118,7 @@ export function tipsFor(h: LiveHand, r: Analysis, money: (n: number) => string):
         term: "outs",
         body: `${outs.length} cards would put you clearly ahead (e.g. ${outs.slice(0, 4).map((x) => label(x.card)).join(" ")}). Rule of ${h.street === 1 ? "4" : "2"}: ${outs.length} × ${h.street === 1 ? "4" : "2"} ≈ ${rule}% to hit by the ${h.street === 1 ? "river" : "river card"}.`,
       });
-    } else if (scary.length >= 3 && eq >= 0.6) {
+    } else if (scary.length >= 3 && eq >= 0.6 && rules.canRaise) {
       tips.push({
         title: "Protect your lead",
         body: `You’re ahead now, but ${scary.length} possible ${nextName} cards (like ${scary.slice(0, 4).map((x) => label(x.card)).join(" ")}) would flip it. Betting makes drawing hands pay to see them.`,
@@ -127,7 +127,7 @@ export function tipsFor(h: LiveHand, r: Analysis, money: (n: number) => string):
   }
   const effective = Math.min(me.stack, Math.max(0, ...h.seats.map((s, i) => (i === heroSeat || s.folded ? 0 : s.stack))));
   const spr = total > 0 ? effective / total : 99;
-  if (h.street >= 1 && spr < 2.5 && effective > 0)
+  if (h.street >= 1 && spr < 2.5 && effective > 0 && rules.canRaise)
     tips.push({ title: "You’re nearly committed", term: "spr", body: `Only ${spr.toFixed(1)}× the pot is left behind. Any big bet now means you’re effectively all-in, so decide now whether this hand is good enough to stack off.` });
   else if (h.street >= 1 && spr > 8 && currentCategory(h) === 1)
     tips.push({ title: "Deep stacks, careful with one pair", term: "spr", body: `There’s ${spr.toFixed(0)}× the pot left behind. One pair rarely wins a huge pot; keep it small unless you improve.` });
@@ -145,7 +145,7 @@ export function tipsFor(h: LiveHand, r: Analysis, money: (n: number) => string):
         ? { title: "Late position edge", term: "position", body: `From ${pos} you act after most players on later streets, so you can play more hands and steal the blinds more often.` }
         : ["SB", "BB"].includes(pos)
           ? { title: "Out of position later", term: "position", body: "From the blinds you’ll act first after the flop. Prefer hands that make strong pairs or better rather than marginal ones." }
-          : { title: "Early seat, tighter hands", term: "position", body: `From ${pos} many players act after you. Stick to strong hands; raise them rather than calling.` },
+          : { title: "Early seat, tighter hands", term: "position", body: `From ${pos} many players act after you. Stick to strong hands${rules.canRaise ? "; raise them rather than calling" : ""}.` },
     );
   }
   const strong = b.categories.slice(2).reduce((x, y) => x + y, 0);

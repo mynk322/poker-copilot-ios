@@ -119,6 +119,7 @@ export function analyze(
   trials = 4500,
   random: () => number = Math.random,
   precise = false,
+  raiseAllowed = true,
 ): Analysis {
   const error = tableError(table);
   if (error) throw new Error(error);
@@ -236,7 +237,7 @@ export function analyze(
   equity /= completed;
   const { call, pot, required } = callPrice(table);
   const callEV = equity * (pot + call) - call;
-  const { action, amount, reason } = decision(table, equity, hero, board);
+  const { action, amount, reason } = decision(table, equity, hero, board, raiseAllowed);
   const suits = board.map((c) => c % 4);
   const paired = new Set(board.map(rankOf)).size < board.length;
   const texture =

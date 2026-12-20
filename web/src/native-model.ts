@@ -251,6 +251,7 @@ export function decision(
   equity: number,
   hero: number[],
   board: number[],
+  raiseAllowed = true,
 ) {
   table = normalizedTable(table);
   type Action = "Fold" | "Check" | "Call" | "Bet" | "Raise" | "All-in";
@@ -306,7 +307,7 @@ export function decision(
       : result(currentBet === 0 ? "Bet" : "Raise", amount, why);
   };
   const bet = (size: number, reason: string) => raise(committed + size, reason);
-  if (!limits.canRaise || table.toCall >= table.stack) {
+  if (!raiseAllowed || !limits.canRaise || table.toCall >= table.stack) {
     if (table.toCall === 0) return result("Check", 0, "Nobody can call more at these effective stacks.");
     return equity >= required ? callNow("With betting closed, estimated showdown equity covers the contestable price.") : checkFold("With betting closed, estimated showdown equity is below the contestable price.");
   }

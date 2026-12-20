@@ -61,7 +61,7 @@ import {
 } from "./leak-drills";
 import type { LeakDrillProgressMap } from "./leak-drills";
 import { LiveTableView, SetupWizard } from "./LiveTable";
-import { persistLive, readLive, toTable } from "./live";
+import { heroSeat, legal, persistLive, readLive, toTable } from "./live";
 import type { LiveHand } from "./live";
 
 // Opt-in defaults when the engine needs an explicit range the live tracker can't observe.
@@ -454,6 +454,7 @@ export default function App() {
   const [hidden, setHidden] = useState(() => { try { return localStorage.getItem("river.web.hide") !== "0"; } catch { return true; } });
   const [assume, setAssume] = useState(false);
   const liveMode = !!live && !reviewing;
+  const raiseAllowed = !liveMode || legal(live, heroSeat).canRaise;
   const table = useMemo(() => live && !reviewing ? normalizedTable(toTable(live)) : draft.table, [live, reviewing, draft.table]);
   const confirmHand=sheet?.type==='restore' ? sheet.hand : null;
   const deleteHand=sheet?.type==='delete' ? sheet.id : null;
@@ -556,9 +557,9 @@ export default function App() {
       );
     };
     setRefining(false);
-    worker.postMessage({ id, table: liveMode && assume ? withAssumedRanges(table) : table, precise: liveMode });
+    worker.postMessage({ id, table: liveMode && assume ? withAssumedRanges(table) : table, precise: liveMode, raiseAllowed });
     return () => worker.terminate();
-  }, [table, error, analysisEpoch, page, assume, liveMode]);
+  }, [table, error, analysisEpoch, page, assume, liveMode, raiseAllowed]);
   const changeLive = (next: LiveHand, record = true) => {
     if (live && record && next !== live) setUndoStack(stack => [...stack.slice(-80), live]);
     if (!live || next.handNo !== live.handNo || next.street !== live.street) setAssume(false);

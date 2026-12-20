@@ -4,7 +4,8 @@ import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { act, deal, dealerForHeroPosition, foldToHero, legal, newSeats, nextHand, pot, positionOf, positionsFor, settle, startHand, toTable, validLive } from "./live";
 import { normalizedTable } from "./betting";
-import { analyze } from "./engine";
+import { analyze, encode } from "./engine";
+import { decision } from "./native-model";
 import { seatPosition, tableError } from "./types";
 import { LiveTableView, updateStartingStacks } from "./LiveTable";
 
@@ -219,6 +220,26 @@ test("short all-in raises reopen action only when the increase faced is a full r
     assert.equal(legal(h).toCall, secondAllIn - 6);
     assert.equal(legal(h).canRaise, secondAllIn === 10);
   }
+});
+
+test("advisor recommends a legal call or fold when a short all-in does not reopen raising", () => {
+  const c = { ...config, players: 4 };
+  let h = startHand(c, 1, ["As", "Ah"]);
+  h.seats[1].stack = 8;
+  h = act(h, "raise", 6);
+  h = act(h, "raise", 8);
+  h = act(h, "call");
+  h = act(h, "fold");
+  assert.equal(h.toAct, 0);
+  const rules = legal(h);
+  assert.equal(rules.canRaise, false);
+  const table = toTable(h);
+  const hero = [encode("As"), encode("Ah")];
+  assert.equal(decision(table, 0.8, hero, []).action, "Raise");
+  const call = decision(table, 0.8, hero, [], rules.canRaise);
+  assert.equal(call.action, "Call");
+  assert.equal(call.amount, rules.toCall);
+  assert.equal(decision(table, 0, hero, [], rules.canRaise).action, "Fold");
 });
 
 test("live tables are valid advisor input and persist", () => {
