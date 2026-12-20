@@ -419,6 +419,7 @@ struct LearnView: View {
                 VStack(alignment: .leading, spacing: 22) {
                     Eyebrow(text: "A little knowledge. A better decision.")
                     Text("Know your edge.").font(.system(size: 34, design: .serif))
+                    QuickSprintCard()
                     PreflopChartCard()
                     DailyTrainerCard()
                     LeakDrillsCard()

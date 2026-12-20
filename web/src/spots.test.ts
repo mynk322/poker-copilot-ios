@@ -2,9 +2,10 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { analyze } from './engine';
 import { exampleTable, money } from './types';
-import { assumeMissingRiverBettingRanges, compareChoices, dailySpots, localDay, previousDay, readSpot, readTrainer, recommendedChoice, seeded, spotSeed, spotURL, trainerStats, writeTrainer, TRAINER_KEY } from './spots';
+import { assumeMissingRiverBettingRanges, challengeURL, compareChoices, dailySpots, headToHead, localDay, previousDay, readSpot, readTrainer, recommendedChoice, revealSpot, savedChallengeURL, seeded, spotSeed, spotURL, trainerStats, writeTrainer, TRAINER_KEY } from './spots';
 import { validTable } from './storage';
 import { normalizedTable } from './betting';
+import { analyzeSpot, canChooseSpot } from './spot-analysis';
 
 const core = '?spot=1&hero=AsKd&board=Kc8c8h&pot=24&call=8&stack=200&players=6&street=flop';
 test('iPhone core contract opens the exact hand with no stored state', () => {
@@ -23,6 +24,97 @@ test('shared spots default to the public River URL at the site root', () => {
   const url = new URL(spotURL(spot.table));
   assert.equal(url.origin + url.pathname, 'https://river.mynk322.in/');
   for (const [name, value] of new URLSearchParams(core)) assert.equal(url.searchParams.get(name), value);
+});
+test('Beat My Spot extends the public spot contract without affecting ordinary links', () => {
+  const base = readSpot(core)!.table!;
+  for (const actual of [{ action: 'fold' }, { action: 'check' }, { action: 'call', amount: 8 }, { action: 'raise', amount: 24.25 }] as const) {
+    const url = new URL(challengeURL(base, actual));
+    assert.equal(url.origin + url.pathname, 'https://river.mynk322.in/');
+    for (const [key, value] of new URL(spotURL(base)).searchParams) assert.equal(url.searchParams.get(key), value);
+    assert.equal(url.searchParams.get('challenge'), '1');
+    assert.equal(url.searchParams.get('actual'), actual.action);
+    assert.equal(readSpot(url.search)?.challenge?.actual?.amount, 'amount' in actual ? actual.amount : undefined);
+    assert.deepEqual(readSpot(url.search)?.challenge, { actual });
+  }
+  assert.deepEqual(readSpot(new URL(challengeURL(base)).search)?.challenge, {});
+  assert.equal(readSpot(`${core}&actual=raise&actualAmt=10`)?.challenge, undefined);
+  for (const bad of ['&actual=bet', '&actualAmt=8', '&actual=raise&actualAmt=-1', '&actual=raise&actualAmt=NaN'])
+    assert.ok(readSpot(`${core}&challenge=1${bad}`)?.error, bad);
+});
+
+test('challenge reveal exposes neither EV nor sender play without a choice', () => {
+  const spot = readSpot(`${core}&challenge=1&actual=call&actualAmt=8`)!;
+  assert.ok(spot.table);
+  const analysis = { ...analyze(spot.table, 200, seeded(42)), action: 'Call' as const, callEV: 10 };
+  const data = { analysis, choices: compareChoices(spot.table, analysis) };
+  assert.equal(revealSpot(undefined, data, spot.challenge), null);
+  assert.deepEqual(headToHead(spot.table, revealSpot('Fold', null, spot.challenge)!), {
+    verdict: null, riverDelta: null, actual: { action: 'call', amount: 8 },
+  });
+  const reveal = revealSpot('Fold', data, spot.challenge);
+  assert.ok(reveal);
+  assert.equal(reveal.data?.analysis.callEV, 10);
+  assert.deepEqual(headToHead(spot.table, reveal), {
+    verdict: 'trailed', riverDelta: -10, actual: { action: 'call', amount: 8 },
+  });
+  assert.equal(headToHead(spot.table, { ...reveal, choice: 'Call' }).verdict, 'matched');
+  assert.equal(headToHead(spot.table, { ...reveal, choice: 'Call', challenge: { actual: { action: 'fold' } } }).verdict, 'beat');
+});
+
+test('a missing squeeze range lets the challenger pick before opening betting context', () => {
+  const opponents = encodeURIComponent(JSON.stringify(Array.from({ length: 5 }, (_, i) =>
+    i === 0 ? { preflopAction: 'squeeze', streetAction: 'bet', committed: 8 } : { isInHand: false })));
+  const spot = readSpot(`${core}&challenge=1&actual=fold&opponents=${opponents}`)!;
+  assert.ok(spot.table);
+  const table = spot.table;
+  assert.equal(canChooseSpot(table, false, '', true), false);
+  assert.throws(() => analyzeSpot(table), error => {
+    assert.ok(error instanceof Error);
+    assert.match(error.message, /Complex re-raise sequence/);
+    assert.equal(canChooseSpot(table, false, error.message, false), false);
+    assert.equal(canChooseSpot(table, false, error.message, true), true);
+    return true;
+  });
+  assert.equal(revealSpot(undefined, null, spot.challenge), null);
+  assert.deepEqual(headToHead(table, revealSpot('Call', null, spot.challenge)!), {
+    verdict: null, riverDelta: null, actual: { action: 'fold' },
+  });
+  assert.deepEqual(headToHead(table, revealSpot('Fold', null, spot.challenge)!), {
+    verdict: 'matched', riverDelta: null, actual: { action: 'fold' },
+  });
+});
+test('without EV, identical bet sizing matches and different or unknown sizing does not', () => {
+  const spot = readSpot(core)!;
+  assert.ok(spot.table);
+  const table = { ...spot.table, committed: 3 };
+  const raise = compareChoices(table).find(c => c.choice === 'Raise')!;
+  const total = raise.amount + table.committed;
+  for (const [amount, verdict] of [[total, 'matched'], [total + 1, null], [undefined, null]] as const) {
+    const reveal = revealSpot('Raise', null, { actual: { action: 'raise', amount } })!;
+    const comparison = headToHead(table, reveal);
+    assert.equal(comparison.verdict, verdict);
+    assert.equal(comparison.riverDelta, null);
+  }
+  assert.equal(headToHead(table, revealSpot('Call', null, { actual: { action: 'call', amount: 8 } })!).verdict, 'matched');
+  const free = { ...table, toCall: 0 };
+  assert.equal(headToHead(free, revealSpot('Call', null, { actual: { action: 'check' } })!).verdict, 'matched');
+});
+test('a locked raise still matches after uniform river ranges change River’s preferred size', () => {
+  const opponents = encodeURIComponent(JSON.stringify([{ streetAction: 'bet', committed: 8, stack: 200 }]));
+  const spot = readSpot(`?spot=1&hero=AsAd&board=Kc8c8h2s3d&pot=48&call=8&stack=200&players=2&street=river&minRaise=16&challenge=1&actual=raise&actualAmt=16&opponents=${opponents}`)!;
+  assert.ok(spot.table);
+  assert.throws(() => analyzeSpot(spot.table!), /River value\/bluff range needed/);
+  const raiseTo = compareChoices(spot.table).find(c => c.choice === 'Raise')!.amount;
+  assert.equal(raiseTo, 16);
+  assert.equal(headToHead(spot.table, revealSpot('Raise', null, spot.challenge, raiseTo)!).verdict, 'matched');
+  const table = assumeMissingRiverBettingRanges(spot.table);
+  const data = analyzeSpot(table);
+  const river = data.choices.find(c => c.choice === 'Raise')!;
+  assert.notEqual(river.amount, raiseTo);
+  const locked = compareChoices(table, data.analysis, raiseTo).find(c => c.choice === 'Raise')!;
+  const result = headToHead(table, revealSpot('Raise', data, spot.challenge, raiseTo)!);
+  assert.equal(result.verdict, 'matched');
+  assert.equal(result.riverDelta, locked.ev! - river.ev!);
 });
 test('CAD and AUD links shared from iPhone retain the original currency', () => {
   for (const currency of ['CAD', 'AUD']) {
@@ -191,6 +283,22 @@ test('all-in choices distinguish calling from raising and disallow impossible ra
   assert.equal(compareChoices(t, a)[2].available, false);
   t.stack = 100;
   assert.equal(recommendedChoice(t, { ...a, action: 'All-in', amount: 100 }), 'Raise');
+});
+test('a recorded all-in encodes raises to the total and calls as chips added, in either entry format', () => {
+  const opponents = encodeURIComponent(JSON.stringify([{ streetAction: 'bet', committed: 18, stack: 200 }]));
+  const table = readSpot(`?spot=1&hero=AsKd&board=Kc8c8h&pot=48&call=8&stack=20&players=2&street=flop&committed=10&opponents=${opponents}`)!.table!;
+  const hand = { id: 'all-in', date: '2026-12-20', note: '', tags: [], table, actualAction: 'All-in' as const, actualAmount: 20 };
+  const analysis = { ...analyze(table, 25, seeded(2)), action: 'All-in' as const, amount: 20 };
+  for (const actualAmount of [20, 30]) {
+    const spot = readSpot(new URL(savedChallengeURL({ ...hand, actualAmount })).search)!;
+    assert.deepEqual(spot.challenge?.actual, { action: 'raise', amount: 30 });
+    const reveal = revealSpot('Raise', { analysis, choices: compareChoices(table, analysis) }, spot.challenge);
+    assert.equal(headToHead(table, reveal!).verdict, 'matched');
+  }
+  for (const actualAmount of [8, 18]) {
+    const call = readSpot(new URL(savedChallengeURL({ ...hand, table: { ...table, stack: 8 }, actualAmount })).search);
+    assert.deepEqual(call?.challenge?.actual, { action: 'call', amount: 8 });
+  }
 });
 test('fractional outstanding bets use chip-scale tolerance when comparing commitments', () => {
   const t = exampleTable(); t.players = t.players.slice(0, 1); t.dealer = 0;

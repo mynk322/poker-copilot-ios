@@ -80,7 +80,7 @@ struct BankrollTrendCard: View {
                 Divider()
                 Grid(alignment: .topLeading, horizontalSpacing: 12, verticalSpacing: 14) {
                     GridRow {
-                        metric(summary.hourlyRate == nil ? "Avg. session P&L" : "Win rate", rate, rateContext)
+                        metric(summary.hourlyRate == nil && summary.bbPerHundred == nil ? "Avg. session P&L" : "Win rate", rate, rateContext)
                         metric("Sessions logged", summary.sessionCount.formatted())
                     }
                     GridRow {
@@ -93,13 +93,13 @@ struct BankrollTrendCard: View {
     }
 
     private var rate: String {
-        if let hourly = summary.hourlyRate { return "\(money(hourly, currency: summary.currency))/hr" }
-        return summary.averageNetPerSession.map { money($0, currency: summary.currency) } ?? "—"
+        summary.formattedWinRate() ?? summary.averageNetPerSession.map { money($0, currency: summary.currency) } ?? "—"
     }
 
     private var rateContext: String {
         if summary.hourlyRate != nil { return "Timed sessions only" }
-        return "Log duration to see your hourly rate"
+        if summary.bbPerHundred != nil { return "Sessions with hands played and big blind" }
+        return "Log duration or hands played and big blind to see your win rate"
     }
 
     private var alignmentContext: String {

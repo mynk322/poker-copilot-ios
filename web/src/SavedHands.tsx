@@ -19,6 +19,7 @@ import { Modal, PlayingCard } from "./components";
 import { BankrollTrend } from "./BankrollTrend";
 import { HandReplayer } from "./HandReplayer";
 import { SessionRecapDialog } from "./SessionRecap";
+import { ShareSpot } from "./SpotTrainer";
 import { WhatIfExplorer } from "./WhatIfExplorer";
 import {
   BOARD_COUNT,
@@ -940,6 +941,7 @@ export function SavedHands({
                     <Clock3 size={12} /> {new Date(h.date).toLocaleString()} ·
                     Pot {money(h.table, h.table.pot)}
                   </p></>}
+                  {replaying !== h.id && <ShareSpot table={h.table} hand={h} linkOnly />}
                   <button
                     className="secondary-button replay-toggle"
                     aria-expanded={replaying === h.id}

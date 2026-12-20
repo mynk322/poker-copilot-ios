@@ -12,7 +12,7 @@ struct PreflopChartCard: View {
                     Text("Preflop, with a plan.")
                         .font(.system(size: 25, design: .serif))
                         .foregroundStyle(Palette.green)
-                    Text("Explore opening ranges & learn your position.")
+                    Text("Explore your position, then quiz yourself on its range.")
                         .font(.subheadline).foregroundStyle(Palette.muted)
                     Label("Range chart & position coach", systemImage: "arrow.up.right")
                         .font(.system(size: 12, weight: .semibold)).foregroundStyle(Palette.green)
@@ -177,6 +177,22 @@ struct PreflopChartView: View {
                 }
             }
             Text(configuration.context).font(.caption).foregroundStyle(Palette.muted)
+            if let entries {
+                NavigationLink {
+                    RangeTrainerView(configuration: configuration, entries: entries)
+                } label: {
+                    HStack {
+                        Label("Train this range", systemImage: "target")
+                        Spacer()
+                        Image(systemName: "arrow.right")
+                    }
+                    .font(.subheadline.weight(.semibold)).foregroundStyle(.white)
+                    .padding(.horizontal, 12).frame(minHeight: 44)
+                    .background(Palette.green, in: RoundedRectangle(cornerRadius: 10))
+                }
+                .buttonStyle(.plain)
+                .accessibilityIdentifier("range-quiz-entry")
+            }
             ViewThatFits(in: .horizontal) {
                 HStack(spacing: 16) { legendItems }.fixedSize(horizontal: true, vertical: false)
                 VStack(alignment: .leading, spacing: 8) { legendItems }
@@ -402,7 +418,7 @@ private extension PreflopChart.Play {
     var ink: Color { self == .raise ? .white : Palette.ink }
 }
 
-private extension HandClass {
+extension HandClass {
     var category: String {
         switch kind {
         case .pair: return "Pocket pair"

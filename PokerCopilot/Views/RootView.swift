@@ -205,6 +205,7 @@ struct PokerTableView: View {
                 }
                 ForEach(Array(table.players.enumerated()), id: \.element.id) { index, player in
                     let point = seat(index: index, count: table.players.count, size: size)
+                    let hasNote = !(player.note ?? "").trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
                     Button { onPlayer(index) } label: {
                         VStack(spacing: compactSeats ? 2 : 4) {
                             ZStack(alignment: .bottomTrailing) {
@@ -213,11 +214,23 @@ struct PokerTableView: View {
                                 if table.effectiveDealerSeat == index + 1 { Text("D").font(.system(size: 8, weight: .bold)).foregroundStyle(Palette.green).frame(width: 16, height: 16).background(.white, in: Circle()).overlay(Circle().stroke(Palette.gold, lineWidth: 1)).offset(x: 4, y: 1) }
                             }
                             VStack(spacing: 2) {
-                                Text(player.name).font(.system(size: 9, weight: .semibold)).lineLimit(1).foregroundStyle(Palette.ink)
-                                Text(player.isInHand ? player.style.rawValue : player.stack == 0 ? "Sitting out" : "Folded").font(.system(size: 7)).foregroundStyle(Palette.muted)
+                                HStack(spacing: 2) {
+                                    Text(player.name).font(.system(size: 9, weight: .semibold)).lineLimit(1).foregroundStyle(Palette.ink)
+                                    if hasNote {
+                                        Image(systemName: "note.text").font(.system(size: 8)).foregroundStyle(Palette.muted)
+                                    }
+                                }
+                                if player.style != .unknown {
+                                    Text(player.style.shortTag).font(.system(size: 8, weight: .semibold)).foregroundStyle(Palette.green)
+                                        .padding(.horizontal, 5).padding(.vertical, 1)
+                                        .background(Palette.green.opacity(0.10), in: Capsule())
+                                }
+                                if !player.isInHand {
+                                    Text(player.stack == 0 ? "Sitting out" : "Folded").font(.system(size: 7)).foregroundStyle(Palette.muted)
+                                }
                             }.padding(.horizontal, 5).padding(.vertical, compactSeats ? 3 : 4).background(Palette.canvas, in: RoundedRectangle(cornerRadius: 6))
                         }.frame(width: 67)
-                    }.buttonStyle(.plain).position(point).accessibilityLabel("\(player.name), \(player.style.rawValue), \(player.isInHand ? "in hand" : "folded"). Edit player")
+                    }.buttonStyle(.plain).position(point).accessibilityLabel("\(player.name), \(player.style.rawValue), \(player.isInHand ? "in hand" : player.stack == 0 ? "sitting out" : "folded").\(hasNote ? " Has a seat note." : "") Edit player")
                 }
                 HStack(spacing: 4) {
                     Circle().fill(Palette.green).frame(width: 5, height: 5)

@@ -256,6 +256,8 @@ public struct Recommendation: Sendable {
     public let headline: String
     /// One-line reasons, most important first.
     public let reasons: [String]
+    /// Short explanation of how to play against the known tendencies, if any.
+    public let exploitativeNote: String?
     /// Estimated range per opponent, in the same order as `GameState.opponents`.
     public let opponentRanges: [HandRange]
 }
@@ -492,6 +494,26 @@ public enum Advisor {
             state.pot - max(0, min(state.toCall - call, state.pot - call))
         }
 
+        var exploitativeNote: String? {
+            let styles = Set(state.opponents.map { $0.profile.style }).subtracting([.unknown])
+            guard let style = styles.first else { return nil }
+            guard styles.count == 1 else { return "Mixed reads: favor value and be selective with bluffs." }
+            switch style {
+            case .unknown: return nil
+            case .rock:
+                return state.toCall > 0 && (street != .preflop || state.opponents.contains {
+                    $0.preflopAction == .raised || $0.preflopAction == .threeBet
+                }) ? "Nit: give their bets and raises extra credit." : "Nit: pressure when they show weakness."
+            case .tightAggressive: return "TAG: use standard sizes and bluff selectively."
+            case .looseAggressive: return "LAG: size up for value; skip marginal bluffs."
+            case .callingStation: return "Calling Station: bet thinner for value; bluff less."
+            case .maniac:
+                return state.toCall > 0 && street != .preflop
+                    ? "Maniac: trap with strength; respect big bets."
+                    : "Maniac: let them bluff; don't force the action."
+            }
+        }
+
         func finish(_ d: Decision) -> Recommendation {
             let potBefore = state.pot + (d.action == .raise || d.action == .allIn ? state.toCall : 0)
             let sized = [.bet, .raise, .allIn].contains(d.action) && potBefore > 0
@@ -523,6 +545,7 @@ public enum Advisor {
                 confidence: max(0.05, min(1, 0.5 + d.margin * 2.5)),
                 headline: headline,
                 reasons: reasons,
+                exploitativeNote: exploitativeNote,
                 opponentRanges: ranges
             )
         }
@@ -570,9 +593,10 @@ public enum Advisor {
         if let raiser {
             // Facing a single raise.
             let range = c.ranges[s.opponents.firstIndex(of: raiser)!]
-            let valueCut = max(0.025, raiser.profile.pfr * 0.22)
+            let style = raiser.profile.style
+            let valueCut = max(0.025, raiser.profile.pfr * 0.22) + (style == .looseAggressive ? 0.015 : 0)
             if pct <= valueCut {
-                let multiplier = s.heroHasPosition ? 3.0 : 3.8
+                let multiplier = (s.heroHasPosition ? 3.0 : 3.8) + (style == .looseAggressive || style == .callingStation ? 0.3 : 0)
                 let callers = s.opponents.filter { $0.preflopAction == .called }.count
                 return c.raise(to: c.currentBet * multiplier + Double(callers) * c.currentBet, margin: valueCut - pct + 0.1,
                                reasons: ["\(name) is ahead of their raising range (\(range.summary)): 3-bet for value."])
@@ -609,9 +633,15 @@ public enum Advisor {
             return Decision(action: .check, margin: pct - 0.15, reasons: ["Check your option and see a free flop."])
         }
         let headsUpButton = s.heroPosition == .button && s.opponents.count == 1 && s.opponents[0].position == .bigBlind
-        let openCut = s.heroPosition.openRaiseCutoff(headsUpButton: headsUpButton, limpers: limpers, stackBB: stackBB)
+        var openCut = s.heroPosition.openRaiseCutoff(headsUpButton: headsUpButton, limpers: limpers, stackBB: stackBB)
+        let nitSteal = limpers == 0 && [.cutoff, .button, .smallBlind].contains(s.heroPosition)
+            && s.opponents.allSatisfy { $0.profile.style == .rock && !$0.isAllIn }
+        let station = s.opponents.contains { $0.profile.callsTooMuch && !$0.isAllIn }
+        if nitSteal { openCut = min(1, openCut + 0.09) }
+        if s.opponents.contains(where: { $0.profile.style == .maniac && !$0.isAllIn }) { openCut *= 0.9 }
         if playable <= openCut {
-            let size = limpers == 0 ? (s.heroPosition == .smallBlind ? 3.0 : 2.5) : 3.0 + Double(limpers)
+            let base = limpers == 0 ? (s.heroPosition == .smallBlind ? 3.0 : 2.5) : 3.0 + Double(limpers)
+            let size = base + (station ? 0.5 : nitSteal ? -0.5 : 0)
             return c.raise(to: c.bb * size, margin: openCut - playable,
                            reasons: [limpers == 0 ? "\(name) is in your opening range from \(s.heroPosition.phrase)." : "\(name) is strong enough to raise over \(limpers) limper\(limpers == 1 ? "" : "s")."])
         }
@@ -632,36 +662,62 @@ public enum Advisor {
         let texture = hand.texture
         let outs = hand.outs.count
         let stations = s.opponents.allSatisfy { $0.profile.callsTooMuch }
-        let foldsOften = s.opponents.allSatisfy { !$0.profile.callsTooMuch }
+        let canBluff = s.opponents.allSatisfy { !$0.profile.callsTooMuch && $0.profile.style != .maniac && !$0.isAllIn }
+        let hasLAG = s.opponents.contains { $0.profile.style == .looseAggressive }
+        let hasTAG = s.opponents.contains { $0.profile.style == .tightAggressive }
+        let headsUpStyle = n == 1 ? s.opponents[0].profile.style : .unknown
         let spr = s.pot > 0 ? s.effectiveStack / s.pot : 10
         let drawingStreet = c.street != .river
         var reasons: [String] = [hand.summary + "."]
 
         if s.toCall > 0 {
             let required = c.requiredEquity!
+            let bettor = s.opponents.filter { $0.streetAction == .bet || $0.streetAction == .raised }
+                .max {
+                    (s.committed(of: $0, currentBet: c.currentBet), $0.streetAction == .raised ? 1 : 0)
+                        < (s.committed(of: $1, currentBet: c.currentBet), $1.streetAction == .raised ? 1 : 0)
+                } ?? (n == 1 ? s.opponents[0] : nil)
+            let bettorStyle = bettor?.profile.style ?? .unknown
             let impliedBonus = drawingStreet && outs >= 8 && spr > 2 ? (c.street == .flop ? 0.05 : 0.03) : 0
+            let bigPressure = s.toCall >= (s.pot - s.toCall) * 0.75 || bettor?.streetAction == .raised
+            let caution = bettorStyle == .rock ? 0.04 : bettorStyle == .maniac && (bigPressure || n > 1) ? 0.03 : 0
+            let callThreshold = min(1, required + caution)
+            let drawBonus = caution == 0 ? impliedBonus : 0
             var raiseThreshold = 0.72 + 0.05 * Double(n - 1)
             if stations { raiseThreshold -= 0.07 }
+            if bettorStyle == .rock { raiseThreshold += 0.07 }
+            if bettorStyle == .looseAggressive { raiseThreshold -= 0.03 }
+            if bettorStyle == .maniac && n == 1 && drawingStreet && texture.isDry && e >= raiseThreshold {
+                reasons.append("Flat-call on this dry board to keep their bluffs in.")
+                return c.call(margin: e - callThreshold, reasons: reasons)
+            }
             if e >= raiseThreshold && s.heroStack > s.toCall {
-                let target = c.currentBet + (s.pot + s.toCall) * (stations ? 1.0 : 0.8)
+                let target = c.currentBet + (s.pot + s.toCall) * (stations ? 1.0 : bettorStyle == .looseAggressive ? 0.9 : 0.8)
                 reasons.append("You're well ahead of their betting range: raise for value.")
                 return c.raise(to: target, margin: e - raiseThreshold + 0.1, reasons: reasons)
             }
-            if c.street == .flop && n == 1 && outs >= 12 && e >= 0.4 && foldsOften && s.heroStack > s.toCall * 3 {
+            if c.street == .flop && n == 1 && outs >= 12 && e >= 0.4 && canBluff
+                && bettorStyle != .rock && (bettorStyle != .looseAggressive || e >= 0.5) && s.heroStack > s.toCall * 3 {
                 reasons.append("Big draw (\(outs) outs): raising wins the pot now or builds it for when you hit.")
                 return c.raise(to: c.currentBet + (s.pot + s.toCall) * 0.8, margin: 0.05, reasons: reasons)
             }
-            if e + impliedBonus >= required {
-                reasons.append("Pot odds need \(percent(required)) equity; you have \(percent(e))\(impliedBonus > 0 ? " plus implied odds from your draw" : "").")
-                return c.call(margin: e + impliedBonus - required, reasons: reasons)
+            if caution > 0 { reasons.append("Allow extra equity against this pressure.") }
+            if e + drawBonus >= callThreshold {
+                reasons.append("Pot odds need \(percent(required)) equity; you have \(percent(e))\(drawBonus > 0 ? " plus implied odds from your draw" : "").")
+                return c.call(margin: e + drawBonus - callThreshold, reasons: reasons)
             }
-            reasons.append("You need \(percent(required)) equity to call but have \(percent(e)).")
-            return c.checkOrFold(margin: required - e - impliedBonus, reasons: reasons)
+            reasons.append("You need \(percent(callThreshold)) equity to call here but have \(percent(e)).")
+            return c.checkOrFold(margin: callThreshold - e - drawBonus, reasons: reasons)
         }
 
         // No bet to face: bet or check.
         var valueThreshold = 0.6 * pow(2.0 / Double(n + 1), 0.6)
         if stations { valueThreshold -= 0.05 }
+        if headsUpStyle == .looseAggressive { valueThreshold -= 0.02 }
+        if headsUpStyle == .maniac && drawingStreet && texture.isDry && !s.heroHasPosition
+            && s.opponents[0].streetAction == .none && !s.opponents[0].isAllIn && e >= valueThreshold {
+            return Decision(action: .check, margin: e - valueThreshold, reasons: reasons + ["Check to let them bet their bluffs."])
+        }
         if e >= valueThreshold {
             // Size with the edge: bigger when far ahead, smaller multiway; river bets size for worse hands calling.
             let edge = min(1, max(0, (e - valueThreshold) / max(0.05, 1 - valueThreshold)))
@@ -672,6 +728,7 @@ public enum Advisor {
                 fraction = (texture.isWet ? 0.55 : 0.33) + (texture.isWet ? 0.2 : 0.25) * edge
             }
             fraction += stations ? (c.street == .river ? 0.1 : 0.15) : 0
+            if hasLAG && !stations { fraction += 0.05 }
             if n >= 3 && !stations { fraction -= 0.08 }
             if c.street == .river {
                 reasons.append("Bet for value: worse hands can call.")
@@ -680,11 +737,16 @@ public enum Advisor {
             }
             return c.bet(s.pot * fraction, margin: e - valueThreshold + 0.05, reasons: reasons)
         }
-        if drawingStreet && outs >= 8 && n <= 2 && foldsOften {
+        if drawingStreet && outs >= (hasLAG ? 12 : hasTAG ? 9 : 8) && n <= 2 && canBluff {
             reasons.append("Semi-bluff: \(outs) outs if called, and they may fold now.")
             return c.bet(s.pot * 0.55, margin: 0.03, reasons: reasons)
         }
-        if c.street == .flop && s.heroIsPreflopAggressor && n == 1 && texture.isDry && foldsOften && e >= 0.25 {
+        if headsUpStyle == .rock && canBluff && s.heroHasPosition && s.opponents[0].streetAction == .checked && texture.isDry
+            && (drawingStreet ? e >= 0.15 : hand.value?.category == .highCard && e <= 0.25) {
+            reasons.append("They checked: bet small to pressure their weak hands.")
+            return c.bet(s.pot * (drawingStreet ? 0.33 : 0.4), margin: 0.03, reasons: reasons)
+        }
+        if c.street == .flop && s.heroIsPreflopAggressor && n == 1 && texture.isDry && canBluff && e >= (hasLAG ? 0.4 : 0.25) {
             reasons.append("Continuation bet: small bets win often on dry boards after you raised preflop.")
             return c.bet(s.pot * 0.33, margin: 0.03, reasons: reasons)
         }

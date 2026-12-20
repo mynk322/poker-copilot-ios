@@ -87,6 +87,7 @@ struct SessionRegression {
         precondition(TableStore(defaults: defaults).sessions[0].handIDs.isEmpty)
         print("Session regressions passed: v1 migration, money validation, decimal P&L, session editing, currency-safe links, leak focus, replay privacy, persistence, and deletion")
         try bankrollAndRecap()
+        try untimedWinRate()
         weeklyProgress(defaults: defaults)
         print("Bankroll regressions passed: duration migration, currency-safe curve and win rates, advice and leak trends, weekly study, and recap spot selection")
     }
@@ -96,6 +97,7 @@ struct SessionRegression {
         let legacyJSON = try JSONEncoder().encode(legacy)
         let decoded = try JSONDecoder().decode(PokerSession.self, from: legacyJSON)
         precondition(decoded.durationMinutes == nil && decoded.durationLabel == nil)
+        precondition(decoded.handsPlayed == nil && decoded.bigBlind == nil)
         let date = Date(timeIntervalSince1970: 1000)
 
         var low = SavedHand(table: TableState())
@@ -170,6 +172,31 @@ struct SessionRegression {
         precondition(noReplay.biggestPotHand?.id == unplayable.id && noReplay.replayURL == nil && noReplay.adviceMatchPercent == nil)
         let noHands = SessionRecapSummary(session: second, hands: [])
         precondition(noHands.reviewedCount == 0 && noHands.biggestPotHand == nil && noHands.replayURL == nil)
+    }
+
+    static func untimedWinRate() throws {
+        var winner = PokerSession(cashOut: 260, handsPlayed: 100, bigBlind: 2)
+        let loser = PokerSession(cashOut: 180, handsPlayed: 300, bigBlind: 1)
+        let partial = PokerSession(cashOut: 400, handsPlayed: 100)
+        let otherCurrency = PokerSession(currency: "EUR", cashOut: 280, handsPlayed: 80, bigBlind: 4)
+        let locale = Locale(identifier: "en_US")
+        func summarize(_ sessions: [PokerSession]) -> BankrollSummary {
+            BankrollAnalytics.summarize(sessions: sessions, hands: [], currency: "USD")
+        }
+        let untimed = summarize([winner, loser, partial, otherCurrency])
+        precondition(untimed.hourlyRate == nil && untimed.bbPerHundred == Decimal(string: "2.5"))
+        precondition(untimed.formattedWinRate(locale: locale) == "+2.5 BB/100")
+        precondition(summarize([loser]).formattedWinRate(locale: locale) == "-6.67 BB/100")
+        let even = PokerSession(handsPlayed: 100, bigBlind: 2)
+        precondition(summarize([even]).formattedWinRate(locale: locale) == "0 BB/100")
+        precondition(summarize([partial]).formattedWinRate(locale: locale) == nil)
+        let restored = try JSONDecoder().decode(PokerSession.self, from: JSONEncoder().encode(winner))
+        precondition(restored.isValid && restored.handsPlayed == 100 && restored.bigBlind == 2)
+        precondition(!PokerSession(handsPlayed: 0, bigBlind: 2).isValid)
+        precondition(!PokerSession(handsPlayed: 100, bigBlind: 0).isValid)
+        winner.durationMinutes = 60
+        precondition(summarize([winner, loser]).formattedWinRate(locale: locale) == "+$60.00/hr")
+        print("Untimed win rate regressions passed: weighted BB/100 formatting and hourly precedence")
     }
 
     @MainActor static func weeklyProgress(defaults: UserDefaults) {

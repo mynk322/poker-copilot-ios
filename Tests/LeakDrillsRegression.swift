@@ -124,5 +124,82 @@ struct LeakDrillsRegression {
         defaults.set(Data([0xff]), forKey: "river.leak-drills.v1")
         precondition(LeakDrillStore(defaults: defaults).progress.isEmpty, "Corrupt progress should recover as empty")
         print("Leak drill deck, legal EV choices, and persisted mastery regression checks passed")
+
+        try playbookPractice(defaults: defaults)
+        print("Playbook practice regressions passed: sprint EV, timer, multipliers, active-range quiz, streak and mastery persistence")
+    }
+
+    @MainActor private static func playbookPractice(defaults: UserDefaults) throws {
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = TimeZone(secondsFromGMT: 0)!
+        let firstDay = calendar.date(from: DateComponents(year: 2026, month: 12, day: 16, hour: 12))!
+        let secondDay = firstDay.addingTimeInterval(86_400)
+        let hands = try QuickSprint.prepare(day: "2026-12-16")
+        precondition(hands.count == 5 && hands.map { $0.drill.spot.street } == ["Preflop", "Flop", "Flop", "Turn", "River"])
+        precondition(hands.allSatisfy { hand in
+            hand.evaluation.values.map(\.action) == TrainerAction.allCases &&
+                hand.evaluation.values.allSatisfy { $0.value.isFinite && hand.drill.isAvailable($0.action) }
+        })
+        let journal = TableStore(defaults: defaults)
+        journal.saveHand()
+        let savedIDs = journal.saved.map(\.id)
+        let store = LeakDrillStore(defaults: defaults, calendar: calendar)
+        let trainer = DailyTrainerStore(defaults: defaults, now: firstDay, calendar: calendar)
+        let start = ContinuousClock().now
+        var sprint = QuickSprint(hands: hands, start: start)
+        precondition(sprint.remainingSeconds(at: start) == 60 && sprint.remainingSeconds(at: start.advanced(by: .milliseconds(59_999))) == 1)
+        sprint.advance()
+        sprint.answer(hands[0].evaluation.best, handIndex: 1, at: start)
+        precondition(sprint.index == 0 && sprint.results.isEmpty)
+        for (index, hand) in hands.enumerated() {
+            let evaluation = hand.evaluation
+            let worst = evaluation.values.min { $0.value < $1.value }!.action
+            let action = index == 3 ? worst : evaluation.best
+            sprint.answer(action, handIndex: index, at: start.advanced(by: .seconds(10 * (index + 1))))
+            let feedback = sprint.feedback!
+            precondition(abs(feedback.evLost - (evaluation.value(for: evaluation.best) - evaluation.value(for: action))) < 1e-9)
+            sprint.answer(.fold, handIndex: index, at: start)
+            precondition(sprint.results.count == index + 1, "Duplicate taps cannot alter scored hands")
+            sprint.advance()
+        }
+        precondition(sprint.results.map(\.multiplier) == [1, 2, 3, 0, 1] && sprint.points == 700 && sprint.bestRun == 3)
+        precondition(sprint.isComplete && sprint.showsSummary && sprint.correct == 4 && sprint.totalEVLost > 0.1)
+        var expired = QuickSprint(hands: hands, start: start)
+        expired.answer(hands[0].evaluation.best, handIndex: 0, at: start)
+        expired.advance()
+        expired.answer(hands[1].evaluation.best, handIndex: 1, at: start.advanced(by: .seconds(60)))
+        precondition(expired.timedOut && expired.showsSummary && expired.results.count == 1)
+        store.recordSprint(expired, now: firstDay)
+        precondition(store.practiceDays.isEmpty && store.practiceTotal == 0)
+        store.recordSprint(sprint, now: firstDay)
+        precondition(trainer.streak(including: store.practiceDays) == 1 && trainer.today.answers.isEmpty)
+        precondition(store.accuracy == "80%" && store.practiceTotal == 5 && store.practiceMastered == 0)
+        let restored = LeakDrillStore(defaults: defaults, calendar: calendar)
+        restored.recordSprint(sprint, now: secondDay)
+        precondition(restored.practiceDays.count == 1 && restored.practiceMastered == 0, "One completed sprint is credited exactly once across reloads")
+
+        let configuration = PreflopChart.Configuration(table: .sixMax, seat: .cutoff, scenario: .openRaise)
+        let entries = try PreflopChart.entries(for: configuration)
+        var quiz = RangeQuiz(configuration: configuration, entries: entries)
+        precondition(quiz.questions.count == 5 && Set(quiz.questions.map(\.hand)).count == 5)
+        precondition(Set(quiz.questions.map(\.play)) == [.fold, .raise] && quiz.actions == [.fold, .raise])
+        let expected = Dictionary(uniqueKeysWithValues: entries.map { ($0.hand, $0.play) })
+        precondition(quiz.questions.allSatisfy { expected[$0.hand] == $0.play })
+        precondition(quiz.configuration == configuration && quiz.answer(.call, handIndex: 0) == nil)
+        let question = quiz.question!
+        let correct = quiz.answer(question.play, handIndex: 0)!
+        precondition(correct.isCorrect && quiz.answer(question.play, handIndex: 0) == nil)
+        restored.recordRangeAnswer(correct, configuration: quiz.configuration, now: secondDay)
+        quiz.advance()
+        let wrong = quiz.answer(quiz.question!.play == .fold ? .raise : .fold, handIndex: 1)!
+        precondition(!wrong.isCorrect && quiz.correct == 1)
+        restored.recordRangeAnswer(wrong, configuration: quiz.configuration, now: secondDay)
+        let thirdStore = LeakDrillStore(defaults: defaults, calendar: calendar)
+        thirdStore.recordRangeAnswer(correct, configuration: configuration, now: secondDay)
+        trainer.refresh(now: secondDay)
+        precondition(trainer.streak(including: thirdStore.practiceDays) == 2)
+        precondition(thirdStore.accuracy == "75%" && thirdStore.practiceTotal == 7 && thirdStore.practiceMastered == 1)
+        precondition(thirdStore.progress.isEmpty && thirdStore.allStudyDays.isSuperset(of: thirdStore.practiceDays))
+        precondition(TableStore(defaults: defaults).saved.map(\.id) == savedIDs, "Practice must not write to the saved hand journal")
     }
 }

@@ -24,6 +24,10 @@ struct LeakDrillsCard: View {
                         .font(.subheadline).foregroundStyle(Palette.muted)
                     Label("\(drills.masteredCount(for: deck.spots))/\(deck.spots.count) mastered", systemImage: "checkmark.seal")
                         .font(.caption.weight(.semibold)).foregroundStyle(Palette.green)
+                    if drills.practiceTotal > 0 {
+                        Text("Playbook practice · \(drills.practiceMastered)/\(drills.practiceTotal) mastered · \(drills.accuracy) overall accuracy")
+                            .font(.caption).foregroundStyle(Palette.muted)
+                    }
                 }.frame(maxWidth: .infinity, alignment: .leading).multilineTextAlignment(.leading)
             }
         }.buttonStyle(.plain).accessibilityIdentifier("leak-drills-entry")

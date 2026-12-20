@@ -41,8 +41,9 @@ struct SessionLibraryView: View {
     var body: some View {
         let deck = LeakDrillDeck.build(from: store.saved)
         let digest = WeeklyProgressDigest(hands: store.saved, trainerDays: Set(trainer.days.values.filter(\.isComplete).map(\.id)),
-                                          drillDays: leakDrills.studyDays, leakDrillsMastered: leakDrills.masteredCount(for: deck.spots),
-                                          leakDrillsTotal: deck.spots.count)
+                                          drillDays: leakDrills.allStudyDays,
+                                          leakDrillsMastered: leakDrills.masteredCount(for: deck.spots) + leakDrills.practiceMastered,
+                                          leakDrillsTotal: deck.spots.count + leakDrills.practiceTotal)
         let summary = BankrollAnalytics.summarize(sessions: store.sessions, hands: store.saved, currency: currency.wrappedValue)
         List {
             Section {
@@ -93,6 +94,8 @@ struct SessionEditorView: View {
     @State private var buyIn: String
     @State private var cashOut: String
     @State private var duration: String
+    @State private var handsPlayed: String
+    @State private var bigBlind: String
     private let isNew: Bool
 
     init(session: PokerSession, isNew: Bool = true) {
@@ -100,11 +103,15 @@ struct SessionEditorView: View {
         _buyIn = State(initialValue: NSDecimalNumber(decimal: session.buyIn).stringValue)
         _cashOut = State(initialValue: NSDecimalNumber(decimal: session.cashOut).stringValue)
         _duration = State(initialValue: session.durationMinutes.map(String.init) ?? "")
+        _handsPlayed = State(initialValue: session.handsPlayed.map(String.init) ?? "")
+        _bigBlind = State(initialValue: session.bigBlind.map { NSDecimalNumber(decimal: $0).stringValue } ?? "")
         self.isNew = isNew
     }
     private var valid: Bool {
         guard let buy = MoneyEntry.parse(buyIn), buy > 0, MoneyEntry.parse(cashOut) != nil else { return false }
-        return !draft.stakes.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty && (duration.isEmpty || durationMinutes != nil)
+        return !draft.stakes.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty &&
+            (duration.isEmpty || durationMinutes != nil) && (handsPlayed.isEmpty || handCount != nil) &&
+            (bigBlind.isEmpty || blindAmount != nil)
     }
     private var durationMinutes: Int? {
         guard let minutes = Int(duration), minutes > 0 else { return nil }
@@ -112,6 +119,14 @@ struct SessionEditorView: View {
     }
     private var selectedHandCount: Int {
         store.saved.filter { $0.table.currency == draft.currency && draft.handIDs.contains($0.id) }.count
+    }
+    private var handCount: Int? {
+        guard let count = Int(handsPlayed), count > 0 else { return nil }
+        return count
+    }
+    private var blindAmount: Decimal? {
+        guard let amount = MoneyEntry.parse(bigBlind), amount > 0 else { return nil }
+        return amount
     }
     var body: some View {
         NavigationStack {
@@ -124,6 +139,12 @@ struct SessionEditorView: View {
                     Picker("Currency", selection: $draft.currency) {
                         ForEach(Array(Set(TableState.supportedCurrencies + [draft.currency])).sorted(), id: \.self) { Text($0).tag($0) }
                     }
+                }
+                Section {
+                    TextField("Hands played (optional)", text: $handsPlayed).keyboardType(.numberPad)
+                    TextField("Big blind (\(draft.currency), optional)", text: $bigBlind).keyboardType(.decimalPad)
+                } header: { Text("Win rate") } footer: {
+                    Text("Enter all hands played and the big blind for sessions at one blind level.")
                 }
                 Section {
                     moneyField("Total buy-in", text: $buyIn)
@@ -157,6 +178,9 @@ struct SessionEditorView: View {
                 if !duration.isEmpty && durationMinutes == nil {
                     Text("Enter a positive whole number of minutes, or leave duration blank.")
                         .font(.caption).foregroundStyle(Palette.red)
+                } else if (!handsPlayed.isEmpty && handCount == nil) || (!bigBlind.isEmpty && blindAmount == nil) {
+                    Text("Enter a positive whole number of hands and a big blind above zero, or leave either field blank.")
+                        .font(.caption).foregroundStyle(Palette.red)
                 } else if !valid {
                     Text("Enter a buy-in above zero, a non-negative cash-out, and your stakes.").font(.caption).foregroundStyle(Palette.red)
                 }
@@ -169,6 +193,8 @@ struct SessionEditorView: View {
                             guard let buy = MoneyEntry.parse(buyIn), let cash = MoneyEntry.parse(cashOut) else { return }
                             draft.buyIn = buy; draft.cashOut = cash
                             draft.durationMinutes = durationMinutes
+                            draft.handsPlayed = handCount
+                            draft.bigBlind = blindAmount
                             store.saveSession(draft)
                             dismiss()
                         }.fontWeight(.semibold).disabled(!valid)

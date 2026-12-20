@@ -49,10 +49,11 @@ private extension PlayerStyle {
     var engineStyle: PokerEngine.PlayerStyle {
         switch self {
         case .unknown: .unknown
-        case .recreational: .callingStation
-        case .regular: .tightAggressive
-        case .tight: .rock
-        case .aggressive: .looseAggressive
+        case .nit: .rock
+        case .tag: .tightAggressive
+        case .lag: .looseAggressive
+        case .callingStation: .callingStation
+        case .maniac: .maniac
         }
     }
 }

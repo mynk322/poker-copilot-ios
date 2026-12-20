@@ -4,11 +4,19 @@ import PokerEngine
 struct ReplaySpot: Identifiable {
     let table: TableState
     let isEstimated: Bool
+    let actualAction: ReviewAction?
+    let actualAmount: Double?
     var id: Street { table.street }
     var shareURL: URL? {
         guard let game = table.engineState, game.heroStack > 0,
               game.pot >= game.toCall, Set(game.hero.cards + game.board).count == game.board.count + 2 else { return nil }
         return SavedHand(table: table).decisionSnapshot.replayURL
+    }
+    var challengeURL: URL? {
+        var hand = SavedHand(table: table)
+        hand.actualAction = actualAction
+        hand.actualAmount = actualAmount
+        return hand.challengeURL
     }
 
     static func timeline(for hand: SavedHand) -> [Self] {
@@ -25,10 +33,12 @@ struct ReplaySpot: Identifiable {
             if var recorded {
                 recorded.board = board
                 if street == hand.table.street || recorded.engineState != nil || estimate.engineState == nil {
-                    return Self(table: recorded, isEstimated: false)
+                    return Self(table: recorded, isEstimated: false,
+                                actualAction: street == hand.table.street ? hand.actualAction : nil,
+                                actualAmount: street == hand.table.street ? hand.actualAmount : nil)
                 }
             }
-            return Self(table: estimate, isEstimated: true)
+            return Self(table: estimate, isEstimated: true, actualAction: nil, actualAmount: nil)
         }
     }
 }

@@ -167,16 +167,31 @@ struct LeakSpotProgress: Codable {
     var streak = 0
     var lastAction: TrainerAction?
     var isMastered: Bool { streak >= 2 || correct >= 2 }
+
+    mutating func record(action: TrainerAction, isCorrect: Bool) {
+        attempts += 1
+        if isCorrect { correct += 1 }
+        streak = isCorrect ? streak + 1 : 0
+        lastAction = action
+    }
+}
+
+private struct PlaybookPracticeArchive: Codable {
+    var progress: [String: LeakSpotProgress] = [:]
+    var days: Set<String> = []
+    var completedSprints: Set<UUID> = []
 }
 
 @MainActor
 final class LeakDrillStore: ObservableObject {
     @Published private(set) var progress: [String: LeakSpotProgress]
     @Published private(set) var studyDays: Set<String>
+    @Published private var practice: PlaybookPracticeArchive
     private let defaults: UserDefaults
     private let calendar: Calendar
     private static let key = "river.leak-drills.v1"
     private static let studyDaysKey = "river.leak-drill-study-days.v1"
+    private static let practiceKey = "river.playbook-practice.v1"
 
     init(defaults: UserDefaults = .standard, calendar: Calendar = .autoupdatingCurrent) {
         self.defaults = defaults
@@ -184,24 +199,52 @@ final class LeakDrillStore: ObservableObject {
         progress = defaults.data(forKey: Self.key)
             .flatMap { try? JSONDecoder().decode([String: LeakSpotProgress].self, from: $0) } ?? [:]
         studyDays = Set(defaults.stringArray(forKey: Self.studyDaysKey) ?? [])
+        practice = defaults.data(forKey: Self.practiceKey)
+            .flatMap { try? JSONDecoder().decode(PlaybookPracticeArchive.self, from: $0) } ?? .init()
     }
 
+    var practiceDays: Set<String> { practice.days }
+    var allStudyDays: Set<String> { studyDays.union(practiceDays) }
+    var practiceTotal: Int { practice.progress.count }
+    var practiceMastered: Int { practice.progress.values.filter(\.isMastered).count }
+
     var accuracy: String {
-        let attempts = progress.values.reduce(0) { $0 + $1.attempts }
+        let records = Array(progress.values) + Array(practice.progress.values)
+        let attempts = records.reduce(0) { $0 + $1.attempts }
         guard attempts > 0 else { return "—" }
-        let correct = progress.values.reduce(0) { $0 + $1.correct }
+        let correct = records.reduce(0) { $0 + $1.correct }
         return (Double(correct) / Double(attempts)).formatted(.percent.precision(.fractionLength(0)))
+    }
+
+    func recordSprint(_ sprint: QuickSprint, now: Date = Date()) {
+        guard sprint.isComplete, !practice.completedSprints.contains(sprint.id) else { return }
+        var updated = practice
+        updated.completedSprints.insert(sprint.id)
+        for result in sprint.results {
+            updated.progress[result.hand.drill.id, default: .init()].record(action: result.action, isCorrect: result.isCorrect)
+        }
+        savePractice(updated, now: now)
+    }
+
+    func recordRangeAnswer(_ answer: RangeQuiz.Answer, configuration: PreflopChart.Configuration, now: Date = Date()) {
+        let spotID = "range:\(configuration.table.rawValue):\(configuration.seat.rawValue):\(configuration.scenario.rawValue):\(answer.entry.hand)"
+        var updated = practice
+        let action: TrainerAction = answer.chosen == .fold ? .fold : answer.chosen == .call ? .call : .raise
+        updated.progress[spotID, default: .init()].record(action: action, isCorrect: answer.isCorrect)
+        savePractice(updated, now: now)
+    }
+
+    private func savePractice(_ updated: PlaybookPracticeArchive, now: Date) {
+        var updated = updated
+        updated.days.insert(DailyTrainerStore.dayKey(now, calendar: calendar))
+        guard let data = try? JSONEncoder().encode(updated) else { return }
+        defaults.set(data, forKey: Self.practiceKey)
+        practice = updated
     }
 
     func recordAnswer(spotID: String, action: TrainerAction, evaluation: TrainerEvaluation, now: Date = Date()) {
         guard evaluation.values.contains(where: { $0.action == action }) else { return }
-        var record = progress[spotID, default: LeakSpotProgress()]
-        let correct = evaluation.accepts(action)
-        record.attempts += 1
-        if correct { record.correct += 1 }
-        record.streak = correct ? record.streak + 1 : 0
-        record.lastAction = action
-        progress[spotID] = record
+        progress[spotID, default: .init()].record(action: action, isCorrect: evaluation.accepts(action))
         if let data = try? JSONEncoder().encode(progress) { defaults.set(data, forKey: Self.key) }
         let today = DailyTrainerStore.dayKey(now, calendar: calendar)
         if !studyDays.contains(today) {

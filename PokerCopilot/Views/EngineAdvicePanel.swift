@@ -86,6 +86,12 @@ struct EngineAdvicePanel: View {
                 metric("Method", advice.equity.isExact ? "Exact" : "Estimated")
             }
             Text(advice.hand.summary).font(.system(size: 15, weight: .medium)).foregroundStyle(.white)
+            if let note = advice.exploitativeNote {
+                Label(note, systemImage: "scope")
+                    .font(.system(size: 12, weight: .semibold))
+                    .foregroundStyle(Palette.gold)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
             DisclosureGroup(isExpanded: $showDetails) {
                 VStack(alignment: .leading, spacing: 11) {
                     ForEach(Array(advice.reasons.enumerated()), id: \.offset) { _, reason in Text(reason).font(.system(size: 13)).lineSpacing(3) }

@@ -16,15 +16,38 @@ struct PlayingCard: Codable, Hashable, Identifiable {
 }
 
 enum PlayerStyle: String, Codable, CaseIterable, Identifiable {
-    case unknown = "Unknown", recreational = "Recreational", regular = "Regular", tight = "Tight", aggressive = "Aggressive"
+    case unknown = "Unknown", nit = "Nit", tag = "TAG", lag = "LAG", callingStation = "Calling Station", maniac = "Maniac"
+
     var id: String { rawValue }
+
+    init(from decoder: Decoder) throws {
+        let value = try decoder.singleValueContainer().decode(String.self)
+        switch value {
+        case "Tight", "rock": self = .nit
+        case "Regular", "tightAggressive": self = .tag
+        case "Aggressive", "looseAggressive": self = .lag
+        case "Recreational", "callingStation": self = .callingStation
+        case "maniac": self = .maniac
+        default: self = Self(rawValue: value) ?? .unknown
+        }
+    }
+
+    var shortTag: String {
+        switch self {
+        case .unknown: ""
+        case .callingStation: "Station"
+        default: rawValue
+        }
+    }
+
     var detail: String {
         switch self {
         case .unknown: "Not enough information yet"
-        case .recreational: "Plays a wide range of hands"
-        case .regular: "Experienced, balanced decisions"
-        case .tight: "Selective with starting hands"
-        case .aggressive: "Frequently bets and raises"
+        case .nit: "Plays few hands and rarely bluffs"
+        case .tag: "Plays a tight range aggressively"
+        case .lag: "Plays a wide range aggressively"
+        case .callingStation: "Calls often and rarely raises"
+        case .maniac: "Raises and bluffs relentlessly"
         }
     }
 }
@@ -38,6 +61,7 @@ struct TablePlayer: Codable, Identifiable, Hashable {
     var preflopAction: String? = nil
     var streetAction: String? = nil
     var committed: Double? = nil
+    var note: String? = nil
 }
 
 enum Street: Int, Codable, CaseIterable, Identifiable {
