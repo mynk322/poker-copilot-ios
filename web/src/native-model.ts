@@ -68,6 +68,8 @@ const profiles: Record<
     bet: 0.3,
     continues: 0.85,
   },
+  // Web-only: a brand-new player. Plays many "pretty" hands, rarely raises, calls too much, seldom bluffs.
+  Newbie: { vpip: 0.55, pfr: 0.04, three: 0.012, bet: 0.3, continues: 0.9 },
   Regular: { vpip: 0.21, pfr: 0.17, three: 0.06, bet: 0.42, continues: 0.55 },
   Tight: { vpip: 0.12, pfr: 0.09, three: 0.025, bet: 0.28, continues: 0.4 },
   Aggressive: { vpip: 0.32, pfr: 0.25, three: 0.1, bet: 0.55, continues: 0.6 },
@@ -166,6 +168,19 @@ function narrow(combos: Combo[], board: number[], keep: number): Combo[] {
   const narrowed = combos.filter((_, i) => retained.has(i));
   return narrowed.length ? narrowed : combos;
 }
+/** How likely a brand-new player is to play a starting hand: it looks good, not how good it is. */
+export function newbieWeight(cls: string) {
+  const v = (r: string) => "23456789TJQKA".indexOf(r) + 2;
+  const hi = v(cls[0]), lo = v(cls[1]), type = cls[2];
+  if (!type) return 1; // any pair
+  if (cls[0] === "A") return 1; // "I have an ace"
+  if (hi >= 10 && lo >= 10) return 1; // two picture cards
+  if (type === "s") return hi >= 9 || hi - lo <= 2 ? 1 : 0.6; // suited looks pretty
+  if (hi >= 12) return lo >= 7 ? 0.8 : 0.35; // "a king!"
+  if (hi - lo === 1 && lo >= 5) return 0.6; // connected
+  return 0.12; // bored, wanted to see a flop
+}
+const BIG_HANDS = new Set(["AA", "KK", "QQ", "JJ", "AKs", "AKo", "AQs"]);
 export function opponentRange(
   player: Player,
   seat: number,
@@ -186,7 +201,10 @@ export function opponentRange(
         : action === "unknown" && (["SB", "BB"].includes(pos) || (table.players.length === 1 && pos === 'BTN'))
           ? 1
           : p.vpip;
-  const weights = Object.fromEntries(
+  const newbie = player.style === "Newbie" && !(action === "unknown" && (["SB", "BB"].includes(pos) || (table.players.length === 1 && pos === "BTN")));
+  const weights = newbie
+    ? Object.fromEntries(ordering.map((c) => [c, ["raised", "threeBet", "fourBet", "squeeze"].includes(action) ? (BIG_HANDS.has(c) ? 1 : c === "TT" || c === "AQo" ? 0.5 : 0) : newbieWeight(c)]))
+    : Object.fromEntries(
     ordering.map((c, i) => [
       c,
       Math.max(0, Math.min(1, (fraction * 1326 - starts[i]) / counts[i])) *
@@ -216,12 +234,12 @@ export function opponentRange(
           ? p.continues
           : 1;
   if (board.length < 3) return combos;
-  const continued = board.length >= 4 && player.style !== "Recreational"
+  const continued = board.length >= 4 && player.style !== "Recreational" && player.style !== "Newbie"
     ? narrow(combos, board, board.length === 4 ? 0.85 : 0.75)
     : combos;
   const value = keep === 1 ? continued : narrow(continued, board, keep);
   if (board.length !== 5 || !['bet','raised'].includes(player.action || '')) return value;
-  const share = Math.min(.4,.1+p.bet*.4) * (player.action === 'raised' ? .5 : 1);
+  const share = (player.style === "Newbie" ? .05 : Math.min(.4,.1+p.bet*.4)) * (player.action === 'raised' ? .5 : 1);
   let missing = value.reduce((sum,c)=>sum+c.weight,0)*share/(1-share);
   const included = new Set(value.map(c=>[c.a,c.b].sort((a,b)=>a-b).join(':')));
   const extra = combos.filter(c=>!included.has([c.a,c.b].sort((a,b)=>a-b).join(':'))).sort((a,b)=>evaluate([...board,a.a,a.b])-evaluate([...board,b.a,b.b]));
@@ -233,6 +251,7 @@ export function decision(
   equity: number,
   hero: number[],
   board: number[],
+  raiseAllowed = true,
 ) {
   table = normalizedTable(table);
   type Action = "Fold" | "Check" | "Call" | "Bet" | "Raise" | "All-in";
@@ -288,7 +307,7 @@ export function decision(
       : result(currentBet === 0 ? "Bet" : "Raise", amount, why);
   };
   const bet = (size: number, reason: string) => raise(committed + size, reason);
-  if (!limits.canRaise || table.toCall >= table.stack) {
+  if (!raiseAllowed || !limits.canRaise || table.toCall >= table.stack) {
     if (table.toCall === 0) return result("Check", 0, "Nobody can call more at these effective stacks.");
     return equity >= required ? callNow("With betting closed, estimated showdown equity covers the contestable price.") : checkFold("With betting closed, estimated showdown equity is below the contestable price.");
   }
@@ -376,8 +395,8 @@ export function decision(
   }
   const { outs } = drawInfo(hero, board),
     texture = textureInfo(board),
-    stations = opponents.every((p) => p.style === "Recreational"),
-    foldsOften = opponents.every((p) => p.style !== "Recreational"),
+    stations = opponents.every((p) => p.style === "Recreational" || p.style === "Newbie"),
+    foldsOften = opponents.every((p) => p.style !== "Recreational" && p.style !== "Newbie"),
     drawing = board.length !== 5;
   if (table.toCall > 0) {
     const implied =

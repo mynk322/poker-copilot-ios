@@ -30,6 +30,7 @@ export const STREETS = ["Preflop", "Flop", "Turn", "River"] as const;
 export const BOARD_COUNT = [0, 3, 4, 5];
 export const STYLES = [
   "Unknown",
+  "Newbie",
   "Recreational",
   "Regular",
   "Tight",
@@ -162,12 +163,15 @@ export const exampleTable = (): TableState => ({
   bettingConfirmed: true,
   minRaise: 16,
 });
-export const money = (table: TableState, n: number) =>
-  new Intl.NumberFormat("en-US", {
-    style: "currency",
-    currency: table.currency,
-    maximumFractionDigits: n % 1 === 0 ? 0 : 2,
-  }).format(n);
+export const CURRENCIES: readonly string[] = ["CHIPS", "INR", "USD", "EUR", "GBP", "CAD", "AUD"];
+/** Chip counts read as plain numbers; real currencies get their symbol. */
+export function formatAmount(currency: string, n: number, compact = false) {
+  const digits = Math.abs(n % 1) < 0.005 ? 0 : 2;
+  if (currency === "CHIPS")
+    return new Intl.NumberFormat("en-IN", { maximumFractionDigits: compact ? 1 : digits, notation: compact ? "compact" : "standard" }).format(n);
+  return new Intl.NumberFormat(currency === "INR" ? "en-IN" : "en-US", { style: "currency", currency, maximumFractionDigits: compact ? 1 : digits, notation: compact ? "compact" : "standard" }).format(n);
+}
+export const money = (table: TableState, n: number) => formatAmount(table.currency, n);
 export function seatPosition(table: TableState, seat = 0) {
   const count = table.players.length + 1;
   const order: Record<number, string[]> = {
@@ -224,7 +228,7 @@ export function freshHand(table: TableState): TableState {
     })),
   };
 }
-export function tableError(table: TableState) {
+export function tableError(table: TableState, requireOpponent = true) {
   if (table.hero.some((c) => !c))
     return "Add your two hole cards to see your next move.";
   if (table.board.slice(0, BOARD_COUNT[table.street]).some((c) => !c))
@@ -235,7 +239,7 @@ export function tableError(table: TableState) {
   const cards = [...table.hero, ...table.board].filter(Boolean);
   if (new Set(cards).size !== cards.length)
     return "A card can only appear once. Check your hand and board.";
-  if (!table.players.some((p) => p.active))
+  if (requireOpponent && !table.players.some((p) => p.active))
     return "Mark at least one opponent as in the hand.";
   return "";
 }

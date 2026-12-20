@@ -92,12 +92,12 @@ test("recap links the largest playable same-currency hand and excludes journal d
   const foreign = hand("eur", { table: { ...exampleTable(), pot: 500, currency: "EUR" } });
   const data = [other, largest, playable, foreign];
   const recap = summarizeRecap(session("Friday", 17500, { durationMinutes: 80, handIDs: data.map((h) => h.id) }),
-    data, "https://river.example/project/?old=private#saved");
+    data);
   assert.equal(recap.keyHand?.id, "a");
   assert.equal(recap.adviceMatch, "33%");
   assert.equal(recap.duration, "1h 20m");
   const link = new URL(recap.url!);
-  assert.equal(link.origin + link.pathname, "https://river.example/project/");
+  assert.equal(link.origin + link.pathname, "https://river.mynk322.in/");
   assert.equal(link.searchParams.get("spot"), "1");
   assert.equal(readSpot(link.search)?.table?.pot, 180);
   assert.doesNotMatch(link.href, /private|Friday/);

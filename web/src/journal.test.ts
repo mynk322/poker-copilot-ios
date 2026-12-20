@@ -4,10 +4,12 @@ import { exampleTable, position } from "./types";
 import type { PokerSession, SavedHand } from "./types";
 import {
   actionSummary,
+  actionTitle,
   availableTags,
   breakdown,
   currencyTotals,
   emptyFilter,
+  journalMoney,
   linkedHands,
   matchesHand,
   normalizeTags,
@@ -176,6 +178,13 @@ test("journal money uses exact minor units and rejects partial parses and invali
       { currency: "EUR", count: 1, net: 5020 },
     ],
   );
+});
+test("chip hands and session balances format and validate without an ISO currency", () => {
+  const chips = session({ currency: "CHIPS", buyInCents: 10000, cashOutCents: 11250 });
+  assert.equal(actionTitle("Raise", 12.5, "CHIPS"), "Raise to 12.5");
+  assert.equal(journalMoney("CHIPS", sessionNet(chips), true), "+12.5");
+  assert.equal(validSession(chips), true);
+  assert.deepEqual(currencyTotals([chips]), [{ currency: "CHIPS", count: 1, net: 1250 }]);
 });
 test("action rates exclude missing reviews, compare actions not sizing, and group deterministically", () => {
   const a = hand({

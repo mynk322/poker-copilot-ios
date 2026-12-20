@@ -1,14 +1,13 @@
 import {useEffect,useId,useRef,useState} from "react";
 import type {ReactNode} from "react";
 import {Check,Info,Minus,Plus,ScanLine,LoaderCircle} from "lucide-react";
-import {BOARD_COUNT,PREFLOP_ACTIONS,RANKS,STREET_ACTIONS,STREETS,STYLES,SUITS,SUIT_NAMES,SYMBOLS,cardName,freshHand,moveStreet,newPlayer,tableError} from "./types";
+import {BOARD_COUNT,CURRENCIES,PREFLOP_ACTIONS,RANKS,STREET_ACTIONS,STREETS,STYLES,SUITS,SUIT_NAMES,SYMBOLS,cardName,freshHand,moveStreet,newPlayer,tableError} from "./types";
 import type {Card,TableState} from "./types";
 import {Modal,PlayingCard} from "./components";
 import {normalizedTable,repositionTable} from "./betting";
 import {parseRange} from "./ranges";
 import type {ScanResult} from "./recognition/layout";
 import {changePhotoStreet,streetForBoardSlots} from "./table-street";
-import {CURRENCIES} from "./journal";
 const clone=<T,>(v:T):T=>structuredClone(v);
 function EditorFrame({embedded,children,onClose}:{embedded:boolean;children:ReactNode;onClose:()=>void}) {
   const ref = useRef<HTMLElement>(null);
@@ -247,7 +246,7 @@ export function Setup({
         <span>{label}</span>
         <div className="amount-input">
           <span>
-            {{ USD: "$", EUR: "€", GBP: "£", INR: "₹" }[draft.currency]}
+            {{ USD: "$", EUR: "€", GBP: "£", INR: "₹", CHIPS: "" }[draft.currency]}
           </span>
           <input
             required

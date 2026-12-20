@@ -5,6 +5,7 @@ import {
   STYLES,
   exampleTable,
   REVIEW_ACTIONS,
+  CURRENCIES,
 } from "./types";
 import type {
   HandAdvice,
@@ -14,7 +15,7 @@ import type {
   StreetDecision,
   TableState,
 } from "./types";
-import { CURRENCIES, normalizeTags } from "./journal";
+import { CURRENCIES as SESSION_CURRENCIES, normalizeTags } from "./journal";
 import { streetDecision } from "./replay-draft";
 import type { ReplayDraft } from "./replay-draft";
 
@@ -113,16 +114,19 @@ function readStreetSnapshots(value: unknown): StreetDecision[] {
   });
 }
 
-export function readTableDraft(): ReplayDraft {
+export function readTableDraft(): ReplayDraft & { reviewing?: boolean } {
   try {
     const t: unknown = JSON.parse(
       localStorage.getItem("river.web.table.v1") || "null",
     );
     if (validTable(t)) {
-      const { earlierStreets, estimated, ...table } = t as TableState & { earlierStreets?: unknown; estimated?: unknown };
+      const { earlierStreets, estimated, reviewing, ...table } = t as TableState & {
+        earlierStreets?: unknown; estimated?: unknown; reviewing?: unknown;
+      };
       return {
         table, earlierStreets: readStreetSnapshots(earlierStreets).slice(-STREETS.length),
         ...(typeof estimated === "boolean" ? { estimated } : {}),
+        ...(typeof reviewing === "boolean" ? { reviewing } : {}),
       };
     }
   } catch { /* Use the example if browser storage is unavailable. */ }
@@ -213,7 +217,7 @@ export function validSession(value: unknown): value is PokerSession {
     typeof s.stakes === "string" &&
     !!s.stakes.trim() &&
     s.stakes.length <= 80 &&
-    CURRENCIES.includes(s.currency) &&
+    SESSION_CURRENCIES.includes(s.currency) &&
     cents(s.buyInCents) &&
     s.buyInCents > 0 &&
     cents(s.cashOutCents) &&

@@ -11,11 +11,11 @@ function rankHands(hands: SavedHand[]) {
     .sort((a, b) => b.table.pot - a.table.pot || a.id.localeCompare(b.id));
 }
 
-export function summarizeRecap(session: PokerSession, hands: SavedHand[], base?: string) {
+export function summarizeRecap(session: PokerSession, hands: SavedHand[]) {
   const linked = linkedHands(session, hands), ranked = rankHands(linked);
   for (const hand of ranked) {
     try {
-      const link = spotURL(hand.table, base);
+      const link = spotURL(hand.table);
       const shared = readSpot(new URL(link).search)?.table;
       if (!shared) continue;
       const table = normalizedTable(shared);
