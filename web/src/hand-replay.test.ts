@@ -4,7 +4,7 @@ import { replayDecision, replaySwings } from "./hand-replay";
 import { changeReplayStreet, loadReplayDraft, replayTimeline, restoreSavedDraft, savedReplayContext, streetDecision, updateReplayDraft } from "./replay-draft";
 import type { ReplayResult } from "./hand-replay";
 import type { ReplayDraft } from "./replay-draft";
-import { normalizedTable, repositionTable } from "./betting";
+import { bettingLimits, normalizedTable, repositionTable } from "./betting";
 import { readSpot, spotURL } from "./spots";
 import { migrateHand, persist, readTableDraft } from "./storage";
 import { BOARD_COUNT, exampleTable, moveStreet } from "./types";
@@ -225,7 +225,7 @@ test("a roster mismatch never reuses removed opponents’ wagers", () => {
   const spot = replayTimeline(removed.table, savedReplayContext(removed).earlierStreets)[1];
   for (const view of [visited, spot]) {
     assert.equal(view.estimated, true);
-    assert.deepEqual([view.table.toCall, view.table.players[0].committed, view.table.players[0].range], [5, 5, "*"]);
+    assert.deepEqual([view.table.toCall, view.table.players[0].committed, view.table.players[0].range], [0, 0, undefined]);
   }
 });
 
@@ -239,6 +239,10 @@ test("a legacy saved street remains recorded on an unedited save/restore round t
   const unflagged = restoreSavedDraft({ table: { ...legacy.table, bettingConfirmed: undefined } });
   assert.equal(savedReplayContext(unflagged).streetConfirmed, true);
   assert.equal(unflagged.table.toCall, 15);
+  const provisional = restoreSavedDraft({ table: { ...legacy.table, bettingConfirmed: false } });
+  assert.equal(provisional.table.bettingConfirmed, false);
+  assert.equal(savedReplayContext(provisional).streetConfirmed, false);
+  assert.equal(restoreSavedDraft({ ...legacy, streetConfirmed: false }).table.bettingConfirmed, false);
 });
 
 test("dealer corrections re-record reposted preflop wagers", () => {
@@ -255,6 +259,9 @@ test("dealer corrections re-record reposted preflop wagers", () => {
     assert.deepEqual([view.dealer, view.toCall, view.stack, view.players[0].committed],
       [1, corrected.table.toCall, corrected.table.stack, corrected.table.players[0].committed]);
   }
+  const laterCorrection = updateReplayDraft(changeReplayStreet(draft, 1),
+    repositionTable(changeReplayStreet(draft, 1).table, 1), "setup");
+  assert.deepEqual(streetDecision(changeReplayStreet(laterCorrection, 0).table), streetDecision(corrected.table));
 });
 
 test("adding and reordering seats preserves a surviving bettor’s context by ID", () => {
@@ -262,10 +269,28 @@ test("adding and reordering seats preserves a surviving bettor’s context by ID
   const added = { ...flop.players[0], id: "added", committed: 0, action: "none" as const, range: undefined };
   const updated = updateReplayDraft(draft, repositionTable(draft.table, 0, [added, draft.table.players[0]]), "setup");
   const later = changeReplayStreet(updated, 3);
-  for (const view of [updated.table, changeReplayStreet(later, 1).table, replayTimeline(later.table, later.earlierStreets)[1].table]) {
+  const replayed = replayTimeline(later.table, later.earlierStreets)[1];
+  assert.equal(replayed.estimated, false);
+  for (const view of [updated.table, changeReplayStreet(later, 1).table, replayed.table]) {
     assert.equal(view.toCall, 5);
+    assert.equal(view.bettingConfirmed, true);
     assert.deepEqual(view.players.map(p => [p.id, p.committed, p.range]), [["added", 0, undefined], ["opponent", 5, "*"]]);
   }
+});
+
+test("preflop replay does not import old blind payments or raise minimum under a new roster", () => {
+  const draft = confirmed(normalizedTable({
+    ...moveStreet(flop, 0), dealer: 0, pot: 3, stack: 199, committed: 1,
+    minRaise: 22, players: [{ ...flop.players[0], stack: 198, committed: 2 }],
+  }));
+  const later = changeReplayStreet(draft, 1);
+  const added = { ...flop.players[0], id: "added", committed: 0, range: undefined };
+  const changed = updateReplayDraft(later, repositionTable(later.table, 0, [...later.table.players, added]), "setup");
+  const replayed = replayTimeline(changed.table, changed.earlierStreets)[0];
+  assert.equal(replayed.estimated, true);
+  assert.deepEqual(replayed.table.players.map(p => p.committed), [0, 0]);
+  assert.equal(replayed.table.minRaise, changed.table.bigBlind);
+  assert.ok(bettingLimits(replayed.table).minimum < 22);
 });
 
 test("opening a shared spot seeds its wagers and range before navigation", () => {
@@ -372,9 +397,10 @@ test("replay draft invariants hold over 2,048 seeded sequences", () => {
           break;
         }
       }
-      if (![3, 4, 6, 9].includes(event)) assert.equal(draft.earlierStreets, previous.earlierStreets, label);
+      const canRecord = [3, 4, 9, 10].includes(event) || (event === 5 && table.street === 0);
+      if (!canRecord) assert.equal(draft.earlierStreets, previous.earlierStreets, label);
       for (const snapshot of previous.earlierStreets) {
-        if (![3, 4, 6, 9].includes(event) || snapshot.street !== draft.table.street) {
+        if (!canRecord || snapshot.street !== draft.table.street) {
           assert.ok(draft.earlierStreets.includes(snapshot), label);
         }
       }
@@ -388,10 +414,10 @@ test("replay draft invariants hold over 2,048 seeded sequences", () => {
           [current.dealer, current.smallBlind, current.bigBlind], label);
         const snapshot = saved.earlierStreets.find(t => t.street === spot.table.street);
         if (snapshot && (snapshot.players.length !== current.players.length ||
-          snapshot.players.some(p => !current.players.some(q => q.id === p.id)))) {
+          snapshot.players.some((p, i) => p.id !== current.players[i].id))) {
           assert.equal(spot.estimated, true, label);
-          assert.ok(spot.table.players.filter(p => !snapshot.players.some(q => q.id === p.id))
-            .every(p => !p.committed && !p.range), label);
+          assert.ok(spot.table.players.every(p => !p.committed && !p.range), label);
+          assert.equal(spot.table.minRaise, current.bigBlind, label);
         }
       }
     }
