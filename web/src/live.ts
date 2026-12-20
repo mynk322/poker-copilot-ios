@@ -1,6 +1,6 @@
 // Live hand tracker: turns real table actions into the TableState the advisor reads.
 // Seat 0 is always the hero; seats run clockwise, matching TableState.players order.
-import { CURRENCIES, STYLES, localId, seatPosition } from "./types";
+import { CURRENCIES, STYLES, localId, seatNote, seatPosition } from "./types";
 import type { Card, Player, Style, TableState } from "./types";
 import { showdownScores, summarise } from "./luck";
 import type { SessionHand } from "./luck";
@@ -10,6 +10,7 @@ export interface LiveSeat {
   id: string;
   name: string;
   style: Style;
+  note?: string;
   stack: number; // chips behind
   committed: number; // this street
   invested: number; // this hand
@@ -134,10 +135,12 @@ export function addSeatBuyIn(seat: LiveSeat, buyIn: number, amount = buyIn): Liv
 export function newSeats(config: LiveConfig, previous?: LiveSeat[]): LiveSeat[] {
   return Array.from({ length: config.players }, (_, i) => {
     const old = previous?.[i];
+    const note = seatNote(old?.note);
     return {
       id: old?.id ?? localId(),
       name: old?.name ?? (i === 0 ? "You" : `Seat ${i + 1}`),
       style: old?.style ?? "Unknown",
+      ...(note ? { note } : {}),
       stack: old ? old.stack : config.buyIn,
       committed: 0,
       invested: 0,
@@ -360,16 +363,20 @@ function streetLabel(h: LiveHand, seat: number): Player["action"] {
 export function toTable(h: LiveHand, previous?: Pick<TableState, "currency">): TableState {
   const me = h.seats[heroSeat];
   const { labels, heroLastRaiser } = preflopLabels(h);
-  const players: Player[] = h.seats.slice(1).map((s, k) => ({
-    id: s.id,
-    name: s.name.slice(0, 30) || `Seat ${k + 2}`,
-    style: STYLES.includes(s.style) ? s.style : "Unknown",
-    stack: s.stack,
-    committed: s.committed,
-    active: !s.folded,
-    preflop: labels[k + 1],
-    action: h.street === 0 ? "none" : streetLabel(h, k + 1),
-  }));
+  const players: Player[] = h.seats.slice(1).map((s, k) => {
+    const note = seatNote(s.note);
+    return {
+      id: s.id,
+      name: s.name.slice(0, 30) || `Seat ${k + 2}`,
+      style: STYLES.includes(s.style) ? s.style : "Unknown",
+      ...(note ? { note } : {}),
+      stack: s.stack,
+      committed: s.committed,
+      active: !s.folded,
+      preflop: labels[k + 1],
+      action: h.street === 0 ? "none" : streetLabel(h, k + 1),
+    };
+  });
   const isBet = h.currentBet === 0;
   return {
     hero: [...h.hero],
@@ -404,6 +411,7 @@ export function validLive(x: unknown): x is LiveHand {
     h.seats.length >= 2 &&
     h.seats.length <= 10 &&
     h.seats.every((s) => s && typeof s.id === "string" && typeof s.name === "string" && STYLES.includes(s.style) && [s.stack, s.committed, s.invested].every(amount) && typeof s.folded === "boolean") &&
+    h.seats.every(s => s.note === undefined || typeof s.note === "string") &&
     h.seats.every(s => (s.buyIns === undefined || (Number.isSafeInteger(s.buyIns) && s.buyIns > 0 && s.buyIns <= 100000)) &&
       (s.buyInAmounts === undefined || (Array.isArray(s.buyInAmounts) && s.buyInAmounts.length === (s.buyIns ?? 1) && s.buyInAmounts.every(amount)))) &&
     Array.isArray(h.hero) && h.hero.length === 2 && h.hero.every(card) &&
@@ -421,7 +429,10 @@ export function readLive(): LiveHand | null {
   try {
     const x: unknown = JSON.parse(localStorage.getItem("river.web.live.v1") || "null");
     if (!validLive(x)) return null;
-    return { ...x, seats: x.seats.map(s => ({ ...s, buyInAmounts: buyInAmounts(s, x.config.buyIn) })) };
+    return { ...x, seats: x.seats.map(({ note: raw, ...s }) => {
+      const note = seatNote(raw);
+      return { ...s, ...(note ? { note } : {}), buyInAmounts: buyInAmounts(s, x.config.buyIn) };
+    }) };
   } catch {
     return null;
   }

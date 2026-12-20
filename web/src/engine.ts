@@ -1,5 +1,5 @@
 import type { Card, TableState } from "./types";
-import { BOARD_COUNT, tableError } from "./types";
+import { BOARD_COUNT, isTendency, tableError } from "./types";
 import { decision, opponentRange } from "./native-model";
 import { callPrice, normalizedTable } from "./betting";
 
@@ -18,6 +18,7 @@ export interface Analysis {
   action: "Fold" | "Check" | "Call" | "Bet" | "Raise" | "All-in";
   amount: number;
   reason: string;
+  exploit?: string;
   texture: string;
   opponents: number;
   breakdown: Breakdown;
@@ -120,6 +121,7 @@ export function analyze(
   random: () => number = Math.random,
   precise = false,
   raiseAllowed = true,
+  assumeTendencyRange = false,
 ): Analysis {
   const error = tableError(table);
   if (error) throw new Error(error);
@@ -141,7 +143,8 @@ export function analyze(
   const labeledBettors = opponents.filter(p => ['bet','raised'].includes(p.action || ''));
   const possibleBettors = labeledBettors.length ? labeledBettors : opponents.filter(p => !['called','checked'].includes(p.action || ''));
   if (table.street === 3 && table.toCall > 0 && !possibleBettors.length) throw new Error('River betting action is incomplete. Mark the bettor or raiser in Betting context before reviewing a call.');
-  const riverBettors = possibleBettors.filter(p => !p.range?.trim());
+  const riverBettors = possibleBettors.filter(p => !p.range?.trim() &&
+    !(assumeTendencyRange && isTendency(p.style) && labeledBettors.includes(p)));
   if (table.street === 3 && table.toCall>0 && riverBettors.length) throw new Error(`River value/bluff range needed for ${riverBettors.map(p=>p.name).join(', ')}. Add hands in Betting context; a profile alone cannot infer a polarized river line. A bluff catcher must beat at least ${(callPrice(table).required*100).toFixed(1)}% of the weighted betting range.`);
   const samplers = table.players.flatMap((p, i) => {
     if (!p.active) return [];
@@ -237,7 +240,7 @@ export function analyze(
   equity /= completed;
   const { call, pot, required } = callPrice(table);
   const callEV = equity * (pot + call) - call;
-  const { action, amount, reason } = decision(table, equity, hero, board, raiseAllowed);
+  const recommendation = decision(table, equity, hero, board, raiseAllowed);
   const suits = board.map((c) => c % 4);
   const paired = new Set(board.map(rankOf)).size < board.length;
   const texture =
@@ -276,9 +279,7 @@ export function analyze(
     ),
     required,
     callEV,
-    action,
-    amount,
-    reason,
+    ...recommendation,
     texture,
     opponents: opponents.length,
   };

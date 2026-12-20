@@ -28,6 +28,7 @@ export const SUIT_NAMES: Record<string, string> = {
 };
 export const STREETS = ["Preflop", "Flop", "Turn", "River"] as const;
 export const BOARD_COUNT = [0, 3, 4, 5];
+export const TENDENCY_PRESETS = ["Nit", "TAG", "LAG", "Calling Station", "Maniac"] as const;
 export const STYLES = [
   "Unknown",
   "Newbie",
@@ -37,8 +38,14 @@ export const STYLES = [
   "Aggressive",
   "Loose",
   "Passive",
+  ...TENDENCY_PRESETS,
 ] as const;
 export type Style = (typeof STYLES)[number];
+export type Tendency = (typeof TENDENCY_PRESETS)[number];
+export const isTendency = (style: Style): style is Tendency =>
+  TENDENCY_PRESETS.some(preset => preset === style);
+export const SEAT_NOTE_LIMIT = 140;
+export const seatNote = (note?: string) => note?.trim().slice(0, SEAT_NOTE_LIMIT).trimEnd() || undefined;
 export type Card = string;
 export const PREFLOP_ACTIONS = [
   "unknown",
@@ -60,6 +67,7 @@ export interface Player {
   id: string;
   name: string;
   style: Style;
+  note?: string;
   stack: number;
   committed?: number;
   range?: string;

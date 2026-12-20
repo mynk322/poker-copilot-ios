@@ -98,6 +98,7 @@ export function spotURL(table: TableState, base = publicSpotBase, context = true
     p.set('currency', table.currency); p.set('dealer', String(table.dealer));
     p.set('committed', String(table.committed || 0)); p.set('aggressor', String(table.aggressor || false));
     p.set('minRaise', String(table.minRaise));
+    // Shared links carry betting reads, not private seat names or notes.
     p.set('opponents', JSON.stringify(table.players.map(p => ({ style: p.style, stack: p.stack,
       isInHand: p.active, preflopAction: p.preflop, streetAction: p.action, committed: p.committed, range: p.range }))));
   }
