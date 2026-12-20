@@ -11,6 +11,12 @@ export interface ReplaySpot {
   estimated: boolean;
 }
 
+export interface ReplayDraft {
+  table: TableState;
+  earlierStreets: TableState[];
+  estimated?: boolean;
+}
+
 export interface ReplayDecision {
   equity: number;
   ev: number;
@@ -28,19 +34,23 @@ function bettingContext(table: TableState) {
       p.preflop || "unknown", p.action || "none", p.range?.trim() || ""])];
 }
 
-function sameDecision(from: TableState, to: TableState) {
-  return JSON.stringify([from.hero, from.board, bettingContext(from)]) ===
-    JSON.stringify([to.hero, to.board, bettingContext(to)]);
+function sameCards(from: TableState, to: TableState) {
+  return from.hero.every((card, i) => card === to.hero[i]) &&
+    from.board.every((card, i) => card === to.board[i]);
 }
 
-export function recordStreet(earlierStreets: TableState[], from: TableState, to: TableState) {
+function sameBettingContext(from: TableState, to: TableState) {
+  return JSON.stringify(bettingContext(from)) === JSON.stringify(bettingContext(to));
+}
+
+export function recordStreet(earlierStreets: TableState[], from: TableState, to: TableState, estimated = false) {
   if (from.street === to.street) {
-    return earlierStreets.some(t => t.street > to.street) && !sameDecision(from, to)
+    return earlierStreets.some(t => t.street > to.street) && (!sameCards(from, to) || !sameBettingContext(from, to))
       ? earlierStreets.filter(t => t.street < to.street) : earlierStreets;
   }
   const kept = earlierStreets.filter(t => t.street !== from.street && t.street !== to.street);
   const cards = visibleHandCards(from);
-  if (cards.length === BOARD_COUNT[from.street] + 2 && new Set(cards).size === cards.length) {
+  if (!estimated && cards.length === BOARD_COUNT[from.street] + 2 && new Set(cards).size === cards.length) {
     kept.push(changePhotoStreet(from, from.street));
   }
   return kept.sort((a, b) => a.street - b.street);
@@ -67,13 +77,31 @@ function restoreStreet(recorded: TableState, next: TableState): TableState {
   };
 }
 
-export function changeReplayStreet(table: TableState, earlierStreets: TableState[], street: number) {
-  if (street === table.street) return { table, earlierStreets };
+function withoutRanges(table: TableState): TableState {
+  return { ...table, players: table.players.map(player => ({ ...player, range: undefined })) };
+}
+
+export function changeReplayStreet(table: TableState, earlierStreets: TableState[], street: number, estimated = false): ReplayDraft {
+  if (street === table.street) return { table, earlierStreets, estimated };
   const next = moveStreet(table, street);
   const recorded = recordedStreet(earlierStreets, table, street);
   return {
-    table: recorded ? restoreStreet(recorded, next) : next,
-    earlierStreets: recordStreet(earlierStreets, table, next),
+    table: recorded ? restoreStreet(recorded, next) : street < table.street ? withoutRanges(next) : next,
+    earlierStreets: recordStreet(earlierStreets, table, next, estimated),
+    estimated: !recorded,
+  };
+}
+
+export function updateReplayDraft(draft: ReplayDraft, edit: TableState): ReplayDraft {
+  const { table, earlierStreets, estimated } = draft;
+  if (edit.street !== table.street && sameCards(table, edit)) {
+    const moved = changeReplayStreet(table, earlierStreets, edit.street, estimated);
+    return { ...moved, table: normalizedTable(moved.table) };
+  }
+  return {
+    table: normalizedTable(edit),
+    earlierStreets: recordStreet(earlierStreets, table, edit, estimated),
+    estimated: edit.street !== table.street || (!!estimated && sameBettingContext(table, edit)),
   };
 }
 
@@ -84,10 +112,7 @@ export function replayTimeline(saved: TableState, earlierStreets: TableState[] =
 
     const previous = recordedStreet(earlierStreets, saved, street);
     const recorded = previous && normalizedTable({ ...previous, board: visible.board });
-    const estimate = normalizedTable({
-      ...visible,
-      players: visible.players.map(p => ({ ...p, range: undefined })),
-    });
+    const estimate = normalizedTable(withoutRanges(visible));
     const usable = (table: TableState) => !tableError(table) && table.stack > 0 && (street === 0 || table.pot > 0);
     if (recorded && (usable(recorded) || !usable(estimate))) {
       return { table: recorded, estimated: false };

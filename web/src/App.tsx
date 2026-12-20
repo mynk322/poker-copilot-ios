@@ -44,7 +44,7 @@ import { EditorBoundary, Modal, ModalOpener, PlayingCard } from "./components";
 import { HandRankingsGuide } from "./HandRankings";
 import { PreflopChart } from "./PreflopChart";
 import { persist, readHands, readSessions, readTableDraft } from "./storage";
-import { changeReplayStreet, recordStreet } from "./hand-replay";
+import { changeReplayStreet, updateReplayDraft } from "./hand-replay";
 import { SavedHands } from './SavedHands';
 import { pruneSessionLinks } from './journal';
 import { DailyTrainer, SharedChallenge, ShareSpot } from "./SpotTrainer";
@@ -406,7 +406,7 @@ function Playbook({
 
 
 export default function App() {
-  const [{ table, earlierStreets }, setDraft] = useState(() => {
+  const [{ table, earlierStreets, estimated }, setDraft] = useState(() => {
     const draft = readTableDraft();
     return { ...draft, table: normalizedTable(draft.table) };
   });
@@ -456,8 +456,8 @@ export default function App() {
     return ()=>{window.removeEventListener('popstate',pop);window.removeEventListener('online',online);};
   },[]);
   useEffect(() => {
-    if (!persist("table", { ...table, earlierStreets })) setStorageError(true);
-  }, [table, earlierStreets]);
+    if (!persist("table", { ...table, earlierStreets, estimated })) setStorageError(true);
+  }, [table, earlierStreets, estimated]);
   useEffect(() => {
     const sync = (e: StorageEvent) => {
       if (e.key === "river.web.hands.v1" || e.key === null) setHands(readHands());
@@ -528,16 +528,13 @@ export default function App() {
     worker.postMessage({ id, table });
     return () => worker.terminate();
   }, [table, error, analysisEpoch, page]);
-  const update = (t: TableState) => setDraft(draft => ({
-    table: normalizedTable(t),
-    earlierStreets: recordStreet(draft.earlierStreets, draft.table, t),
-  }));
+  const update = (t: TableState) => setDraft(draft => updateReplayDraft(draft, t));
   const openSpotAdvisor = (t: TableState) => {
     setSheet({ type: 'spot', table: t });
   };
   const changeStreet = (street: number) => {
     if (street === table.street) return;
-    setDraft(draft => changeReplayStreet(draft.table, draft.earlierStreets, street));
+    setDraft(draft => changeReplayStreet(draft.table, draft.earlierStreets, street, draft.estimated));
     setToast("Street changed. Review the pot, remaining stacks, and wagers.");
   };
   const openCards = (hero: boolean, index: number) =>

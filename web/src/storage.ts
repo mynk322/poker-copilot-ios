@@ -13,6 +13,7 @@ import type {
   TableState,
 } from "./types";
 import { CURRENCIES, normalizeTags } from "./journal";
+import type { ReplayDraft } from "./hand-replay";
 
 const isAmount = (n: unknown): n is number =>
   typeof n === "number" && Number.isFinite(n) && n >= 0 && n <= 1e9;
@@ -86,14 +87,17 @@ function readStreetSnapshots(value: unknown): TableState[] {
   return Array.isArray(value) ? value.filter(validTable) : [];
 }
 
-export function readTableDraft(): { table: TableState; earlierStreets: TableState[] } {
+export function readTableDraft(): ReplayDraft {
   try {
     const t: unknown = JSON.parse(
       localStorage.getItem("river.web.table.v1") || "null",
     );
     if (validTable(t)) {
-      const { earlierStreets, ...table } = t as TableState & { earlierStreets?: unknown };
-      return { table, earlierStreets: readStreetSnapshots(earlierStreets).filter(t => t.street !== table.street).slice(-3) };
+      const { earlierStreets, estimated, ...table } = t as TableState & { earlierStreets?: unknown; estimated?: unknown };
+      return {
+        table, earlierStreets: readStreetSnapshots(earlierStreets).filter(t => t.street !== table.street).slice(-3),
+        ...(estimated === true ? { estimated: true } : {}),
+      };
     }
   } catch { /* Use the example if browser storage is unavailable. */ }
   return { table: exampleTable(), earlierStreets: [] };
