@@ -41,8 +41,9 @@ struct SessionLibraryView: View {
     var body: some View {
         let deck = LeakDrillDeck.build(from: store.saved)
         let digest = WeeklyProgressDigest(hands: store.saved, trainerDays: Set(trainer.days.values.filter(\.isComplete).map(\.id)),
-                                          drillDays: leakDrills.studyDays, leakDrillsMastered: leakDrills.masteredCount(for: deck.spots),
-                                          leakDrillsTotal: deck.spots.count)
+                                          drillDays: leakDrills.allStudyDays,
+                                          leakDrillsMastered: leakDrills.masteredCount(for: deck.spots) + leakDrills.practiceMastered,
+                                          leakDrillsTotal: deck.spots.count + leakDrills.practiceTotal)
         let summary = BankrollAnalytics.summarize(sessions: store.sessions, hands: store.saved, currency: currency.wrappedValue)
         List {
             Section {
