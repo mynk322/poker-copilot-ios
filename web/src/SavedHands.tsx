@@ -6,6 +6,7 @@ import {
   Check,
   Clock3,
   Plus,
+  Play,
   Share2,
   ShieldCheck,
   SlidersHorizontal,
@@ -16,6 +17,7 @@ import {
 } from "lucide-react";
 import { Modal, PlayingCard } from "./components";
 import { BankrollTrend } from "./BankrollTrend";
+import { HandReplayer } from "./HandReplayer";
 import { SessionRecapDialog } from "./SessionRecap";
 import { WhatIfExplorer } from "./WhatIfExplorer";
 import {
@@ -740,6 +742,7 @@ export function SavedHands({
   );
   const [deleteError, setDeleteError] = useState("");
   const [exploring, setExploring] = useState<string | null>(null);
+  const [replaying, setReplaying] = useState<string | null>(null);
   // Journal dialogs participate in Back/Forward just like the table editors.
   const openSheet = (next: JournalSheet) => {
     history.pushState({ riverJournal: next }, "");
@@ -917,10 +920,10 @@ export function SavedHands({
           <>
             <div className="saved-grid">
               {filtered.map((h) => (
-                <article className={`saved-hand ${exploring === h.id ? 'exploring' : ''}`} key={h.id}>
+                <article className={`saved-hand ${exploring === h.id || replaying === h.id ? 'exploring' : ''}`} key={h.id}>
                   <div className="panel-top">
                     <span className="eyebrow">
-                      {position(h.table)} · {STREETS[h.table.street]} ·{" "}
+                      {position(h.table)} · {replaying !== h.id && <>{STREETS[h.table.street]} · </>}
                       {h.table.currency}
                     </span>
                     <button
@@ -931,12 +934,28 @@ export function SavedHands({
                       <Trash2 size={16} />
                     </button>
                   </div>
-                  <HandCards hand={h} />
+                  {replaying !== h.id && <><HandCards hand={h} />
                   <h3>{handName(visibleHandCards(h.table))}</h3>
                   <p className="saved-meta">
                     <Clock3 size={12} /> {new Date(h.date).toLocaleString()} ·
                     Pot {money(h.table, h.table.pot)}
-                  </p>
+                  </p></>}
+                  <button
+                    className="secondary-button replay-toggle"
+                    aria-expanded={replaying === h.id}
+                    aria-controls={`replay-${h.id}`}
+                    onClick={() => {
+                      setExploring(null);
+                      setReplaying(replaying === h.id ? null : h.id);
+                    }}
+                  >
+                    {replaying === h.id ? <X size={16} /> : <Play size={16} />}
+                    {replaying === h.id ? 'Close replayer' : 'Replay this hand'}
+                  </button>
+                  <div id={`replay-${h.id}`} hidden={replaying !== h.id}>
+                    {replaying === h.id && <HandReplayer hand={h} />}
+                  </div>
+                  {replaying !== h.id && <>
                   <div className="hand-tags">
                     {h.tags.map((t) => (
                       <span className="tag-pill" key={t}>
@@ -971,11 +990,15 @@ export function SavedHands({
                     className="restore-button what-if-toggle"
                     aria-expanded={exploring === h.id}
                     aria-controls={`explore-${h.id}`}
-                    onClick={() => setExploring(exploring === h.id ? null : h.id)}
+                    onClick={() => {
+                      setReplaying(null);
+                      setExploring(exploring === h.id ? null : h.id);
+                    }}
                   >
                     {exploring === h.id ? 'Close What if?' : 'What if? Explore this hand'} <SlidersHorizontal size={16} />
                   </button>
                   {exploring === h.id && <div id={`explore-${h.id}`}><WhatIfExplorer key={h.id} table={h.table} context="saved hand" /></div>}
+                  </>}
                 </article>
               ))}
             </div>

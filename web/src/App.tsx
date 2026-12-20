@@ -33,7 +33,6 @@ import {
   freshHand,
   localId,
   money,
-  moveStreet,
   position,
   tableError,
 } from "./types";
@@ -44,7 +43,9 @@ import { normalizedTable } from "./betting";
 import { EditorBoundary, Modal, ModalOpener, PlayingCard } from "./components";
 import { HandRankingsGuide } from "./HandRankings";
 import { PreflopChart } from "./PreflopChart";
-import { persist, readHands, readSessions, readTable } from "./storage";
+import { persist, readHands, readSessions, readTableDraft } from "./storage";
+import { changeReplayStreet, loadReplayDraft, restoreSavedDraft, savedReplayContext, updateReplayDraft } from "./replay-draft";
+import type { ReplayEdit } from "./replay-draft";
 import { SavedHands } from './SavedHands';
 import { pruneSessionLinks } from './journal';
 import { DailyTrainer, SharedChallenge, ShareSpot } from "./SpotTrainer";
@@ -165,10 +166,10 @@ function PokerTable({
   );
 }
 
-function QuickContext({table,onApply,onActions,onDirty,dirty}:{table:TableState;onApply:(t:TableState)=>void;onActions:()=>void;onDirty:(dirty:boolean)=>void;dirty:boolean}) {
+function QuickContext({table,onApply,onActions,onDirty,dirty}:{table:TableState;onApply:(t:TableState,submitted:boolean)=>void;onActions:()=>void;onDirty:(dirty:boolean)=>void;dirty:boolean}) {
   const [values,setValues]=useState({pot:String(table.pot),toCall:String(table.toCall),stack:String(table.stack)});
   useEffect(()=>{setValues({pot:String(table.pot),toCall:String(table.toCall),stack:String(table.stack)});onDirty(false);},[table,onDirty]);
-  const applyAmounts=(confirmed:boolean)=>onApply(normalizedTable({...table,pot:Number(values.pot),toCall:Number(values.toCall),stack:Number(values.stack),bettingConfirmed:confirmed,example:false}));
+  const applyAmounts=(confirmed:boolean)=>onApply(normalizedTable({...table,pot:Number(values.pot),toCall:Number(values.toCall),stack:Number(values.stack),bettingConfirmed:confirmed,example:false}),confirmed);
   return <form className="quick-context" aria-label="Quick hand amounts" onSubmit={e=>{e.preventDefault();applyAmounts(true);onDirty(false);}}>
     <div className="quick-fields">{([['Pot, including bets','pot'],['Extra to call','toCall'],['Your stack behind','stack']] as const).map(([label,key])=><label className="field" key={key}><span>{label}</span><input type="number" inputMode="decimal" min="0" max="1000000000" step="0.01" required value={values[key]} onChange={e=>{setValues({...values,[key]:e.target.value});onDirty(true);}} /></label>)}</div>
     <div className="quick-actions"><button className="primary-button" type="submit">Confirm amounts <Check size={15}/></button><button className="text-button" type="button" onClick={e=>{if(e.currentTarget.form?.reportValidity()){applyAmounts(false);onActions();}}}>Player actions & ranges <ArrowUpRight size={15}/></button></div>
@@ -406,7 +407,10 @@ function Playbook({
 
 
 export default function App() {
-  const [table, setTable] = useState(()=>normalizedTable(readTable()));
+  const [{ table, earlierStreets, estimated }, setDraft] = useState(() => {
+    const draft = readTableDraft();
+    return loadReplayDraft(draft.table, draft.earlierStreets, draft.estimated);
+  });
   const [hands, setHands] = useState(readHands);
   const [sessions, setSessions] = useState(readSessions);
   const [leakProgress, setLeakProgress] = useState<LeakDrillProgressMap>(readLeakDrillProgress);
@@ -453,8 +457,8 @@ export default function App() {
     return ()=>{window.removeEventListener('popstate',pop);window.removeEventListener('online',online);};
   },[]);
   useEffect(() => {
-    if (!persist("table", table)) setStorageError(true);
-  }, [table]);
+    if (!persist("table", { ...table, earlierStreets, estimated })) setStorageError(true);
+  }, [table, earlierStreets, estimated]);
   useEffect(() => {
     const sync = (e: StorageEvent) => {
       if (e.key === "river.web.hands.v1" || e.key === null) setHands(readHands());
@@ -525,13 +529,15 @@ export default function App() {
     worker.postMessage({ id, table });
     return () => worker.terminate();
   }, [table, error, analysisEpoch, page]);
-  const update = (t: TableState) => setTable(normalizedTable(t));
+  const update = (t: TableState, operation: ReplayEdit, callEdited?: boolean) =>
+    setDraft(draft => updateReplayDraft(draft, t, operation, callEdited));
   const openSpotAdvisor = (t: TableState) => {
     setSheet({ type: 'spot', table: t });
   };
   const changeStreet = (street: number) => {
-    setTable(t => moveStreet(t, street));
-    if (street !== table.street) setToast("New street: betting amounts reset. Review the pot and remaining stacks.");
+    if (street === table.street) return;
+    setDraft(draft => changeReplayStreet(draft, street));
+    setToast("Street changed. Review the pot, remaining stacks, and wagers.");
   };
   const openCards = (hero: boolean, index: number) =>
     setSheet({ type: "cards", hero, index });
@@ -550,6 +556,7 @@ export default function App() {
           id: localId(),
           date: new Date().toISOString(),
           table: clone(table),
+          ...clone(savedReplayContext({ table, earlierStreets })),
           note: "",
           tags: [],
           advice: result && !loading && !provisional ? { action: result.action, amount: result.amount, reason: result.reason } : undefined,
@@ -560,7 +567,7 @@ export default function App() {
     setToast(saved ? "Hand saved. Find it in your library." : "Hand could not be saved. Check browser storage.");
   };
   const clear = () => {
-    setTable((t) => normalizedTable(freshHand(t)));
+    setDraft(draft => ({ table: normalizedTable(freshHand(draft.table)), earlierStreets: [], estimated: true }));
     setSheet(null);
     setContextDirty(false);
     window.scrollTo({top:0});
@@ -664,7 +671,7 @@ export default function App() {
               <a href="#advice" onClick={e=>{e.preventDefault();const advice=document.querySelector<HTMLElement>('.advice-panel');advice?.focus({preventScroll:true});document.getElementById('advice')?.scrollIntoView({behavior:'smooth'});}}>See advice <ArrowRight size={16}/></a>
               <button onClick={()=>setSheet({type:'new'})}>New hand</button>
             </div>
-            <QuickContext table={table} onApply={update} onActions={()=>setSheet({type:'setup',context:true})} onDirty={setContextDirty} dirty={contextDirty}/>
+            <QuickContext table={table} onApply={(t, submitted) => update(t, submitted ? "confirm" : "open-actions")} onActions={()=>setSheet({type:'setup',context:true})} onDirty={setContextDirty} dirty={contextDirty}/>
             <div className="workspace">
               <section
                 className="table-column"
@@ -902,7 +909,7 @@ export default function App() {
           table={table}
           initialHero={sheet.hero}
           initialIndex={sheet.index}
-          onApply={update}
+          onApply={t => update(t, "cards")}
           onClose={() => setSheet(null)}
         />
       )}
@@ -911,14 +918,14 @@ export default function App() {
           table={table}
           player={sheet.player}
           context={sheet.context}
-          onApply={update}
+          onApply={(t, callEdited) => update(t, "setup", callEdited)}
           onClose={() => setSheet(null)}
         />
       )}
       {sheet?.type === "scan" && (
         <PhotoEntry
           table={table}
-          onApply={update}
+          onApply={t => setDraft(restoreSavedDraft({ table: t, streetConfirmed: !!t.bettingConfirmed }))}
           onClose={() => setSheet(null)}
         />
       )}
@@ -1006,7 +1013,7 @@ export default function App() {
             <button
               className="primary-button"
               onClick={() => {
-                setTable(clone(confirmHand.table));
+                setDraft(restoreSavedDraft(clone(confirmHand)));
                 setPage("table");
                 setToast("Saved hand restored.");
               }}
@@ -1019,7 +1026,7 @@ export default function App() {
       {sheet?.type === 'spot' && <Modal title="Open this spot at the table?" onClose={() => setSheet(null)}>
         <p className="muted">This replaces your current table. Save any hand you want to keep before continuing. Your saved library is unchanged.</p>
         <div className="modal-actions"><button className="secondary-button" onClick={() => setSheet(null)}>Keep current table</button><button className="primary-button" onClick={() => {
-          setTable(clone(sheet.table)); setContextDirty(false); setPage('table');
+          setDraft(restoreSavedDraft({ table: clone(sheet.table) })); setContextDirty(false); setPage('table');
           setToast('Shared spot loaded. Review the opponent assumptions in betting context.');
         }}>Open spot <ArrowUpRight size={16}/></button></div>
       </Modal>}
