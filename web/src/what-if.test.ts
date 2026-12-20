@@ -134,6 +134,50 @@ test('unrecorded earlier opening bets are not inflated to a later raise price', 
   assert.equal(buildWhatIf(original, draft).table.players[1].committed, 25);
 });
 
+test('funded unrecorded callers count toward a single postflop bet price', () => {
+  const original = spot();
+  original.players.push({ ...original.players[0], id: 'unrecorded-caller', action: 'called', committed: undefined });
+  assert.throws(() => buildWhatIf(original, { ...initialWhatIf(original), pot: '8' }), /street contributions \(16\)/);
+  assert.equal(buildWhatIf(original, { ...initialWhatIf(original), pot: '16' }).table.pot, 16);
+  const changed = { ...initialWhatIf(original), call: '12', pot: '20' };
+  assert.throws(() => buildWhatIf(original, changed), /street contributions \(24\)/);
+});
+
+test('unlabeled entered wagers keep earlier unrecorded calls ambiguous', () => {
+  const original = spot(); original.toCall = 20; original.pot = 36;
+  original.players[0].committed = undefined;
+  original.players.push({ ...original.players[0], id: 'earlier-caller', action: 'called' });
+  original.players.push({ ...original.players[0], id: 'unlabeled-raiser', action: 'none', committed: 20 });
+  for (const action of ['none', undefined] as const) {
+    original.players[2].action = action;
+    assert.equal(buildWhatIf(original, initialWhatIf(original)).table.pot, 36);
+    assert.equal(buildWhatIf(original, { ...initialWhatIf(original), call: '25', pot: '41' }).table.pot, 41);
+  }
+});
+
+test('a sole unlabeled bettor still implies the funded caller matched its price', () => {
+  const original = spot(); original.players[0].action = 'none';
+  original.players.push({ ...original.players[0], id: 'caller', action: 'called', committed: undefined });
+  assert.throws(() => buildWhatIf(original, { ...initialWhatIf(original), pot: '8' }), /street contributions \(16\)/);
+  assert.equal(buildWhatIf(original, { ...initialWhatIf(original), pot: '16' }).table.pot, 16);
+  assert.throws(() => buildWhatIf(original, { ...initialWhatIf(original), call: '12', pot: '20' }), /street contributions \(24\)/);
+  original.players[0].stack = 0;
+  assert.throws(() => buildWhatIf(original, { ...initialWhatIf(original), pot: '8' }), /street contributions \(16\)/);
+  original.players[0].stack = 200;
+  // A folded third seat or hero's prior chips can explain a later raise.
+  original.players.push({ ...original.players[0], id: 'folded-earlier-bettor', active: false, committed: 4 });
+  assert.equal(buildWhatIf(original, { ...initialWhatIf(original), pot: '16' }).table.pot, 16);
+});
+
+test('an explicit raise keeps earlier calls ambiguous when hero investment is unrecorded', () => {
+  const original = spot(); original.committed = undefined;
+  original.toCall = 20; original.pot = 36;
+  original.players[0].action = 'raised'; original.players[0].committed = 20;
+  original.players.push({ ...original.players[0], id: 'earlier-caller', action: 'called', committed: undefined });
+  assert.equal(buildWhatIf(original, initialWhatIf(original)).table.pot, 36);
+  assert.equal(buildWhatIf(original, { ...initialWhatIf(original), call: '25', pot: '41' }).table.pot, 41);
+});
+
 test('a short all-in big blind does not invent unposted pot contributions', () => {
   const original = readSpot('?spot=1&hero=AsKd&street=preflop&pot=2&call=1&stack=200&players=3')!.table!;
   original.dealer = 2; original.committed = 1;

@@ -70,9 +70,20 @@ export function buildWhatIf(original: TableState, draft: WhatIfDraft) {
   }
   const normalized = normalizedTable(table);
   if (normalized.toCall > toCall + 1e-6) throw new Error('To call is below the required preflop blind.');
-  // Only recorded wagers and forced preflop postings are known contributions.
-  // An earlier bet/call action alone does not reveal its amount after a raise.
-  const contributions = table.players.map((p, i) => ({ p, amount: p.committed || (table.street === 0 && p.active && p.stack > 0 && ['unknown', 'limped'].includes(p.preflop || 'unknown') ? inferredCommitment(table, p, i + 1, current) : 0) }));
+  // Without a recorded raise, two opponents and no hero investment identify
+  // the lone bettor/caller even when the bettor's opening action is unlabeled.
+  const onlyBettorAndCaller = committed === 0 && players.length === 2 &&
+    players.every(p => p.active) && players.some(p => p.action === 'called') &&
+    players.every(p => p.action === 'called' || (p.committed || 0) === current);
+  // An explicit raise always makes earlier calls ambiguous: missing hero
+  // investment is not proof that hero never participated in an earlier wager.
+  const singlePostflopPrice = table.street > 0 && !players.some(p => p.action === 'raised') &&
+    (onlyBettorAndCaller || !players.some(p =>
+      (p.committed || 0) > 0 && !['bet', 'called'].includes(p.action || '')));
+  const contributions = table.players.map((p, i) => ({ p, amount: p.committed || (p.active && p.stack > 0 && (
+    (table.street === 0 && ['unknown', 'limped'].includes(p.preflop || 'unknown')) ||
+    (singlePostflopPrice && ['bet', 'called'].includes(p.action || ''))
+  ) ? inferredCommitment(table, p, i + 1, current) : 0) }));
   const possibleBettors = contributions.filter(({ p }) => p.active && (table.street === 0
     ? !['called', 'limped'].includes(p.preflop || '') : !['called', 'checked'].includes(p.action || '')));
   const largestBettor = Math.max(0, ...possibleBettors.map(c => c.amount));
