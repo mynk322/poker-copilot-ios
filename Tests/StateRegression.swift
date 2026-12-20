@@ -31,7 +31,22 @@ struct StateRegression {
         precondition(reopened.saved[0].earlierStreets.first?.toCall == 8, "Restore the saved history along with the table")
         observation.cancel()
         precondition(streetUpdates == [store.table], "Street changes must publish only the final decision")
+        store.table.pot = 55
+        store.table.heroStack = 172
         store.table.board[3] = PlayingCard(rank: "K", suit: "d")
+        var restoredUpdates: [TableState] = []
+        let restoration = store.$table.dropFirst().sink { restoredUpdates.append($0) }
+        store.setStreet(.flop)
+        precondition(store.table.toCall == 8, "Revisiting a recorded flop must restore its call amount")
+        precondition(store.table.pot == 24 && store.table.heroStack == 200 && store.table.heroCommitted == 20)
+        precondition(store.table.players[0].streetAction == "bet" && store.table.players[0].committed == 28)
+        restoration.cancel()
+        precondition(restoredUpdates == [store.table], "Restoring a street must publish one complete decision")
+        precondition(store.table.board[3] == PlayingCard(rank: "K", suit: "d"), "Restoration must retain future board cards")
+        store.setStreet(.turn)
+        store.saveHand()
+        precondition(store.saved[0].earlierStreets.first?.toCall == 8, "Advancing again must keep the recorded flop wagers")
+        store.deleteHands(ids: [store.saved[0].id])
         store.table.board[4] = PlayingCard(rank: "J", suit: "h")
         store.setStreet(.river)
         let board = store.table.board
