@@ -40,12 +40,27 @@ function recordedStreet(earlierStreets: TableState[], table: TableState, street:
     t.board.slice(0, BOARD_COUNT[street]).every((card, i) => card === table.board[i]));
 }
 
+function restoreStreet(recorded: TableState, next: TableState): TableState {
+  const { board, example, dealer, smallBlind, bigBlind } = next;
+  const sameSetup = dealer === recorded.dealer && smallBlind === recorded.smallBlind &&
+    bigBlind === recorded.bigBlind && next.players.length === recorded.players.length &&
+    next.players.every((p, i) => p.id === recorded.players[i].id);
+  return {
+    ...recorded, board, example, dealer, smallBlind, bigBlind,
+    bettingConfirmed: sameSetup ? recorded.bettingConfirmed : false,
+    players: next.players.map(player => {
+      const previous = recorded.players.find(p => p.id === player.id);
+      return previous ? { ...previous, name: player.name, style: player.style } : player;
+    }),
+  };
+}
+
 export function changeReplayStreet(table: TableState, earlierStreets: TableState[], street: number) {
   if (street === table.street) return { table, earlierStreets };
   const next = moveStreet(table, street);
   const recorded = recordedStreet(earlierStreets, table, street);
   return {
-    table: recorded ? { ...recorded, board: next.board, example: next.example } : next,
+    table: recorded ? restoreStreet(recorded, next) : next,
     earlierStreets: recordStreet(earlierStreets, table, next),
   };
 }

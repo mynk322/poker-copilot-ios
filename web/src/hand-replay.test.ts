@@ -55,6 +55,24 @@ test("rewinding restores the recorded decision before saving or advancing again"
   assert.deepEqual(changeReplayStreet(corrected, history, 1).table, moveStreet(corrected, 1));
 });
 
+test("rewinding restores betting amounts without undoing corrected table setup", () => {
+  const history = recordStreet([], flop, river);
+  const corrected = normalizedTable({
+    ...river, dealer: 0, smallBlind: 2, bigBlind: 4,
+    players: [
+      { ...river.players[0], name: "Corrected name", style: "Tight" },
+      { ...river.players[0], id: "new-seat", active: false },
+    ],
+  });
+  const updated = recordStreet(history, river, corrected);
+  const { table } = changeReplayStreet(corrected, updated, 1);
+  assert.deepEqual([table.smallBlind, table.bigBlind, table.dealer], [2, 4, 0]);
+  assert.deepEqual([table.pot, table.stack, table.toCall], [20, 190, 5]);
+  assert.equal(table.bettingConfirmed, false);
+  assert.deepEqual(table.players[0], { ...flop.players[0], name: "Corrected name", style: "Tight" });
+  assert.deepEqual(table.players[1], moveStreet(corrected, 1).players[1]);
+});
+
 test("replay prefers matching recorded context, otherwise estimates without later-street wagers or ranges", () => {
   const timeline = replayTimeline(river, [flop]);
   assert.deepEqual(timeline.map(s => s.estimated), [true, false, true, false]);
