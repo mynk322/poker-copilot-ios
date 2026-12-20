@@ -21,9 +21,11 @@ export type ReplayEdit = "confirm" | "setup" | "open-actions" | "cards";
 // An altered roster makes older context estimated. Only the live table can
 // carry wagers across a seat correction; historical wagers cannot be rebased.
 export function streetDecision(table: TableState): StreetDecision {
-  const { street, pot, toCall, stack, minRaise, committed, aggressor, bettingConfirmed } = table;
+  const { street, pot, toCall, stack, minRaise, committed, aggressor, bettingConfirmed,
+    dealer, smallBlind, bigBlind, currency } = table;
   return {
     street, pot, toCall, stack, minRaise, committed, aggressor, bettingConfirmed,
+    context: { dealer, smallBlind, bigBlind, currency },
     players: table.players.map(({ id, stack, committed, range, active, preflop, action }) =>
       ({ id, stack, committed, range, active, preflop, action })),
   };
@@ -42,6 +44,17 @@ function sameBetting(a: TableState, b: TableState) {
 
 function sameRoster(a: { players: { id: string }[] }, b: { players: { id: string }[] }) {
   return a.players.length === b.players.length && a.players.every((p, i) => p.id === b.players[i].id);
+}
+
+type SetupContext = NonNullable<StreetDecision["context"]>;
+
+function sameStakes(a: SetupContext, b: SetupContext) {
+  return a.dealer === b.dealer && a.smallBlind === b.smallBlind &&
+    a.bigBlind === b.bigBlind && a.currency === b.currency;
+}
+
+function matchesContext(snapshot: StreetDecision, table: TableState) {
+  return sameRoster(snapshot, table) && (!snapshot.context || sameStakes(snapshot.context, table));
 }
 
 function streetSnapshot(snapshots: StreetDecision[], street: number) {
@@ -95,7 +108,7 @@ export function savedReplayContext({ table, earlierStreets }: ReplayDraft) {
       return cards.length === BOARD_COUNT[t.street] + 2 && new Set(cards).size === cards.length;
     }),
     streetConfirmed: !!table.bettingConfirmed && earlierStreets.some(t =>
-      t.street === table.street && t.bettingConfirmed && sameRoster(t, table)),
+      t.street === table.street && t.bettingConfirmed && matchesContext(t, table)),
   };
 }
 
@@ -103,7 +116,7 @@ export function changeReplayStreet(draft: ReplayDraft, street: number): ReplayDr
   if (street === draft.table.street) return draft;
   const next = moveStreet(draft.table, street);
   const recorded = streetSnapshot(draft.earlierStreets, street);
-  const table = recorded && sameRoster(recorded, next) ? applySnapshot(next, recorded) : estimatedTable(next);
+  const table = recorded && matchesContext(recorded, next) ? applySnapshot(next, recorded) : estimatedTable(next);
   return {
     ...draft,
     table,
@@ -120,37 +133,30 @@ export function updateReplayDraft(draft: ReplayDraft, edit: TableState, operatio
     return changeReplayStreet({ ...draft, table: { ...table, hero, board, example } }, edit.street);
   }
 
-  const next = normalizedTable(edit);
-  const rosterChanged = !sameRoster(table, next);
-  const removed = table.players.some(p => !next.players.some(q => q.id === p.id));
-  const orderChanged = table.players.length === next.players.length && rosterChanged;
+  const rosterChanged = !sameRoster(table, edit);
+  const setupChanged = rosterChanged || !sameStakes(table, edit);
+  const removed = operation === "setup" && table.players.some(p => !edit.players.some(q => q.id === p.id));
+  const repositioned = removed && repositionTable(table, edit.dealer,
+    edit.players.map(p => table.players.find(q => q.id === p.id) ?? p));
+  const unchangedCall = repositioned &&
+    (edit.toCall === table.toCall || edit.toCall === normalizedTable(repositioned).toCall);
+  const remainingPrice = Math.max(0, ...edit.players.filter(p => p.active).map(p => p.committed || 0));
+  const next = normalizedTable(unchangedCall
+    ? { ...edit, toCall: Math.max(0, remainingPrice - (edit.committed || 0)) }
+    : edit);
   const previous = streetSnapshot(earlierStreets, table.street);
-  const addToLivePostflop = operation === "setup" && next.players.length > table.players.length && !removed && table.street > 0 &&
-    previous?.bettingConfirmed && sameRoster(previous, table) && table.bettingConfirmed;
-  const changedBetting = !sameBetting(table, next) && (!rosterChanged || operation !== "setup");
-  let snapshots = earlierStreets;
-  const preflop = streetSnapshot(snapshots, 0);
-  if (operation === "setup" && table.street > 0 && table.dealer !== next.dealer &&
-    !rosterChanged && preflop && sameRoster(preflop, next)) {
-    const old = applySnapshot(moveStreet(table, 0), preflop);
-    const reposted = normalizedTable(repositionTable(old, next.dealer, old.players));
-    if (!sameBetting(old, reposted)) snapshots = storeSnapshot(snapshots, { ...reposted, bettingConfirmed: preflop.bettingConfirmed });
-  }
-  if (operation === "confirm" || changedBetting || addToLivePostflop) {
+  if (operation === "confirm" || !sameBetting(table, next) || (operation === "setup" && setupChanged)) {
     const confirmed = { ...next, minRaise: Math.max(next.minRaise, next.bigBlind), bettingConfirmed: true };
-    if (previous?.bettingConfirmed && sameBetting(table, confirmed) &&
+    if (!setupChanged && previous?.bettingConfirmed && sameBetting(table, confirmed) &&
       JSON.stringify(previous) === JSON.stringify(streetDecision(confirmed)) &&
       table.bettingConfirmed && table.example === confirmed.example) return draft;
+    const context = setupChanged ? streetDecision(table).context : undefined;
+    const snapshots = context ? earlierStreets.map(t => t.context ? t : { ...t, context }) : earlierStreets;
     return { table: confirmed, earlierStreets: storeSnapshot(snapshots, confirmed), estimated: false };
   }
   if (operation === "open-actions") return draft;
-  const { dealer, smallBlind, bigBlind, currency, players } = next;
-  const setupUnchanged = !rosterChanged && dealer === table.dealer && smallBlind === table.smallBlind &&
-    bigBlind === table.bigBlind && currency === table.currency &&
-    players.every((p, i) => p.name === table.players[i].name && p.style === table.players[i].style);
-  if (setupUnchanged) return draft;
-  const updated = { ...next, bettingConfirmed: table.bettingConfirmed && !removed && !orderChanged };
-  return { ...draft, table: updated, earlierStreets: snapshots, estimated: removed || draft.estimated };
+  if (next.players.every((p, i) => p.name === table.players[i].name && p.style === table.players[i].style)) return draft;
+  return { ...draft, table: { ...next, bettingConfirmed: table.bettingConfirmed } };
 }
 
 export function replayTimeline(saved: TableState, earlierStreets: StreetDecision[] = [], streetConfirmed = saved.bettingConfirmed ?? true): ReplaySpot[] {
@@ -161,7 +167,7 @@ export function replayTimeline(saved: TableState, earlierStreets: StreetDecision
       ? { table: normalizedTable(visible), estimated: false } : { table: estimate, estimated: true };
 
     const snapshot = streetSnapshot(earlierStreets, street);
-    const recorded = snapshot?.bettingConfirmed && sameRoster(snapshot, visible) && applySnapshot(visible, snapshot);
+    const recorded = snapshot?.bettingConfirmed && matchesContext(snapshot, visible) && applySnapshot(visible, snapshot);
     const usable = (table: TableState) => !tableError(table) && table.stack > 0 && (street === 0 || table.pot > 0);
     return recorded && (usable(recorded) || !usable(estimate))
       ? { table: recorded, estimated: !recorded.bettingConfirmed } : { table: estimate, estimated: true };
