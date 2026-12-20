@@ -1,6 +1,7 @@
 import {
   PREFLOP_ACTIONS,
   STREET_ACTIONS,
+  STREETS,
   STYLES,
   exampleTable,
   REVIEW_ACTIONS,
@@ -11,9 +12,12 @@ import type {
   PokerSession,
   ReviewAction,
   SavedHand,
+  StreetDecision,
   TableState,
 } from "./types";
 import { CURRENCIES as SESSION_CURRENCIES, normalizeTags } from "./journal";
+import { streetDecision } from "./replay-draft";
+import type { ReplayDraft } from "./replay-draft";
 
 const isAmount = (n: unknown): n is number =>
   typeof n === "number" && Number.isFinite(n) && n >= 0 && n <= 1e9;
@@ -79,15 +83,51 @@ export function validTable(value: unknown): value is TableState {
       typeof t.bettingConfirmed === "boolean")
   );
 }
-export function readTable(): TableState {
+function readEarlierStreets(value: unknown, street: number): StreetDecision[] {
+  return readStreetSnapshots(value).filter(t => t.street < street).slice(-3);
+}
+
+function readStreetSnapshots(value: unknown): StreetDecision[] {
+  if (!Array.isArray(value)) return [];
+  return value.flatMap((entry: unknown) => {
+    if (validTable(entry)) return [streetDecision(entry)];
+    if (!entry || typeof entry !== "object") return [];
+    const snapshot = entry as StreetDecision;
+    if (![snapshot.pot, snapshot.toCall, snapshot.stack, snapshot.minRaise].every(isAmount) ||
+      !Array.isArray(snapshot.players) ||
+      !snapshot.players.every(p => p && typeof p === "object")) return [];
+    const candidate = {
+      ...exampleTable(),
+      ...snapshot,
+      players: snapshot.players.map(p => ({ ...p, name: "Opponent", style: "Unknown" })),
+      dealer: 0,
+    };
+    if (!validTable(candidate)) return [];
+    const { context } = snapshot;
+    if (context !== undefined && (!context || !Number.isInteger(context.dealer) || context.dealer < 0 ||
+      context.dealer > candidate.players.length || !isAmount(context.smallBlind) || !isAmount(context.bigBlind) ||
+      context.bigBlind <= 0 || context.smallBlind > context.bigBlind)) return [];
+    const { context: _, ...decision } = streetDecision(candidate);
+    return [context === undefined ? decision : {
+      ...decision, context: { dealer: context.dealer, smallBlind: context.smallBlind, bigBlind: context.bigBlind },
+    }];
+  });
+}
+
+export function readTableDraft(): ReplayDraft {
   try {
     const t: unknown = JSON.parse(
       localStorage.getItem("river.web.table.v1") || "null",
     );
-    return validTable(t) ? t : exampleTable();
-  } catch {
-    return exampleTable();
-  }
+    if (validTable(t)) {
+      const { earlierStreets, estimated, ...table } = t as TableState & { earlierStreets?: unknown; estimated?: unknown };
+      return {
+        table, earlierStreets: readStreetSnapshots(earlierStreets).slice(-STREETS.length),
+        ...(typeof estimated === "boolean" ? { estimated } : {}),
+      };
+    }
+  } catch { /* Use the example if browser storage is unavailable. */ }
+  return { table: exampleTable(), earlierStreets: [] };
 }
 export function readHands(fallback: SavedHand[] = []): SavedHand[] {
   try {
@@ -128,10 +168,13 @@ export function migrateHand(value: unknown): SavedHand | null {
       ? { action: a.action, amount: a.amount, reason: a.reason }
       : undefined;
   const actualAction = validAction(x.actualAction) ? x.actualAction : undefined;
+  const earlierStreets = readEarlierStreets(x.earlierStreets, x.table.street);
   return {
     id: x.id,
     date: x.date,
     table: x.table,
+    ...(earlierStreets.length ? { earlierStreets } : {}),
+    ...(typeof x.streetConfirmed === "boolean" ? { streetConfirmed: x.streetConfirmed } : {}),
     note: typeof x.note === "string" ? x.note : "",
     tags: normalizeTags(
       Array.isArray(x.tags)

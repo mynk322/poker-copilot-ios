@@ -210,13 +210,14 @@ export function Setup({
   table: TableState;
   player?: number;
   context?: boolean;
-  onApply: (t: TableState) => void;
+  onApply: (t: TableState, callEdited: boolean) => void;
   onClose: () => void;
 }) {
   const [draft, setDraft] = useState(() => clone(table));
   const [tab, setTab] = useState(context ? 'betting' : player !== undefined ? "players" : "table");
   const [error, setError] = useState("");
   const formRef = useRef<HTMLFormElement>(null);
+  const callEdited = useRef(false);
   function changePositions(dealer: number, players = draft.players) {
     if (validateForm()) setDraft(repositionTable(draft,dealer,players));
   }
@@ -255,12 +256,13 @@ export function Setup({
             max="1000000000"
             step="0.01"
             value={draft[key] ?? 0}
-            onChange={(e) =>
+            onChange={(e) => {
+              if (key === "toCall") callEdited.current = true;
               setDraft({
                 ...draft,
                 [key]: e.target.value === "" ? "" : Number(e.target.value),
-              } as TableState)
-            }
+              } as TableState);
+            }}
           />
         </div>
         {helper && <small>{helper}</small>}
@@ -300,7 +302,7 @@ export function Setup({
             setTab("table");
             return;
           }
-          onApply(normalizedTable({ ...draft, example: false, bettingConfirmed:true }));
+          onApply(normalizedTable({ ...draft, example: false, bettingConfirmed:true }), callEdited.current);
           onClose();
         }}
       >

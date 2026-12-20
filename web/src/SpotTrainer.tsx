@@ -11,7 +11,7 @@ import { canAssumeRiverRanges } from './spot-analysis';
 import { normalizedTable } from './betting';
 import { WhatIfExplorer } from './WhatIfExplorer';
 
-export function ShareSpot({ table }: { table: TableState }) {
+export function ShareSpot({ table, linkOnly = false }: { table: TableState; linkOnly?: boolean }) {
   const [message, setMessage] = useState(''), [busy, setBusy] = useState(false), [fallback, setFallback] = useState('');
   const share = async (mode: 'link' | 'image' | 'download') => {
     setMessage(''); setFallback('');
@@ -36,9 +36,11 @@ export function ShareSpot({ table }: { table: TableState }) {
   };
   return <div className="spot-sharing">
     <div className="spot-share-buttons">
-      <button className="secondary-button" onClick={() => share('link')}><Share2 size={16} /> Share challenge</button>
-      <button className="text-button" disabled={busy} onClick={() => share('image')}>{busy ? <LoaderCircle size={16} className="spin" /> : <Copy size={16} />} Share image</button>
-      <button className="text-button" disabled={busy} onClick={() => share('download')}><Download size={16} /> Download card</button>
+      <button className="secondary-button" onClick={() => share('link')}><Share2 size={16} /> {linkOnly ? 'Share Spot' : 'Share challenge'}</button>
+      {!linkOnly && <>
+        <button className="text-button" disabled={busy} onClick={() => share('image')}>{busy ? <LoaderCircle size={16} className="spin" /> : <Copy size={16} />} Share image</button>
+        <button className="text-button" disabled={busy} onClick={() => share('download')}><Download size={16} /> Download card</button>
+      </>}
     </div>
     {message && <p className="help-text" role="status">{message}</p>}
     {fallback && <label className="field"><span>Challenge link</span><input readOnly value={fallback} onFocus={e => e.target.select()} /></label>}
