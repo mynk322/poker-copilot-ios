@@ -5,6 +5,7 @@ import { exampleTable, money } from './types';
 import { assumeMissingRiverBettingRanges, challengeURL, compareChoices, dailySpots, headToHead, localDay, previousDay, readSpot, readTrainer, recommendedChoice, revealSpot, seeded, spotSeed, spotURL, trainerStats, writeTrainer, TRAINER_KEY } from './spots';
 import { validTable } from './storage';
 import { normalizedTable } from './betting';
+import { analyzeSpot, canChooseSpot } from './spot-analysis';
 
 const core = '?spot=1&hero=AsKd&board=Kc8c8h&pot=24&call=8&stack=200&players=6&street=flop';
 test('iPhone core contract opens the exact hand with no stored state', () => {
@@ -56,6 +57,23 @@ test('challenge reveal exposes neither EV nor sender play without a choice', () 
   });
   assert.equal(headToHead(spot.table, { ...reveal, choice: 'Call' }).verdict, 'matched');
   assert.equal(headToHead(spot.table, { ...reveal, choice: 'Call', challenge: { actual: { action: 'fold' } } }).verdict, 'beat');
+});
+
+test('a missing squeeze range lets the challenger pick before opening betting context', () => {
+  const opponents = encodeURIComponent(JSON.stringify(Array.from({ length: 5 }, (_, i) =>
+    i === 0 ? { preflopAction: 'squeeze', streetAction: 'bet', committed: 8 } : { isInHand: false })));
+  const spot = readSpot(`${core}&challenge=1&actual=fold&opponents=${opponents}`)!;
+  assert.ok(spot.table);
+  const table = spot.table;
+  assert.equal(canChooseSpot(table, false, '', true), false);
+  assert.throws(() => analyzeSpot(table), error => {
+    assert.ok(error instanceof Error);
+    assert.match(error.message, /Complex re-raise sequence/);
+    assert.equal(canChooseSpot(table, false, error.message, false), false);
+    assert.equal(canChooseSpot(table, false, error.message, true), true);
+    return true;
+  });
+  assert.equal(revealSpot(undefined, null, spot.challenge), null);
 });
 test('CAD and AUD links shared from iPhone retain the original currency', () => {
   for (const currency of ['CAD', 'AUD']) {
