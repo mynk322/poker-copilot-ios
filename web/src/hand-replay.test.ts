@@ -535,6 +535,18 @@ test("Beat My Spot never shares future cards or a different street’s actual pl
   assert.equal(savedChallengeURL(hand), savedChallengeURL(hand, hand.table));
 });
 
+test("Beat My Spot does not compare against a recorded fold when the replay estimates a free check", () => {
+  const hand = { id: "challenge", date: "2026-12-20", note: "", tags: [], table: flop,
+    streetConfirmed: false, actualAction: "Fold" as const };
+  const { table, estimated } = replayTimeline(hand.table, [], hand.streetConfirmed)[flop.street];
+  const saved = readSpot(new URL(savedChallengeURL(hand)).search);
+  const replay = readSpot(new URL(savedChallengeURL(hand, table, estimated)).search);
+  assert.ok(saved?.table?.toCall);
+  assert.deepEqual(saved.challenge?.actual, { action: "fold" });
+  assert.equal(replay?.table?.toCall, 0);
+  assert.deepEqual(replay?.challenge, {});
+});
+
 test("River analyzes each available street deterministically and preserves unknown reads as unavailable", () => {
   const timeline = replayTimeline(river, [flop]);
   const results = timeline.map(({ table }) => replayDecision(table));

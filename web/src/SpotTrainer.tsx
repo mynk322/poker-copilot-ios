@@ -11,9 +11,11 @@ import { canAssumeRiverRanges, canChooseSpot } from './spot-analysis';
 import { normalizedTable } from './betting';
 import { WhatIfExplorer } from './WhatIfExplorer';
 
-export function ShareSpot({ table, linkOnly = false, hand }: { table: TableState; linkOnly?: boolean; hand?: SavedHand }) {
+export function ShareSpot({ table, linkOnly = false, hand, estimated = false }: {
+  table: TableState; linkOnly?: boolean; hand?: SavedHand; estimated?: boolean;
+}) {
   const [message, setMessage] = useState(''), [busy, setBusy] = useState(false), [fallback, setFallback] = useState('');
-  const link = () => hand ? savedChallengeURL(hand, table) : spotURL(table);
+  const link = () => hand ? savedChallengeURL(hand, table, estimated) : spotURL(table);
   const share = async (mode: 'link' | 'image' | 'download') => {
     setMessage(''); setFallback('');
     try {

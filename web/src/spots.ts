@@ -125,8 +125,8 @@ export function challengeURL(table: TableState, actual?: ActualPlay) {
   return url.href;
 }
 
-export function savedChallengeURL(hand: SavedHand, table = hand.table) {
-  const action = table.street === hand.table.street ? hand.actualAction : undefined;
+export function savedChallengeURL(hand: SavedHand, table = hand.table, estimated = false) {
+  const action = !estimated && table.street === hand.table.street ? hand.actualAction : undefined;
   switch (action) {
     case 'Fold': return challengeURL(table, { action: 'fold' });
     case 'Check': return challengeURL(table, { action: 'check' });

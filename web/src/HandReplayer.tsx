@@ -145,7 +145,7 @@ export function HandReplayer({ hand }: { hand: SavedHand }) {
       </button>
       {canShare ? <>
         <ShareSpot key={street} table={table} linkOnly />
-        <ShareSpot key={`challenge-${street}`} table={table} hand={hand} linkOnly />
+        <ShareSpot key={`challenge-${street}`} table={table} hand={hand} estimated={estimated} linkOnly />
       </> : <p>Sharing needs a playable decision.</p>}
     </div>
     <p className="replay-caveat">Continue EV estimates a call or check followed by showdown with no future betting. Swings compare adjacent streets, not money won or lost.</p>
