@@ -529,8 +529,8 @@ export default function App() {
     worker.postMessage({ id, table });
     return () => worker.terminate();
   }, [table, error, analysisEpoch, page]);
-  const update = (t: TableState, operation: ReplayEdit) =>
-    setDraft(draft => updateReplayDraft(draft, t, operation));
+  const update = (t: TableState, operation: ReplayEdit, callEdited?: boolean) =>
+    setDraft(draft => updateReplayDraft(draft, t, operation, callEdited));
   const openSpotAdvisor = (t: TableState) => {
     setSheet({ type: 'spot', table: t });
   };
@@ -918,7 +918,7 @@ export default function App() {
           table={table}
           player={sheet.player}
           context={sheet.context}
-          onApply={t => update(t, "setup")}
+          onApply={(t, callEdited) => update(t, "setup", callEdited)}
           onClose={() => setSheet(null)}
         />
       )}

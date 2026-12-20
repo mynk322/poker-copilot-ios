@@ -105,10 +105,10 @@ function readStreetSnapshots(value: unknown): StreetDecision[] {
     const { context } = snapshot;
     if (context !== undefined && (!context || !Number.isInteger(context.dealer) || context.dealer < 0 ||
       context.dealer > candidate.players.length || !isAmount(context.smallBlind) || !isAmount(context.bigBlind) ||
-      context.bigBlind <= 0 || context.smallBlind > context.bigBlind || !CURRENCIES.includes(context.currency))) return [];
+      context.bigBlind <= 0 || context.smallBlind > context.bigBlind)) return [];
     const { context: _, ...decision } = streetDecision(candidate);
     return [context === undefined ? decision : {
-      ...decision, context: { dealer: context.dealer, smallBlind: context.smallBlind, bigBlind: context.bigBlind, currency: context.currency },
+      ...decision, context: { dealer: context.dealer, smallBlind: context.smallBlind, bigBlind: context.bigBlind },
     }];
   });
 }

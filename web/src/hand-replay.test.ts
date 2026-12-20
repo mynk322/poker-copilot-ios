@@ -278,6 +278,31 @@ test("setup saves a new wager alongside seat addition", () => {
   assert.deepEqual([spot.table.toCall, spot.table.players[1].committed, spot.table.players[1].range], [7, 7, "AA"]);
 });
 
+test("currency changes only the display and never confirm or hide wagers", () => {
+  const source = changeReplayStreet(confirmed(flop), 2);
+  for (const draft of [source, confirmed(source.table, source)]) {
+    const edited = updateReplayDraft(draft, { ...draft.table, currency: "EUR", bettingConfirmed: true }, "setup");
+    assert.equal(edited.table.currency, "EUR");
+    assert.equal(edited.table.bettingConfirmed, draft.table.bettingConfirmed);
+    assert.equal(edited.earlierStreets, draft.earlierStreets);
+    const spot = replayTimeline(edited.table, edited.earlierStreets)[1];
+    assert.deepEqual([spot.estimated, spot.table.currency, spot.table.toCall], [false, "EUR", 5]);
+  }
+});
+
+test("position, blind and roster corrections alone do not confirm an unconfirmed street", () => {
+  const draft = loadReplayDraft({ ...flop, bettingConfirmed: false });
+  for (const edit of [
+    repositionTable(draft.table, 0),
+    { ...draft.table, bigBlind: 4 },
+    repositionTable(draft.table, 1, [...draft.table.players, { ...draft.table.players[0], id: "new", committed: 0, range: undefined, action: "none" as const }]),
+  ]) {
+    const updated = updateReplayDraft(draft, { ...edit, bettingConfirmed: true }, "setup", false);
+    assert.equal(updated.table.bettingConfirmed, false);
+    assert.deepEqual(updated.earlierStreets, []);
+  }
+});
+
 test("removing a bettor clamps unchanged call prices to the remaining active wagers", () => {
   const bettor = { ...flop.players[0], id: "removed", committed: 12, preflop: "raised" as const };
   const selected = { ...flop, dealer: 0, toCall: 12, players: [flop.players[0], bettor] };
@@ -291,6 +316,7 @@ test("removing a bettor clamps unchanged call prices to the remaining active wag
     assert.equal(updated.table.toCall, table.street === 0 ? 1 : 5);
     assert.equal(changeReplayStreet(changeReplayStreet(updated, 2), table.street).table.toCall, updated.table.toCall);
     assert.equal(updateReplayDraft(draft, { ...edit, toCall: 17 }, "setup").table.toCall, 17);
+    assert.equal(updateReplayDraft(draft, edit, "setup", true).table.toCall, edit.toCall);
   }
 });
 
@@ -407,7 +433,7 @@ test("replay draft invariants hold over 2,048 seeded sequences", () => {
           if (table.street !== 0) break;
           const edit = repositionTable(table, (table.dealer + 1) % (table.players.length + 1));
           draft = updateReplayDraft(previous, edit, "setup");
-          if (draft.earlierStreets !== previous.earlierStreets) {
+          if (draft.table.bettingConfirmed) {
             const returned = changeReplayStreet(changeReplayStreet(draft, 1), 0);
             assert.deepEqual(streetDecision(returned.table), streetDecision(draft.table), label);
           }
