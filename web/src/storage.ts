@@ -114,16 +114,19 @@ function readStreetSnapshots(value: unknown): StreetDecision[] {
   });
 }
 
-export function readTableDraft(): ReplayDraft {
+export function readTableDraft(): ReplayDraft & { reviewing?: boolean } {
   try {
     const t: unknown = JSON.parse(
       localStorage.getItem("river.web.table.v1") || "null",
     );
     if (validTable(t)) {
-      const { earlierStreets, estimated, ...table } = t as TableState & { earlierStreets?: unknown; estimated?: unknown };
+      const { earlierStreets, estimated, reviewing, ...table } = t as TableState & {
+        earlierStreets?: unknown; estimated?: unknown; reviewing?: unknown;
+      };
       return {
         table, earlierStreets: readStreetSnapshots(earlierStreets).slice(-STREETS.length),
         ...(typeof estimated === "boolean" ? { estimated } : {}),
+        ...(typeof reviewing === "boolean" ? { reviewing } : {}),
       };
     }
   } catch { /* Use the example if browser storage is unavailable. */ }

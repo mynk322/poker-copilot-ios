@@ -449,7 +449,7 @@ export default function App() {
   const [storageError, setStorageError] = useState(false);
   const [live, setLive] = useState<LiveHand | null>(readLive);
   const [undoStack, setUndoStack] = useState<LiveHand[]>([]);
-  const [reviewing, setReviewing] = useState(() => !readLive());
+  const [reviewing, setReviewing] = useState(() => !live || readTableDraft().reviewing === true);
   // Hole cards start face-down so nobody at the table can read the screen.
   const [hidden, setHidden] = useState(() => { try { return localStorage.getItem("river.web.hide") !== "0"; } catch { return true; } });
   const [assume, setAssume] = useState(false);
@@ -485,8 +485,8 @@ export default function App() {
     return ()=>{window.removeEventListener('popstate',pop);window.removeEventListener('online',online);};
   },[]);
   useEffect(() => {
-    if (!persist("table", { ...draft.table, earlierStreets: draft.earlierStreets, estimated: draft.estimated })) setStorageError(true);
-  }, [draft]);
+    if (!persist("table", { ...draft.table, earlierStreets: draft.earlierStreets, estimated: draft.estimated, reviewing })) setStorageError(true);
+  }, [draft, reviewing]);
   useEffect(() => {
     const sync = (e: StorageEvent) => {
       if (e.key === "river.web.hands.v1" || e.key === null) setHands(readHands());

@@ -576,6 +576,8 @@ test("live drafts and migrated saved hands preserve valid snapshots without requ
   assert.equal(changeReplayStreet(resumedDraft, 2).table.players[0].range, "AA");
   assert.equal(persist("table", river), true);
   assert.deepEqual(readTableDraft(), { table: river, earlierStreets: [] });
+  assert.equal(persist("table", { ...river, earlierStreets: [flop], reviewing: true }), true);
+  assert.deepEqual(readTableDraft(), { table: river, earlierStreets: [streetDecision(flop)], reviewing: true });
 
   const saved = { id: "hand", date: "2026-12-20", table: river };
   assert.equal(migrateHand(saved)?.earlierStreets, undefined);
