@@ -672,11 +672,11 @@ public enum Advisor {
 
         if s.toCall > 0 {
             let required = c.requiredEquity!
-            let gap = 1e-6 * max(1, c.bb)
-            let bettor = s.opponents.first {
-                ($0.streetAction == .bet || $0.streetAction == .raised)
-                    && abs(s.committed(of: $0, currentBet: c.currentBet) - c.currentBet) <= gap
-            }
+            let bettor = s.opponents.filter { $0.streetAction == .bet || $0.streetAction == .raised }
+                .max {
+                    (s.committed(of: $0, currentBet: c.currentBet), $0.streetAction == .raised ? 1 : 0)
+                        < (s.committed(of: $1, currentBet: c.currentBet), $1.streetAction == .raised ? 1 : 0)
+                } ?? (n == 1 ? s.opponents[0] : nil)
             let bettorStyle = bettor?.profile.style ?? .unknown
             let impliedBonus = drawingStreet && outs >= 8 && spr > 2 ? (c.street == .flop ? 0.05 : 0.03) : 0
             let bigPressure = s.toCall >= (s.pot - s.toCall) * 0.75 || bettor?.streetAction == .raised
