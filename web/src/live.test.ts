@@ -10,18 +10,35 @@ import { LiveTableView } from "./LiveTable";
 
 const config = { players: 6, smallBlind: 1, bigBlind: 2, buyIn: 200, currency: "USD" };
 
-test("showdown labels describe hidden hero cards without naming them", () => {
-  const h = startHand({ ...config, players: 2 }, 0, ["As", "Kd"]);
-  h.stage = "showdown";
+function renderShowdown(h: ReturnType<typeof startHand>, hidden: boolean) {
   const noop = () => {};
-  const view = (hidden: boolean) => renderToStaticMarkup(createElement(LiveTableView, {
+  return renderToStaticMarkup(createElement(LiveTableView, {
     h, hidden, onLive: noop, onUndo: noop, canUndo: false, result: null,
     loading: false, refining: false, error: "", onAssume: null, onNextHand: noop,
     onSettings: noop, onReset: noop, onSave: noop, onHide: noop, notify: noop,
   }));
+}
+
+test("showdown labels describe hidden hero cards without naming them", () => {
+  const h = startHand({ ...config, players: 2 }, 0, ["As", "Kd"]);
+  h.stage = "showdown";
+  const view = (hidden: boolean) => renderShowdown(h, hidden);
   assert.match(view(true), /aria-label="My cards: hidden\. Edit"/);
   assert.doesNotMatch(view(true), /My cards: As Kd/);
   assert.match(view(false), /aria-label="My cards: As Kd\. Edit"/);
+});
+
+test("showdown preselects the winner for the current cards or waits for a manual choice", () => {
+  const h = startHand({ ...config, players: 2 }, 0, ["As", "Ah"]);
+  h.stage = "showdown";
+  h.street = 3;
+  h.board = ["2c", "3d", "4h", "9s", "Jd"];
+  h.shown = [null, ["Ks", "Kh"]];
+  assert.match(renderShowdown(h, false), /aria-pressed="true">Me<small>/);
+  h.hero = ["Qs", "Qh"];
+  assert.match(renderShowdown(h, false), /aria-pressed="true">Seat 2<small>/);
+  h.shown = [null, null];
+  assert.match(renderShowdown(h, false), /class="primary-button full-width big" disabled="">Award/);
 });
 
 test("six-handed hand posts blinds and starts with the seat after the big blind", () => {

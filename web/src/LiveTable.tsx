@@ -773,7 +773,6 @@ export function LiveTableView({
   };
   const [sizing, setSizing] = useState(false);
   const [boardDraft, setBoardDraft] = useState<Card[]>([]);
-  const [winners, setWinners] = useState<number[]>([]);
   const [seatEdit, setSeatEdit] = useState<number | null>(null);
   const [heroCards, setHeroCards] = useState(false);
   const turnKey = `${h.handNo}-${h.log.length}-${h.stage}-${h.street}`;
@@ -781,16 +780,7 @@ export function LiveTableView({
   useEffect(() => {
     setSizing(false);
     setBoardDraft([]);
-    setWinners([]);
   }, [turnKey]);
-  const shownKey = JSON.stringify(h.shown ?? null);
-  useEffect(() => {
-    if (h.stage !== "showdown") return;
-    const shown = h.seats.map((_, i) => (i === heroSeat ? (h.hero.every(Boolean) ? (h.hero as Card[]) : null) : h.shown?.[i] ?? null));
-    const auto = winnersFromCards(h, shown);
-    if (auto) setWinners(auto);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [shownKey, h.stage]);
   useEffect(() => {
     // Keep the controls for this turn on screen (phones stack the dock under the table).
     const id = window.setTimeout(() => {
@@ -978,24 +968,8 @@ export function LiveTableView({
             );
           })}
         </div>
-        <p className="dock-sub">Winner (pick several for a split pot):</p>
-        <div className="winner-grid">
-          {contenders.map((i) => (
-            <button
-              type="button"
-              key={i}
-              className={`pill wide ${winners.includes(i) ? "on" : ""}`}
-              aria-pressed={winners.includes(i)}
-              onClick={() => setWinners(winners.includes(i) ? winners.filter((w) => w !== i) : [...winners, i])}
-            >
-              {i === heroSeat ? "Me" : h.seats[i].name}
-              <small>{positionOf(h, i)}</small>
-            </button>
-          ))}
-        </div>
-        <button type="button" className="primary-button full-width big" disabled={!winners.length} onClick={() => onLive(settle(h, winners))}>
-          {winners.length > 1 ? "Split" : "Award"} {money(pot(h))} <Crown size={16} />
-        </button>
+        <ShowdownWinners key={JSON.stringify([turnKey, h.hero, h.shown, h.board, contenders])}
+          h={h} contenders={contenders} money={money} onAward={winners => onLive(settle(h, winners))} />
       </>
     );
   } else {
@@ -1223,6 +1197,34 @@ export function LiveTableView({
       )}
     </div>
   );
+}
+
+function ShowdownWinners({ h, contenders, money, onAward }: {
+  h: LiveHand; contenders: number[]; money: (n: number) => string; onAward: (winners: number[]) => void;
+}) {
+  const [winners, setWinners] = useState(() => winnersFromCards(h, h.seats.map((_, i) =>
+    i === heroSeat ? h.hero.filter((c): c is Card => !!c) : h.shown?.[i] ?? null,
+  )) ?? []);
+  return <>
+    <p className="dock-sub">Winner (pick several for a split pot):</p>
+    <div className="winner-grid">
+      {contenders.map((i) => (
+        <button
+          type="button"
+          key={i}
+          className={`pill wide ${winners.includes(i) ? "on" : ""}`}
+          aria-pressed={winners.includes(i)}
+          onClick={() => setWinners(winners.includes(i) ? winners.filter((w) => w !== i) : [...winners, i])}
+        >
+          {i === heroSeat ? "Me" : h.seats[i].name}
+          <small>{positionOf(h, i)}</small>
+        </button>
+      ))}
+    </div>
+    <button type="button" className="primary-button full-width big" disabled={!winners.length} onClick={() => onAward(winners)}>
+      {winners.length > 1 ? "Split" : "Award"} {money(pot(h))} <Crown size={16} />
+    </button>
+  </>;
 }
 
 function ShownEditor({ initial, used, onDone }: { initial: Card[]; used: Set<Card>; onDone: (c: Card[]) => void }) {
