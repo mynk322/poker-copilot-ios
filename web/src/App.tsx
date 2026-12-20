@@ -49,8 +49,15 @@ import { SavedHands } from './SavedHands';
 import { pruneSessionLinks } from './journal';
 import { DailyTrainer, SharedChallenge, ShareSpot } from "./SpotTrainer";
 import { readSpot } from "./spots";
+import { LeakDrillsCard, LeakDrillsPage } from "./LeakDrills";
+import {
+  LEAK_DRILLS_KEY,
+  readLeakDrillProgress,
+  writeLeakDrillProgress,
+} from "./leak-drills";
+import type { LeakDrillProgressMap } from "./leak-drills";
 
-type Page = "table" | "saved" | "learn" | "trainer" | "challenge";
+type Page = "table" | "saved" | "learn" | "trainer" | "challenge" | "drills";
 const CardEditor=lazy(()=>import("./entry").then(module=>({default:module.CardEditor})));
 const Setup=lazy(()=>import("./entry").then(module=>({default:module.Setup})));
 const PhotoEntry=lazy(()=>import("./entry").then(module=>({default:module.PhotoEntry})));
@@ -64,7 +71,7 @@ type Sheet =
   | { type: "spot"; table: TableState }
   | { type: "delete"; id:string }
   | null;
-const pageFromURL = (): Page => new URLSearchParams(location.search).get('spot') === '1' ? 'challenge' : ['table','saved','learn','trainer'].includes(location.hash.slice(1)) ? location.hash.slice(1) as Page : 'table';
+const pageFromURL = (): Page => new URLSearchParams(location.search).get('spot') === '1' ? 'challenge' : ['table','saved','learn','trainer','drills'].includes(location.hash.slice(1)) ? location.hash.slice(1) as Page : 'table';
 const percent = (n: number) => `${(n * 100).toFixed(1)}%`;
 const clone = <T,>(v: T): T => structuredClone(v);
 
@@ -349,7 +356,15 @@ const lessons = [
     sub: "a pot-sized idea",
   },
 ];
-function Playbook() {
+function Playbook({
+  hands,
+  leakProgress,
+  onOpenDrills,
+}: {
+  hands: SavedHand[];
+  leakProgress: LeakDrillProgressMap;
+  onOpenDrills: () => void;
+}) {
   return (
     <>
       <div className="page-title">
@@ -362,6 +377,11 @@ function Playbook() {
         </div>
         <BookOpen className="page-illustration" size={60} strokeWidth={0.7} />
       </div>
+      <LeakDrillsCard
+        hands={hands}
+        progress={leakProgress}
+        onOpen={onOpenDrills}
+      />
       <PreflopChart />
       <div className="lesson-grid">
         {lessons.map((l) => (
@@ -386,6 +406,9 @@ export default function App() {
   const [table, setTable] = useState(()=>normalizedTable(readTable()));
   const [hands, setHands] = useState(readHands);
   const [sessions, setSessions] = useState(readSessions);
+  const [leakProgress, setLeakProgress] = useState<LeakDrillProgressMap>(readLeakDrillProgress);
+  const [leakStorageError, setLeakStorageError] = useState(false);
+  const [drillOrigin, setDrillOrigin] = useState<"learn" | "saved">("learn");
   const [page, setPageState] = useState<Page>(pageFromURL);
   const [sharedSpot, setSharedSpot] = useState(() => readSpot(location.search));
   const [sheet, setSheetState] = useState<Sheet>(null);
@@ -432,10 +455,19 @@ export default function App() {
     const sync = (e: StorageEvent) => {
       if (e.key === "river.web.hands.v1" || e.key === null) setHands(readHands());
       if (e.key === "river.web.sessions.v1" || e.key === null) setSessions(readSessions());
+      if (e.key === LEAK_DRILLS_KEY || e.key === null) setLeakProgress(readLeakDrillProgress());
     };
     window.addEventListener("storage", sync);
     return () => window.removeEventListener("storage", sync);
   }, []);
+  const updateLeakProgress = (next: LeakDrillProgressMap) => {
+    setLeakProgress(next);
+    if (!writeLeakDrillProgress(next)) setLeakStorageError(true);
+  };
+  const openDrills = (origin: "learn" | "saved") => {
+    setDrillOrigin(origin);
+    setPage("drills");
+  };
   const changeHands = (edit: (latest: SavedHand[]) => SavedHand[]) => {
     const next = edit(readHands(hands));
     if (!persist("hands", next)) { setStorageError(true); return false; }
@@ -760,11 +792,22 @@ export default function App() {
               </div>
             )}
           </>
-        ) : page === 'trainer' ? <DailyTrainer onAdvisor={openSpotAdvisor}/> : page === 'challenge' && sharedSpot ? <SharedChallenge key={location.search} spot={sharedSpot} onAdvisor={openSpotAdvisor} onTrain={() => setPage('trainer')}/> : page === "saved" ? (
+        ) : page === 'trainer' ? <DailyTrainer onAdvisor={openSpotAdvisor}/> : page === 'drills' ? (
+          <LeakDrillsPage
+            hands={hands}
+            progress={leakProgress}
+            onProgress={updateLeakProgress}
+            storageError={leakStorageError}
+            backLabel={drillOrigin === "saved" ? "Back to Saved hands" : "Back to Playbook"}
+            onBack={() => setPage(drillOrigin)}
+          />
+        ) : page === 'challenge' && sharedSpot ? <SharedChallenge key={location.search} spot={sharedSpot} onAdvisor={openSpotAdvisor} onTrain={() => setPage('trainer')}/> : page === "saved" ? (
           <SavedHands
             hands={hands}
             sessions={sessions}
             currency={table.currency}
+            leakProgress={leakProgress}
+            onOpenDrills={() => openDrills("saved")}
             goTable={() => setPage("table")}
             onRestore={setConfirmHand}
             onDelete={setDeleteHand}
@@ -776,7 +819,11 @@ export default function App() {
             onDeleteSession={id => changeSessions(s => s.filter(x => x.id !== id))}
           />
         ) : (
-          <Playbook />
+          <Playbook
+            hands={hands}
+            leakProgress={leakProgress}
+            onOpenDrills={() => openDrills("learn")}
+          />
         )}
         <footer className="site-footer">
           <span>
