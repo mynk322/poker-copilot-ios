@@ -3,7 +3,7 @@ import { analyze } from "./engine";
 import { seeded } from "./spots";
 import { changePhotoStreet, visibleHandCards } from "./table-street";
 import { BOARD_COUNT, moveStreet, STREETS, tableError } from "./types";
-import type { TableState } from "./types";
+import type { StreetDecision, TableState } from "./types";
 import { whatIfSeed } from "./what-if";
 
 export interface ReplaySpot {
@@ -13,7 +13,7 @@ export interface ReplaySpot {
 
 export interface ReplayDraft {
   table: TableState;
-  earlierStreets: TableState[];
+  earlierStreets: StreetDecision[];
   estimated?: boolean;
 }
 
@@ -48,16 +48,25 @@ function hasReplayCards(table: TableState) {
   return cards.length === BOARD_COUNT[table.street] + 2 && new Set(cards).size === cards.length;
 }
 
-export function savedStreetSnapshots(table: TableState, earlierStreets: TableState[]) {
-  return earlierStreets.filter(snapshot => snapshot.street < table.street && hasReplayCards(snapshot));
+export function savedStreetSnapshots(table: TableState, earlierStreets: StreetDecision[]) {
+  return earlierStreets.filter(snapshot => snapshot.street < table.street && hasReplayCards(changePhotoStreet(table, snapshot.street)));
 }
 
-function recordStreet(earlierStreets: TableState[], table: TableState, invalidateLater = false) {
+export function streetDecision(table: TableState): StreetDecision {
+  const { street, pot, toCall, stack, minRaise, committed, aggressor, bettingConfirmed } = table;
+  return {
+    street, pot, toCall, stack, minRaise, committed, aggressor, bettingConfirmed,
+    players: table.players.map(({ id, stack, committed, range, active, preflop, action }) =>
+      ({ id, stack, committed, range, active, preflop, action })),
+  };
+}
+
+function recordStreet(earlierStreets: StreetDecision[], table: TableState, invalidateLater = false) {
   const kept = earlierStreets.filter(t => t.street < table.street || (!invalidateLater && t.street > table.street));
-  return [...kept, changePhotoStreet(table, table.street)].sort((a, b) => a.street - b.street);
+  return [...kept, streetDecision(table)].sort((a, b) => a.street - b.street);
 }
 
-export function loadReplayDraft(table: TableState, earlierStreets: TableState[], estimated = false): ReplayDraft {
+export function loadReplayDraft(table: TableState, earlierStreets: StreetDecision[], estimated = false): ReplayDraft {
   return {
     table,
     earlierStreets: estimated || earlierStreets.some(t => t.street === table.street)
@@ -66,24 +75,19 @@ export function loadReplayDraft(table: TableState, earlierStreets: TableState[],
   };
 }
 
-function recordedStreet(earlierStreets: TableState[], table: TableState, street: number, allowUnfinished = false) {
-  return [...earlierStreets].reverse().find(t => t.street === street && t.currency === table.currency &&
-    (allowUnfinished || hasReplayCards(t)) &&
-    t.hero.every((card, i) => card === table.hero[i] || (allowUnfinished && card === null)) &&
-    t.board.slice(0, BOARD_COUNT[street]).every((card, i) => card === table.board[i] || (allowUnfinished && card === null)));
-}
-
-function restoreStreet(recorded: TableState, next: TableState): TableState {
-  const { board, example, dealer, smallBlind, bigBlind } = next;
-  const sameSetup = dealer === recorded.dealer && smallBlind === recorded.smallBlind &&
-    bigBlind === recorded.bigBlind && next.players.length === recorded.players.length &&
-    next.players.every((p, i) => p.id === recorded.players[i].id);
+function restoreStreet(recorded: StreetDecision, next: TableState): TableState {
+  const { pot, toCall, stack, minRaise, committed, aggressor } = recorded;
   return {
-    ...recorded, hero: next.hero, board, example, dealer, smallBlind, bigBlind,
-    bettingConfirmed: sameSetup ? recorded.bettingConfirmed : false,
+    ...next, pot, toCall, stack, committed, aggressor,
+    minRaise: Math.max(minRaise, next.bigBlind),
+    bettingConfirmed: recorded.bettingConfirmed && next.players.length === recorded.players.length &&
+      next.players.every((p, i) => p.id === recorded.players[i].id),
     players: next.players.map(player => {
       const previous = recorded.players.find(p => p.id === player.id);
-      return previous ? { ...previous, name: player.name, style: player.style } : player;
+      return previous ? {
+        ...player, stack: previous.stack, committed: previous.committed, range: previous.range,
+        active: previous.active, preflop: previous.preflop, action: previous.action,
+      } : { ...player, range: undefined };
     }),
   };
 }
@@ -92,10 +96,10 @@ function withoutRanges(table: TableState): TableState {
   return { ...table, players: table.players.map(player => ({ ...player, range: undefined })) };
 }
 
-export function changeReplayStreet(table: TableState, earlierStreets: TableState[], street: number, estimated = false): ReplayDraft {
+export function changeReplayStreet(table: TableState, earlierStreets: StreetDecision[], street: number, estimated = false): ReplayDraft {
   if (street === table.street) return { table, earlierStreets, estimated };
   const next = moveStreet(table, street);
-  const recorded = recordedStreet(earlierStreets, table, street, true);
+  const recorded = earlierStreets.find(t => t.street === street);
   return {
     table: recorded ? restoreStreet(recorded, next) : street < table.street ? withoutRanges(next) : next,
     earlierStreets,
@@ -109,7 +113,7 @@ export function updateReplayDraft(draft: ReplayDraft, edit: TableState, submitte
   const moved = edit.street !== table.street;
   const changed = changedCards || (!moved && !sameBettingContext(table, edit));
   if (!submitted && !changed) return draft;
-  const recorded = moved && recordedStreet(earlierStreets, edit, edit.street, true);
+  const recorded = moved && earlierStreets.find(t => t.street === edit.street);
   const next = normalizedTable(recorded ? restoreStreet(recorded, edit) : edit);
   return {
     table: next,
@@ -118,13 +122,13 @@ export function updateReplayDraft(draft: ReplayDraft, edit: TableState, submitte
   };
 }
 
-export function replayTimeline(saved: TableState, earlierStreets: TableState[] = []): ReplaySpot[] {
+export function replayTimeline(saved: TableState, earlierStreets: StreetDecision[] = []): ReplaySpot[] {
   return STREETS.slice(0, saved.street + 1).map((_, street) => {
     const visible = changePhotoStreet(saved, street);
     if (street === saved.street) return { table: normalizedTable(visible), estimated: false };
 
-    const previous = recordedStreet(earlierStreets, saved, street);
-    const recorded = previous && normalizedTable({ ...previous, board: visible.board });
+    const previous = earlierStreets.find(t => t.street === street);
+    const recorded = previous && normalizedTable(restoreStreet(previous, visible));
     const estimate = normalizedTable(withoutRanges(visible));
     const usable = (table: TableState) => !tableError(table) && table.stack > 0 && (street === 0 || table.pot > 0);
     if (recorded && (usable(recorded) || !usable(estimate))) {

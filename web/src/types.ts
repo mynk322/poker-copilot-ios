@@ -84,11 +84,16 @@ export interface TableState {
   committed?: number;
   aggressor?: boolean;
 }
+export interface StreetDecision extends Pick<TableState,
+  "street" | "pot" | "toCall" | "stack" | "minRaise" | "committed" | "aggressor" | "bettingConfirmed"
+> {
+  players: Pick<Player, "id" | "stack" | "committed" | "range" | "active" | "preflop" | "action">[];
+}
 export interface SavedHand {
   id: string;
   date: string;
   table: TableState;
-  earlierStreets?: TableState[];
+  earlierStreets?: StreetDecision[];
   note: string;
   tags: string[];
   advice?: HandAdvice;

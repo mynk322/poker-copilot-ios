@@ -11,9 +11,11 @@ import type {
   PokerSession,
   ReviewAction,
   SavedHand,
+  StreetDecision,
   TableState,
 } from "./types";
 import { CURRENCIES, normalizeTags } from "./journal";
+import { streetDecision } from "./hand-replay";
 import type { ReplayDraft } from "./hand-replay";
 
 const isAmount = (n: unknown): n is number =>
@@ -80,12 +82,27 @@ export function validTable(value: unknown): value is TableState {
       typeof t.bettingConfirmed === "boolean")
   );
 }
-function readEarlierStreets(value: unknown, street: number): TableState[] {
+function readEarlierStreets(value: unknown, street: number): StreetDecision[] {
   return readStreetSnapshots(value).filter(t => t.street < street).slice(-3);
 }
 
-function readStreetSnapshots(value: unknown): TableState[] {
-  return Array.isArray(value) ? value.filter(validTable) : [];
+function readStreetSnapshots(value: unknown): StreetDecision[] {
+  if (!Array.isArray(value)) return [];
+  return value.flatMap((entry: unknown) => {
+    if (validTable(entry)) return [streetDecision(entry)];
+    if (!entry || typeof entry !== "object") return [];
+    const snapshot = entry as StreetDecision;
+    if (![snapshot.pot, snapshot.toCall, snapshot.stack, snapshot.minRaise].every(isAmount) ||
+      !Array.isArray(snapshot.players) ||
+      !snapshot.players.every(p => p && typeof p === "object")) return [];
+    const candidate = {
+      ...exampleTable(),
+      ...snapshot,
+      players: snapshot.players.map(p => ({ ...p, name: "Opponent", style: "Unknown" })),
+      dealer: 0,
+    };
+    return validTable(candidate) ? [streetDecision(candidate)] : [];
+  });
 }
 
 export function readTableDraft(): ReplayDraft {
