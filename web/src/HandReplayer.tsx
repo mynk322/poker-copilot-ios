@@ -143,7 +143,10 @@ export function HandReplayer({ hand }: { hand: SavedHand }) {
         onClick={() => setExploring(!exploring)}>
         <SlidersHorizontal size={16} aria-hidden="true" /> {exploring ? "Close What if?" : "What if?"}
       </button>
-      {canShare ? <ShareSpot key={street} table={table} linkOnly /> : <p>Share Spot needs a playable decision.</p>}
+      {canShare ? <>
+        <ShareSpot key={street} table={table} linkOnly />
+        <ShareSpot key={`challenge-${street}`} table={table} hand={hand} linkOnly />
+      </> : <p>Sharing needs a playable decision.</p>}
     </div>
     <p className="replay-caveat">Continue EV estimates a call or check followed by showdown with no future betting. Swings compare adjacent streets, not money won or lost.</p>
     <div id={`${id}-explorer`} ref={explorer} tabIndex={-1} hidden={!exploring} className="replay-explorer">

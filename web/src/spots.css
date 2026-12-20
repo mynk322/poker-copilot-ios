@@ -1,5 +1,16 @@
 .page-trainer,.page-challenge{min-height:calc(100vh - 91px)}
-.drill-progress,.trainer-complete,.challenge-insight{scroll-margin-top:16px}
+.drill-progress,.trainer-complete,.challenge-insight,.spot-explorer{scroll-margin-top:16px}
+.spot-explorer{grid-column:1/-1;min-width:0}
+.beat-my-spot-result{padding:20px;border:1px solid var(--border);border-radius:16px;background:var(--surface);margin-bottom:28px}
+.beat-my-spot-result h3{font:clamp(27px,3vw,35px)/1.08 var(--serif);margin:8px 0 14px}
+.beat-my-spot-result dl{margin:0 0 16px;font-size:12px}
+.beat-my-spot-result dl>div{display:flex;align-items:baseline;justify-content:space-between;gap:12px;padding:9px 0;border-top:1px solid var(--border)}
+.beat-my-spot-result dt,.beat-my-spot-result>p:not(.eyebrow){color:var(--text-muted)}
+.beat-my-spot-result dd{margin:0;text-align:right;font-weight:600;overflow-wrap:anywhere}
+.beat-my-spot-result>p:not(.eyebrow){font-size:11px;line-height:1.6;margin-bottom:12px}
+.beat-my-spot-action{text-transform:capitalize}
+.beat-my-spot-actions{display:flex;align-items:center;flex-wrap:wrap;gap:10px}
+.beat-my-spot-actions>a{text-decoration:none}
 .drill-progress:focus-visible,.trainer-complete:focus-visible,.challenge-insight:focus-visible{outline:2px solid var(--gold);outline-offset:4px}
 .trainer-date{font-size:11px;color:var(--text-muted)}
 .trainer-stats{display:grid;grid-template-columns:repeat(3,1fr);background:#edeedfa6;border:1px solid var(--border);border-radius:16px;margin:8px 0 30px;padding:20px 8px}

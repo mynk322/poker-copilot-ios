@@ -5,7 +5,7 @@ import { changeReplayStreet, loadReplayDraft, replayTimeline, restoreSavedDraft,
 import type { ReplayResult } from "./hand-replay";
 import type { ReplayDraft } from "./replay-draft";
 import { bettingLimits, normalizedTable, repositionTable } from "./betting";
-import { readSpot, spotURL } from "./spots";
+import { readSpot, savedChallengeURL, spotURL } from "./spots";
 import { migrateHand, persist, readTableDraft } from "./storage";
 import { BOARD_COUNT, exampleTable, moveStreet } from "./types";
 import type { TableState } from "./types";
@@ -519,6 +519,20 @@ test("each street feeds an exact canonical Share Spot link and a sanitized What-
     assert.equal(whatIf.pot, table.pot);
     assert.equal(whatIf.toCall, table.toCall);
   }
+});
+
+test("Beat My Spot never shares future cards or a different street’s actual play", () => {
+  const hand = { id: "challenge", date: "2026-12-20", note: "", tags: [], table: river,
+    actualAction: "Raise" as const, actualAmount: 42 };
+  for (const { table } of replayTimeline(river, [flop])) {
+    const url = new URL(savedChallengeURL(hand, { ...table, board: river.board }));
+    const visible = river.board.slice(0, BOARD_COUNT[table.street]);
+    assert.equal(url.searchParams.get("board") ?? "", visible.join(""));
+    assert.deepEqual(readSpot(url.search)?.table?.board, [...visible, ...Array(5 - visible.length).fill(null)]);
+    assert.deepEqual(readSpot(url.search)?.challenge,
+      table.street === river.street ? { actual: { action: "raise", amount: 42 } } : {});
+  }
+  assert.equal(savedChallengeURL(hand), savedChallengeURL(hand, hand.table));
 });
 
 test("River analyzes each available street deterministically and preserves unknown reads as unavailable", () => {

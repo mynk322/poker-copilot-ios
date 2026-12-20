@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { analyze } from './engine';
 import { exampleTable, money } from './types';
-import { assumeMissingRiverBettingRanges, compareChoices, dailySpots, localDay, previousDay, readSpot, readTrainer, recommendedChoice, seeded, spotSeed, spotURL, trainerStats, writeTrainer, TRAINER_KEY } from './spots';
+import { assumeMissingRiverBettingRanges, challengeURL, compareChoices, dailySpots, headToHead, localDay, previousDay, readSpot, readTrainer, recommendedChoice, revealSpot, seeded, spotSeed, spotURL, trainerStats, writeTrainer, TRAINER_KEY } from './spots';
 import { validTable } from './storage';
 import { normalizedTable } from './betting';
 
@@ -23,6 +23,39 @@ test('shared spots default to the public River URL at the site root', () => {
   const url = new URL(spotURL(spot.table));
   assert.equal(url.origin + url.pathname, 'https://river.mynk322.in/');
   for (const [name, value] of new URLSearchParams(core)) assert.equal(url.searchParams.get(name), value);
+});
+test('Beat My Spot extends the public spot contract without affecting ordinary links', () => {
+  const base = readSpot(core)!.table!;
+  for (const actual of [{ action: 'fold' }, { action: 'check' }, { action: 'call', amount: 8 }, { action: 'raise', amount: 24.25 }] as const) {
+    const url = new URL(challengeURL(base, actual));
+    assert.equal(url.origin + url.pathname, 'https://river.mynk322.in/');
+    for (const [key, value] of new URL(spotURL(base)).searchParams) assert.equal(url.searchParams.get(key), value);
+    assert.equal(url.searchParams.get('challenge'), '1');
+    assert.equal(url.searchParams.get('actual'), actual.action);
+    assert.equal(readSpot(url.search)?.challenge?.actual?.amount, 'amount' in actual ? actual.amount : undefined);
+    assert.deepEqual(readSpot(url.search)?.challenge, { actual });
+  }
+  assert.deepEqual(readSpot(new URL(challengeURL(base)).search)?.challenge, {});
+  assert.equal(readSpot(`${core}&actual=raise&actualAmt=10`)?.challenge, undefined);
+  for (const bad of ['&actual=bet', '&actualAmt=8', '&actual=raise&actualAmt=-1', '&actual=raise&actualAmt=NaN'])
+    assert.ok(readSpot(`${core}&challenge=1${bad}`)?.error, bad);
+});
+
+test('challenge reveal exposes neither EV nor sender play without a choice', () => {
+  const spot = readSpot(`${core}&challenge=1&actual=call&actualAmt=8`)!;
+  assert.ok(spot.table);
+  const analysis = { ...analyze(spot.table, 200, seeded(42)), action: 'Call' as const, callEV: 10 };
+  const data = { analysis, choices: compareChoices(spot.table, analysis) };
+  assert.equal(revealSpot(undefined, data, spot.challenge), null);
+  assert.equal(revealSpot('Fold', null, spot.challenge), null);
+  const reveal = revealSpot('Fold', data, spot.challenge);
+  assert.ok(reveal);
+  assert.equal(reveal.analysis.callEV, 10);
+  assert.deepEqual(headToHead(spot.table, reveal), {
+    verdict: 'trailed', riverDelta: -10, actual: { action: 'call', amount: 8 },
+  });
+  assert.equal(headToHead(spot.table, { ...reveal, choice: 'Call' }).verdict, 'matched');
+  assert.equal(headToHead(spot.table, { ...reveal, choice: 'Call', challenge: { actual: { action: 'fold' } } }).verdict, 'beat');
 });
 test('CAD and AUD links shared from iPhone retain the original currency', () => {
   for (const currency of ['CAD', 'AUD']) {
