@@ -13,3 +13,5 @@ swiftc -parse-as-library -I "$test_dir" -L "$test_dir" -lPokerEngine PokerCopilo
 DYLD_LIBRARY_PATH="$test_dir" "$test_dir/bridge-tests"
 swiftc -O -parse-as-library -I "$test_dir" -L "$test_dir" -lPokerEngine PokerCopilot/Models/DailyTrainer.swift Tests/TrainerRegression.swift -o "$test_dir/trainer-tests"
 DYLD_LIBRARY_PATH="$test_dir" "$test_dir/trainer-tests"
+swiftc -O -parse-as-library -I "$test_dir" -L "$test_dir" -lPokerEngine PokerCopilot/Models/*.swift Tests/LeakDrillsRegression.swift -o "$test_dir/leak-drill-tests"
+DYLD_LIBRARY_PATH="$test_dir" "$test_dir/leak-drill-tests"

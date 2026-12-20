@@ -92,6 +92,24 @@ struct SavedHandDetailView: View {
                             Text("River’s heuristic suggestion is a study prompt, not a solver verdict. Action differences do not measure money lost.")
                                 .font(.caption2).foregroundStyle(Palette.muted)
                         }.padding(20).background(.white, in: RoundedRectangle(cornerRadius: 22))
+                        NavigationLink {
+                            WhatIfExplorerView(table: hand.table)
+                        } label: {
+                            PaperPanel {
+                                HStack(spacing: 14) {
+                                    Image(systemName: "slider.horizontal.3")
+                                        .font(.title3).foregroundStyle(Palette.green)
+                                        .padding(12).background(Palette.gold.opacity(0.25), in: Circle())
+                                    VStack(alignment: .leading, spacing: 4) {
+                                        Text("What if?").font(.system(.title2, design: .serif)).foregroundStyle(Palette.green)
+                                        Text("Explore different ranges and sizing without changing this hand.")
+                                            .font(.subheadline).foregroundStyle(Palette.muted)
+                                    }
+                                    Spacer()
+                                    Image(systemName: "chevron.right").font(.caption.weight(.semibold)).foregroundStyle(Palette.green)
+                                }
+                            }
+                        }.buttonStyle(.plain)
                         Text("Ask “What would you do?” with a hand card and a link to play this spot. Session results and player names stay private.")
                             .font(.caption).foregroundStyle(Palette.muted).lineSpacing(3)
                         Button("Restore to table", systemImage: "arrow.up.left") { restoring = true }

@@ -31,13 +31,26 @@ Shared challenges link to `https://mynk322.github.io/poker-copilot-ios/`. In the
 - Transactional card editor that prevents duplicates, retains existing cards on cancel, and handles streets explicitly.
 - Quick per-hand pot/call/stack entry, configurable blinds, full legal minimum raise-to, opponent stacks (0 = all-in), committed chips, action history and currency. Advice is provisional until betting context is confirmed.
 - Exact five-to-seven-card hand ranking with a 4,500-deal Monte Carlo equity estimate in a cancellable Web Worker. Style priors bias starting ranges; recommendations and value sizing are explicitly heuristics, not GTO solutions.
-- Browser-local table persistence and a 100-hand library with study notes, search, restore, and deletion.
+- Browser-local table persistence and a 100-hand library with study notes, tags, combined search/filters, saved advice and actual-play reviews, restore, and deletion.
+- Session P&L journal with exact decimal amounts, same-currency hand links, action comparisons, and top study focus; performance breakdowns by position, street, and starting-hand type.
 - Back/Forward-aware views and dialogs, keyboard suit tabs, announced advice, reconnect retry, and compact sticky phone advice/New hand controls. Moving streets resets betting inputs but preserves later cards for review; tapping the active street is a no-op.
 - Private table-photo import. River looks for a lower hero pair and a separate board row, fills only clear reads, and shows uncertain identities and seat estimates for review. Every card and the player count must be reviewed before applying. Screenshots with upright, distinct card faces work best. In live photos, visible people are not necessarily the occupied players, and tiny, tilted, covered, or blurred cards may be missed. Photos are never uploaded or saved to the hand library. JPEG, PNG, and WebP up to 15 MB are accepted; HEIC needs conversion.
 - Locally bundled fonts, recognition weights, OCR language data, and WebAssembly. No API key, account, or external runtime service is required.
 - Home-screen manifest and PNG icons. No service worker is registered (Devin’s authenticated app proxy does not support them).
 
 ## Assumptions and limits
+
+### Saved hands, tags & session journal
+
+Open **Saved hands → Tags & record play** to add quick tags (3-Bet Pot, Bluff, Value, Cooler, Mistake) or a custom label up to 32 characters. Tags ignore case/accents when deduplicating and collapse whitespace. Save review commits tag and actual-play changes together; Cancel discards them. A blank actual action clears the recorded play. Optional Raise amounts mean the total raise-to; other amounts are incremental.
+
+Search combines every term with **Filters → Tag, Position, Street**. Card queries accept `As Qs`, `AsQs`, `A♠`, `10s`, and `Ace of spades`; only hero cards and the saved street’s visible board can match. Notes and hand types remain searchable. Clearing filters restores the full library. A filtered delete removes only that hand and its session links.
+
+**Log session** records a local date, optional name, stakes, currency, total buy-in (including rebuys), cash-out, and linked hands. Amounts accept a dot or comma decimal separator, up to two decimal places and 1,000,000,000 per amount; buy-in must be positive and cash-out can be zero. Integer minor units keep net P&L exact. Different currencies are never added together; only same-currency hands can be linked, and switching a session’s currency clears its selection. Sessions can be edited or deleted without deleting saved hands.
+
+New hands saved after a completed, confirmed table analysis snapshot River’s advice; provisional, loading, unavailable, and legacy reviews deliberately have no saved advice. Record actual play to compare actions and optional amounts against that snapshot. Top study focus counts the most frequent suggested action among differences, not estimated profit lost. Performance & leak breakdown shows advice-match and action-difference rates by position, street, and pocket pair/suited/offsuit hand type. Counts and rates follow the current hand filters; all-session P&L stays explicitly unfiltered. Only hands with both advice and an actual action enter rates, and no reviews display a dash, not 0%. Matches compare actions, not sizing. A difference is a study prompt, not proof of a mistake, and advice matches do not guarantee wins.
+
+All data stays in this browser/origin. Existing `river.web.hands.v1` libraries migrate additively on read with empty tags/notes where absent, retaining IDs, dates, table state, advice and actual play; edits persist the normalized shape under the same key. Sessions use `river.web.sessions.v1` with `buyInCents`, `cashOutCents`, and local `handIDs`. Storage errors are surfaced rather than showing a successful save. Tabs refresh their libraries on storage changes. No tags, session results, or actual-play data enter shared challenges. Clearing site data removes both stores.
 
 ### Preflop lab & position coach
 

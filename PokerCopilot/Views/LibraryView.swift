@@ -421,6 +421,7 @@ struct LearnView: View {
                     Text("Know your edge.").font(.system(size: 34, design: .serif))
                     PreflopChartCard()
                     DailyTrainerCard()
+                    LeakDrillsCard()
                     PaperPanel {
                         VStack(alignment: .leading, spacing: 12) {
                             Label("Pot odds, simply", systemImage: "chart.pie").font(.headline).foregroundStyle(Palette.green)
