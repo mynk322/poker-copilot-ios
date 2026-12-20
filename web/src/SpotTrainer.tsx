@@ -82,7 +82,7 @@ function Challenge({ table: originalTable, choice, onChoose, onAdvisor, next, su
   const needsRiverRanges = canAssumeRiverRanges(table, error);
   const canChoose = canChooseSpot(table, !!data, error, !!challenge);
   const buttons = data?.choices || compareChoices(table, { equity: 0, callEV: 0, action: 'Call', amount: 0 } as Analysis);
-  const selected = choice && data?.choices.find(c => c.choice === choice);
+  const selected = choice && buttons.find(c => c.choice === choice);
   const best = data && recommendedChoice(table, data.analysis);
   const feedback = useRef<HTMLElement>(null);
   const rangeError = useRef<HTMLDivElement>(null);
@@ -112,8 +112,7 @@ function Challenge({ table: originalTable, choice, onChoose, onAdvisor, next, su
       {!challenge && <ShareSpot table={table} />}
     </section>
     <aside ref={feedback} tabIndex={-1} aria-label="River’s feedback" className={`challenge-insight ${choice ? 'revealed' : ''}`} aria-live="polite">
-      {reveal ? <>
-        {comparison && <section className="beat-my-spot-result" aria-label="Head-to-head comparison">
+      {comparison && <section className="beat-my-spot-result" aria-label="Head-to-head comparison">
           <p className="eyebrow">HEAD TO HEAD</p>
           <h3>{comparison.verdict ? `You ${comparison.verdict} their play` : comparison.actual ? 'Your plays, side by side' : 'A spot to compare with River'}</h3>
           <dl>
@@ -122,7 +121,7 @@ function Challenge({ table: originalTable, choice, onChoose, onAdvisor, next, su
               <span className="beat-my-spot-action">{comparison.actual.action === 'raise' && table.toCall === 0 ? 'bet' : comparison.actual.action}</span>
               {comparison.actual.amount !== undefined && ` · ${money(table, comparison.actual.amount)}${comparison.actual.action === 'raise' && table.toCall > 0 ? ' total' : ''}`}
             </> : 'Not recorded'}</dd></div>
-            <div><dt>Your EV vs River</dt><dd>{comparison.riverDelta === null ? 'Not modeled' : ev(comparison.riverDelta)}</dd></div>
+            <div><dt>Your EV vs River</dt><dd>{!reveal?.data ? 'Unavailable' : comparison.riverDelta === null ? 'Not modeled' : ev(comparison.riverDelta)}</dd></div>
           </dl>
           {comparison.actual && !comparison.verdict && <p>There isn’t enough information to compare these plays by EV.</p>}
           <div className="beat-my-spot-actions">
@@ -134,23 +133,24 @@ function Challenge({ table: originalTable, choice, onChoose, onAdvisor, next, su
             }}>Explore What if? <ArrowRight size={15}/></a>
             <button className="text-button" onClick={onTrain}><Target size={15}/> Daily Trainer</button>
           </div>
-        </section>}
+      </section>}
+      {reveal?.data ? <>
         <p className="eyebrow">{choice === best ? 'A GOOD READ.' : 'A CHANCE TO SHARPEN YOUR READ.'}</p>
-        <h2>River would <em>{reveal.analysis.action.toLowerCase()}.</em></h2>
-        {reveal.analysis.amount > 0 && <p className="reveal-size">{money(table, reveal.analysis.amount)} {best === 'Raise' ? 'additional chips' : 'to continue'}</p>}
-        <p className="reveal-reason">{reveal.analysis.reason}</p>
+        <h2>River would <em>{reveal.data.analysis.action.toLowerCase()}.</em></h2>
+        {reveal.data.analysis.amount > 0 && <p className="reveal-size">{money(table, reveal.data.analysis.amount)} {best === 'Raise' ? 'additional chips' : 'to continue'}</p>}
+        <p className="reveal-reason">{reveal.data.analysis.reason}</p>
         <div className="ev-heading"><strong>Compare the plays</strong><span>Estimated EV</span></div>
-        <div className="ev-comparison">{reveal.choices.map(c => <div key={c.choice} className={best === c.choice ? 'river-choice' : ''}><span>{c.label}{choice === c.choice && <small>YOUR PICK</small>}{best === c.choice && <small>RIVER’S PICK</small>}</span><strong>{!c.available ? 'Not available' : c.ev === null ? 'Not modeled' : ev(c.ev)}</strong></div>)}</div>
-        <p className="help-text">Your pick: {selected?.label}. Equity {(reveal.analysis.equity * 100).toFixed(1)}% · Call needs {(reveal.analysis.required * 100).toFixed(1)}%.</p>
+        <div className="ev-comparison">{reveal.data.choices.map(c => <div key={c.choice} className={best === c.choice ? 'river-choice' : ''}><span>{c.label}{choice === c.choice && <small>YOUR PICK</small>}{best === c.choice && <small>RIVER’S PICK</small>}</span><strong>{!c.available ? 'Not available' : c.ev === null ? 'Not modeled' : ev(c.ev)}</strong></div>)}</div>
+        <p className="help-text">Your pick: {selected?.label}. Equity {(reveal.data.analysis.equity * 100).toFixed(1)}% · Call needs {(reveal.data.analysis.required * 100).toFixed(1)}%.</p>
         <p className="ev-caveat">EV is a showdown-only estimate from this decision; past chips are sunk. Raise EV assumes every active opponent calls at the same equity, with no fold equity or future bets. Missing bettor commitments and unequal all-ins are not modeled. River’s heuristic pick need not maximize these simplified numbers.</p>
         {next && <button className="primary-button next-spot" onClick={next}>Next hand <ArrowRight size={17} /></button>}
-      </> : <>
+      </> : !comparison && <>
         <div className="insight-mark"><Target size={29} strokeWidth={1.3} /></div><p className="eyebrow">A LITTLE PRACTICE. A BETTER INSTINCT.</p><h2>Good decisions<br/>start with <em>you.</em></h2><p>Read the board. Consider the price. Make your play before seeing River’s take.</p><div className="insight-rule"/><p className="muted">No timer. No pressure.<br/>Just one thoughtful hand at a time.</p>
       </>}
       <p className="spot-assumptions">{spotAssumptions(table)}</p>
       {(!challenge || choice) && <button className="text-button advisor-link" onClick={() => onAdvisor(table)}>Open spot in full table advisor <ArrowUpRight size={16}/></button>}
     </aside>
-    {explore && (challenge ? reveal : choice) && <div id={explorerId} tabIndex={-1} className="spot-explorer"><WhatIfExplorer table={table} /></div>}
+    {explore && reveal && <div id={explorerId} tabIndex={-1} className="spot-explorer"><WhatIfExplorer table={table} /></div>}
   </div>;
 }
 

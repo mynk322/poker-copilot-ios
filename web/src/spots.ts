@@ -201,16 +201,18 @@ export function compareChoices(input: TableState, a: Analysis, raiseTo?: number)
 
 export function revealSpot(choice: Choice | undefined, data: { analysis: Analysis; choices: ChoiceEV[] } | null,
   challenge?: BeatMySpot) {
-  return choice && data ? { ...data, choice, challenge } : null;
+  return choice ? { choice, data, challenge } : null;
 }
 
 export function headToHead(input: TableState, reveal: NonNullable<ReturnType<typeof revealSpot>>) {
+  const { data, choice, challenge } = reveal;
+  const actual = challenge?.actual;
+  if (!data) return { verdict: null, riverDelta: null, actual };
   const table = normalizedTable(input);
-  const { analysis, choices, choice, challenge } = reveal;
+  const { analysis, choices } = data;
   const value = (pick?: ChoiceEV) => pick?.available ? pick.ev : null;
   const yours = value(choices.find(c => c.choice === choice));
   const river = value(choices.find(c => c.choice === recommendedChoice(table, analysis)));
-  const actual = challenge?.actual;
   let theirs: number | null = null;
   if (actual?.action === 'fold') theirs = 0;
   if (actual?.action === 'check' && table.toCall === 0) theirs = analysis.callEV;

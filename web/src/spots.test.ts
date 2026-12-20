@@ -48,10 +48,12 @@ test('challenge reveal exposes neither EV nor sender play without a choice', () 
   const analysis = { ...analyze(spot.table, 200, seeded(42)), action: 'Call' as const, callEV: 10 };
   const data = { analysis, choices: compareChoices(spot.table, analysis) };
   assert.equal(revealSpot(undefined, data, spot.challenge), null);
-  assert.equal(revealSpot('Fold', null, spot.challenge), null);
+  assert.deepEqual(headToHead(spot.table, revealSpot('Fold', null, spot.challenge)!), {
+    verdict: null, riverDelta: null, actual: { action: 'call', amount: 8 },
+  });
   const reveal = revealSpot('Fold', data, spot.challenge);
   assert.ok(reveal);
-  assert.equal(reveal.analysis.callEV, 10);
+  assert.equal(reveal.data?.analysis.callEV, 10);
   assert.deepEqual(headToHead(spot.table, reveal), {
     verdict: 'trailed', riverDelta: -10, actual: { action: 'call', amount: 8 },
   });
@@ -74,6 +76,9 @@ test('a missing squeeze range lets the challenger pick before opening betting co
     return true;
   });
   assert.equal(revealSpot(undefined, null, spot.challenge), null);
+  assert.deepEqual(headToHead(table, revealSpot('Call', null, spot.challenge)!), {
+    verdict: null, riverDelta: null, actual: { action: 'fold' },
+  });
 });
 test('CAD and AUD links shared from iPhone retain the original currency', () => {
   for (const currency of ['CAD', 'AUD']) {
