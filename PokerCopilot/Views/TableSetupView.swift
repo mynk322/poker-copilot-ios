@@ -81,6 +81,11 @@ struct PlayerEditorView: View {
     @Environment(\.dismiss) private var dismiss
     let index: Int
     @State private var draft = TablePlayer(name: "Player")
+
+    private var note: Binding<String> {
+        Binding(get: { draft.note ?? "" }, set: { draft.note = String($0.prefix(120)) })
+    }
+
     var body: some View {
         NavigationStack {
             Form {
@@ -107,19 +112,27 @@ struct PlayerEditorView: View {
                     }
                 } header: { Text("Actions before your decision") } footer: { Text("Known actions refine the estimated range. Street investment includes posted blinds; leave 0 when unknown. A remaining stack of 0 means all-in while still in the hand.") }
                 Section {
-                    ForEach(PlayerStyle.allCases) { style in
-                        Button { draft.style = style } label: {
-                            HStack {
-                                VStack(alignment: .leading, spacing: 4) {
-                                    Text(style.rawValue).foregroundStyle(Palette.ink)
-                                    Text(style.detail).font(.caption).foregroundStyle(Palette.muted)
-                                }
-                                Spacer()
-                                Image(systemName: draft.style == style ? "checkmark.circle.fill" : "circle").foregroundStyle(draft.style == style ? Palette.green : Palette.line)
-                            }.padding(.vertical, 3)
+                    LazyVGrid(columns: [GridItem(.adaptive(minimum: 128), spacing: 8)], spacing: 8) {
+                        ForEach(PlayerStyle.allCases) { style in
+                            let selected = draft.style == style
+                            Button { draft.style = style } label: {
+                                Text(style.rawValue)
+                                    .font(.subheadline.weight(.semibold))
+                                    .multilineTextAlignment(.center)
+                                    .padding(.horizontal, 6).padding(.vertical, 8)
+                                    .frame(maxWidth: .infinity, minHeight: 44)
+                                    .foregroundStyle(selected ? .white : Palette.green)
+                                    .background(selected ? Palette.green : Palette.green.opacity(0.08), in: Capsule())
+                            }
+                            .buttonStyle(.plain)
+                            .accessibilityAddTraits(selected ? .isSelected : [])
                         }
                     }
-                } header: { Text("Playing experience & style") } footer: { Text("A starting assumption, not a certainty. Update it as you learn more about this player.") }
+                    Text(draft.style.detail).font(.caption).foregroundStyle(Palette.muted)
+                } header: { Text("Opponent tendency") }
+                Section("Seat note") {
+                    TextField("Quick read (e.g. folds to 3-bets)", text: note)
+                }
             }.scrollContentBackground(.hidden).background(Palette.canvas)
                 .navigationTitle("Edit player").navigationBarTitleDisplayMode(.inline)
                 .toolbar {
@@ -128,6 +141,8 @@ struct PlayerEditorView: View {
                         Button("Save") {
                             guard store.table.players.indices.contains(index) else { dismiss(); return }
                             draft.name = draft.name.trimmingCharacters(in: .whitespacesAndNewlines)
+                            let trimmedNote = draft.note?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+                            draft.note = trimmedNote.isEmpty ? nil : trimmedNote
                             store.updateTable {
                                 $0.players[index] = draft
                                 $0.isExample = false

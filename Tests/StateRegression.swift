@@ -8,6 +8,21 @@ struct StateRegression {
         let suite = "River.StateRegression.\(UUID().uuidString)"
         let defaults = UserDefaults(suiteName: suite)!
         defer { defaults.removePersistentDomain(forName: suite) }
+        let decoder = JSONDecoder()
+        let styleAliases: [(String, PlayerStyle)] = [
+            ("Tight", .nit), ("Regular", .tag), ("Aggressive", .lag), ("Recreational", .callingStation),
+            ("rock", .nit), ("tightAggressive", .tag), ("looseAggressive", .lag), ("callingStation", .callingStation),
+            ("maniac", .maniac), ("unknown", .unknown), ("Unrecognized", .unknown)
+        ] + PlayerStyle.allCases.map { ($0.rawValue, $0) }
+        for (label, expected) in styleAliases {
+            let style = try! decoder.decode(PlayerStyle.self, from: JSONEncoder().encode(label))
+            precondition(style == expected)
+        }
+        let legacySeat = Data(#"{"id":"00A17532-7652-4652-BCBC-9FBD616773F1","name":"Legacy","style":"Tight","stack":149,"isInHand":true}"#.utf8)
+        var decodedSeat = try! decoder.decode(TablePlayer.self, from: legacySeat)
+        precondition(decodedSeat.style == .nit && decodedSeat.note == nil)
+        decodedSeat.note = "Folds to 3-bets"
+        precondition((try! decoder.decode(TablePlayer.self, from: JSONEncoder().encode(decodedSeat))) == decodedSeat)
         let store = TableStore(defaults: defaults)
         store.table.heroCommitted = 20
         store.table.toCall = 8
@@ -40,7 +55,8 @@ struct StateRegression {
         store.table.smallBlind = 2
         store.table.bigBlind = 4
         store.table.dealerSeat = 1
-        store.table.players[0].style = .tight
+        store.table.players[0].style = .nit
+        store.table.players[0].note = "Folds to 3-bets"
         store.table.players[0].stack = 149
         store.setPlayerCount(7)
         store.table.players[5].isInHand = false
@@ -53,7 +69,7 @@ struct StateRegression {
         precondition(store.table.toCall == 8, "Revisiting a recorded flop must restore its call amount")
         precondition(store.table.smallBlind == 2 && store.table.bigBlind == 4 && store.table.dealerSeat == 1,
                      "Rewinding must not undo later blind and dealer corrections")
-        precondition(store.table.players[0].style == .tight && store.table.players[0].stack == 149 &&
+        precondition(store.table.players[0].style == .nit && store.table.players[0].note == "Folds to 3-bets" && store.table.players[0].stack == 149 &&
                      store.table.players.last == addedPlayer, "Rewinding must preserve profile and lineup corrections")
         precondition(store.table.pot == 24 && store.table.heroCommitted == 20 && store.table.heroStack == 172)
         precondition(store.table.players[0].streetAction == "bet" && store.table.players[0].committed == 28)
@@ -97,6 +113,7 @@ struct StateRegression {
         precondition(store.table.hero.allSatisfy { $0 == nil } && store.table.board.allSatisfy { $0 == nil })
         precondition(store.table.pot == 0 && store.table.toCall == 0 && store.table.street == .preflop)
         precondition(store.table.players.map(\.id) == players && store.table.players.allSatisfy(\.isInHand))
+        precondition(store.table.players[0].style == .nit && store.table.players[0].note == "Folds to 3-bets")
         store.table.players[0].stack = 0
         store.newHand()
         precondition(!store.table.players[0].isInHand, "Busted seats must sit out the next hand until their stack is replenished")
