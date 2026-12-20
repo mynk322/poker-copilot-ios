@@ -44,7 +44,8 @@ import { EditorBoundary, Modal, ModalOpener, PlayingCard } from "./components";
 import { HandRankingsGuide } from "./HandRankings";
 import { PreflopChart } from "./PreflopChart";
 import { persist, readHands, readSessions, readTableDraft } from "./storage";
-import { changeReplayStreet, loadReplayDraft, savedStreetSnapshots, updateReplayDraft } from "./hand-replay";
+import { changeReplayStreet, loadReplayDraft, restoreSavedDraft, savedReplayContext, updateReplayDraft } from "./replay-draft";
+import type { ReplayEdit } from "./replay-draft";
 import { SavedHands } from './SavedHands';
 import { pruneSessionLinks } from './journal';
 import { DailyTrainer, SharedChallenge, ShareSpot } from "./SpotTrainer";
@@ -408,7 +409,7 @@ function Playbook({
 export default function App() {
   const [{ table, earlierStreets, estimated }, setDraft] = useState(() => {
     const draft = readTableDraft();
-    return loadReplayDraft(normalizedTable(draft.table), draft.earlierStreets, draft.estimated);
+    return loadReplayDraft(draft.table, draft.earlierStreets, draft.estimated);
   });
   const [hands, setHands] = useState(readHands);
   const [sessions, setSessions] = useState(readSessions);
@@ -528,14 +529,14 @@ export default function App() {
     worker.postMessage({ id, table });
     return () => worker.terminate();
   }, [table, error, analysisEpoch, page]);
-  const update = (t: TableState, operation: Parameters<typeof updateReplayDraft>[2]) =>
+  const update = (t: TableState, operation: ReplayEdit) =>
     setDraft(draft => updateReplayDraft(draft, t, operation));
   const openSpotAdvisor = (t: TableState) => {
     setSheet({ type: 'spot', table: t });
   };
   const changeStreet = (street: number) => {
     if (street === table.street) return;
-    setDraft(draft => changeReplayStreet(draft.table, draft.earlierStreets, street, draft.estimated));
+    setDraft(draft => changeReplayStreet(draft, street));
     setToast("Street changed. Review the pot, remaining stacks, and wagers.");
   };
   const openCards = (hero: boolean, index: number) =>
@@ -555,8 +556,7 @@ export default function App() {
           id: localId(),
           date: new Date().toISOString(),
           table: clone(table),
-          earlierStreets: clone(savedStreetSnapshots(table, earlierStreets)),
-          streetConfirmed: earlierStreets.some(snapshot => snapshot.street === table.street && snapshot.bettingConfirmed),
+          ...clone(savedReplayContext({ table, earlierStreets })),
           note: "",
           tags: [],
           advice: result && !loading && !provisional ? { action: result.action, amount: result.amount, reason: result.reason } : undefined,
@@ -1013,8 +1013,7 @@ export default function App() {
             <button
               className="primary-button"
               onClick={() => {
-                setDraft(loadReplayDraft(clone(confirmHand.table), clone(confirmHand.earlierStreets ?? []),
-                  false, confirmHand.streetConfirmed === true));
+                setDraft(restoreSavedDraft(clone(confirmHand)));
                 setPage("table");
                 setToast("Saved hand restored.");
               }}

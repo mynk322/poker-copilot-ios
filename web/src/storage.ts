@@ -15,8 +15,8 @@ import type {
   TableState,
 } from "./types";
 import { CURRENCIES, normalizeTags } from "./journal";
-import { streetDecision } from "./hand-replay";
-import type { ReplayDraft } from "./hand-replay";
+import { streetDecision } from "./replay-draft";
+import type { ReplayDraft } from "./replay-draft";
 
 const isAmount = (n: unknown): n is number =>
   typeof n === "number" && Number.isFinite(n) && n >= 0 && n <= 1e9;

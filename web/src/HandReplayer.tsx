@@ -1,8 +1,9 @@
 import { useEffect, useId, useMemo, useRef, useState } from "react";
 import { LoaderCircle, SlidersHorizontal, Sparkles } from "lucide-react";
 import { PlayingCard } from "./components";
-import { replaySwings, replayTimeline } from "./hand-replay";
+import { replaySwings } from "./hand-replay";
 import type { ReplayResult } from "./hand-replay";
+import { replayTimeline } from "./replay-draft";
 import { spotURL } from "./spots";
 import { ShareSpot } from "./SpotTrainer";
 import { BOARD_COUNT, money, STREETS } from "./types";

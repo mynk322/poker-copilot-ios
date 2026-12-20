@@ -1,8 +1,10 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { changeReplayStreet, loadReplayDraft, replayDecision, replaySwings, replayTimeline, savedStreetSnapshots, streetDecision, updateReplayDraft } from "./hand-replay";
-import type { ReplayDraft, ReplayResult } from "./hand-replay";
-import { normalizedTable } from "./betting";
+import { replayDecision, replaySwings } from "./hand-replay";
+import { changeReplayStreet, loadReplayDraft, replayTimeline, restoreSavedDraft, savedReplayContext, streetDecision, updateReplayDraft } from "./replay-draft";
+import type { ReplayResult } from "./hand-replay";
+import type { ReplayDraft } from "./replay-draft";
+import { normalizedTable, repositionTable } from "./betting";
 import { readSpot, spotURL } from "./spots";
 import { migrateHand, persist, readTableDraft } from "./storage";
 import { BOARD_COUNT, exampleTable, moveStreet } from "./types";
@@ -23,58 +25,58 @@ const flop: TableState = {
 const confirmed = (table: TableState, draft = loadReplayDraft(table, [])) =>
   updateReplayDraft(draft, { ...table, bettingConfirmed: true }, "confirm");
 
-test("save only completed earlier streets; editing discards later snapshots", () => {
+test("save only completed earlier streets; betting edits replace only their own snapshot", () => {
   const preflop = normalizedTable(moveStreet(flop, 0));
   const early = confirmed(preflop).earlierStreets;
   assert.equal("board" in early[0], false);
   const draft = confirmed(flop, loadReplayDraft(flop, early));
-  const captured = savedStreetSnapshots(river, draft.earlierStreets);
+  const captured = savedReplayContext({ ...draft, table: river }).earlierStreets;
   assert.deepEqual(captured.map(t => t.street), [0, 1]);
   assert.equal(captured[1].pot, 20);
   assert.equal("hero" in captured[1], false);
   const riverDraft = confirmed({ ...river, pot: 120 }, loadReplayDraft(river, captured));
-  assert.deepEqual(savedStreetSnapshots(river, riverDraft.earlierStreets), captured);
-  const rewound = changeReplayStreet(riverDraft.table, riverDraft.earlierStreets, 1);
+  assert.deepEqual(savedReplayContext(riverDraft).earlierStreets, captured);
+  const rewound = changeReplayStreet(riverDraft, 1);
   assert.equal(rewound.earlierStreets, riverDraft.earlierStreets);
-  assert.deepEqual(confirmed({ ...flop, pot: 22 }, rewound).earlierStreets.map(t => t.street), [0, 1]);
-  assert.deepEqual(savedStreetSnapshots({ ...river, hero: ["As", null] }, draft.earlierStreets), []);
+  assert.deepEqual(confirmed({ ...flop, pot: 22 }, rewound).earlierStreets.map(t => t.street), [0, 1, 3]);
+  assert.deepEqual(savedReplayContext({ ...draft, table: { ...river, hero: ["As", null] } }).earlierStreets, []);
 });
 
 test("rewinding restores the recorded decision before saving or advancing again", () => {
   const early = confirmed(moveStreet(flop, 0)).earlierStreets;
   const history = confirmed(river, loadReplayDraft(river, confirmed(flop, loadReplayDraft(flop, early)).earlierStreets)).earlierStreets;
-  const rewind = changeReplayStreet(river, history, 1);
+  const rewind = changeReplayStreet(loadReplayDraft(river, history), 1);
   assert.deepEqual(streetDecision(rewind.table), streetDecision(flop));
   assert.equal(rewind.earlierStreets, history);
   const savedFlop = replayTimeline(rewind.table, rewind.earlierStreets)[1];
   assert.deepEqual([savedFlop.table.pot, savedFlop.table.stack, savedFlop.table.toCall], [20, 190, 5]);
   assert.deepEqual(savedFlop.table.board, ["Qh", "8c", "2s", null, null]);
-  const roundTrip = changeReplayStreet(rewind.table, rewind.earlierStreets, 3);
+  const roundTrip = changeReplayStreet(rewind, 3);
   assert.deepEqual(roundTrip.earlierStreets, history);
   assert.deepEqual(streetDecision(roundTrip.table), streetDecision({ ...normalizedTable(river), bettingConfirmed: true }));
   const savedRiver = replayTimeline(roundTrip.table, roundTrip.earlierStreets)[3];
   assert.deepEqual([savedRiver.table.pot, savedRiver.table.stack, savedRiver.table.toCall], [100, 150, 15]);
 
   const corrected = { ...river, board: ["Qh", "8d", "2s", "Ks", "Js"] };
-  assert.deepEqual(changeReplayStreet(corrected, history, 1).table.board, corrected.board);
+  assert.deepEqual(changeReplayStreet(loadReplayDraft(corrected, history), 1).table.board, corrected.board);
 });
 
-test("no-op submissions and card corrections retain later decisions; betting edits invalidate them", () => {
-  const back = changeReplayStreet(river, loadReplayDraft(river, [flop]).earlierStreets, 1);
+test("submissions and card corrections retain other streets’ decisions", () => {
+  const back = changeReplayStreet(confirmed(river, loadReplayDraft(river, [streetDecision(flop)])), 1);
   const cases: [string, Parameters<typeof updateReplayDraft>[2], (table: TableState) => TableState, boolean][] = [
     ["open and cancel Player actions & ranges", "open-actions", t => normalizedTable({ ...t, bettingConfirmed: false, example: false }), true],
     ["confirm unchanged amounts", "confirm", t => normalizedTable({ ...t, bettingConfirmed: true, example: false }), true],
     ["save unchanged setup", "setup", t => normalizedTable({ ...t, bettingConfirmed: true, example: false }), true],
     ["apply unchanged cards", "cards", t => ({ ...structuredClone(t), example: false }), true],
-    ["edit pot", "confirm", t => ({ ...t, pot: t.pot + 2 }), false],
-    ["edit range", "setup", t => ({ ...t, players: [{ ...t.players[0], range: "AA" }] }), false],
+    ["edit pot", "confirm", t => ({ ...t, pot: t.pot + 2 }), true],
+    ["edit range", "setup", t => ({ ...t, players: [{ ...t.players[0], range: "AA" }] }), true],
     ["edit board", "cards", t => ({ ...t, board: ["Qh", "8d", "2s", "Ks", "Js"] }), true],
   ];
   for (const [name, operation, edit, preservesRiver] of cases) {
     const submitted = updateReplayDraft(back, edit(back.table), operation);
     assert.equal(submitted.earlierStreets.some(t => t.street === 3), preservesRiver, name);
     if (preservesRiver) {
-      const { table } = changeReplayStreet(submitted.table, submitted.earlierStreets, 3, submitted.estimated);
+      const { table } = changeReplayStreet(submitted, 3);
       assert.deepEqual([table.pot, table.stack, table.toCall], [100, 150, 15], name);
     }
   }
@@ -90,10 +92,10 @@ test("navigation and canceling the actions editor never record an unedited stree
     { name: "open actions on missing street, then apply the same river card", stops: [2], autoAdvance: true },
   ];
   for (const { name, stops, autoAdvance } of paths) {
-    const starting = loadReplayDraft(original, []);
+    const starting = confirmed(original);
     let draft: ReplayDraft = starting;
     for (const street of stops) {
-      const moved = changeReplayStreet(draft.table, draft.earlierStreets, street, draft.estimated);
+      const moved = changeReplayStreet(draft, street);
       const unchanged = updateReplayDraft(moved, normalizedTable({ ...moved.table, bettingConfirmed: false }), "open-actions");
       assert.equal(unchanged.estimated, true, name);
       assert.equal(unchanged.table.players[0].range, undefined, name);
@@ -101,8 +103,8 @@ test("navigation and canceling the actions editor never record an unedited stree
       draft = unchanged;
     }
     const returned = autoAdvance ? updateReplayDraft(draft, moveStreet(structuredClone(draft.table), 3), "cards")
-      : changeReplayStreet(draft.table, draft.earlierStreets, 3, draft.estimated);
-    assert.deepEqual(savedStreetSnapshots(returned.table, returned.earlierStreets), [], name);
+      : changeReplayStreet(draft, 3);
+    assert.deepEqual(savedReplayContext(returned).earlierStreets, [], name);
     assert.equal(returned.earlierStreets, starting.earlierStreets, name);
     const replay = replayTimeline(returned.table, returned.earlierStreets);
     assert.equal(replay[2].estimated, true, name);
@@ -118,9 +120,9 @@ test("only explicit amount confirmation records a street, even when inputs are u
     ["cards", t => ({ ...structuredClone(t), example: false })],
   ];
   for (const [operation, edit] of cases) {
-    const turn = changeReplayStreet(flop, [], 2);
+    const turn = changeReplayStreet(loadReplayDraft(flop), 2);
     const submitted = updateReplayDraft(turn, edit(turn.table), operation);
-    const next = changeReplayStreet(submitted.table, submitted.earlierStreets, 3, submitted.estimated);
+    const next = changeReplayStreet(submitted, 3);
     const replayed = replayTimeline({ ...next.table, pot: 100, stack: 150 }, next.earlierStreets)[2];
     assert.equal(replayed.estimated, operation !== "confirm", operation);
     assert.deepEqual([replayed.table.pot, replayed.table.stack], operation === "confirm" ? [20, 190] : [100, 150], operation);
@@ -128,9 +130,9 @@ test("only explicit amount confirmation records a street, even when inputs are u
 });
 
 test("a real betting edit records the visited street, without inheriting the later custom range", () => {
-  const turn = changeReplayStreet(river, [flop], 2);
+  const turn = changeReplayStreet(loadReplayDraft(river, [streetDecision(flop)]), 2);
   const edited = confirmed({ ...turn.table, pot: 60 }, turn);
-  const next = changeReplayStreet(edited.table, edited.earlierStreets, 3, edited.estimated);
+  const next = changeReplayStreet(edited, 3);
   const replayedTurn = replayTimeline(next.table, next.earlierStreets)[2];
   assert.equal(replayedTurn.estimated, false);
   assert.equal(replayedTurn.table.pot, 60);
@@ -143,16 +145,14 @@ test("rewinding restores betting amounts without undoing corrected table setup",
     ...river, dealer: 0, smallBlind: 2, bigBlind: 4,
     players: [
       { ...river.players[0], name: "Corrected name", style: "Tight" },
-      { ...river.players[0], id: "new-seat", active: false },
     ],
   });
   const updated = updateReplayDraft(loadReplayDraft(river, history), corrected, "setup");
-  const { table } = changeReplayStreet(updated.table, updated.earlierStreets, 1);
+  const { table } = changeReplayStreet(updated, 1);
   assert.deepEqual([table.smallBlind, table.bigBlind, table.dealer], [2, 4, 0]);
   assert.deepEqual([table.pot, table.stack, table.toCall], [20, 190, 5]);
-  assert.equal(table.bettingConfirmed, false);
+  assert.equal(table.bettingConfirmed, true);
   assert.deepEqual(streetDecision(table).players[0], streetDecision(flop).players[0]);
-  assert.deepEqual(table.players[1], { ...moveStreet(corrected, 1).players[1], range: undefined });
   for (const restored of [table, replayTimeline(updated.table, updated.earlierStreets)[1].table]) {
     assert.deepEqual([restored.smallBlind, restored.bigBlind, restored.dealer], [2, 4, 0]);
     assert.deepEqual([restored.players[0].name, restored.players[0].style], ["Corrected name", "Tight"]);
@@ -167,38 +167,171 @@ test("unfinished street drafts survive navigation without becoming saved replay 
     { name: "apply the missing card after rewind", stops: [1], applyCard: true },
   ];
   for (const { name, stops, applyCard } of cases) {
-    const turn = changeReplayStreet({ ...flop, board: ["Qh", "8c", "2s", null, null] }, [], 2);
+    const turn = changeReplayStreet(loadReplayDraft({ ...flop, board: ["Qh", "8c", "2s", null, null] }), 2);
     const submitted = updateReplayDraft(turn, { ...turn.table, players: [{ ...turn.table.players[0], range: "AA" }] }, "setup");
     let draft = submitted;
     for (const street of stops) {
-      draft = changeReplayStreet(draft.table, draft.earlierStreets, street, draft.estimated);
+      draft = changeReplayStreet(draft, street);
       assert.equal(draft.earlierStreets, submitted.earlierStreets, name);
     }
-    assert.deepEqual(savedStreetSnapshots(river, draft.earlierStreets), [], name);
-    assert.equal(replayTimeline(river, draft.earlierStreets)[2].estimated, true, name);
+    assert.deepEqual(savedReplayContext({ ...draft, table: { ...river, board: ["Qh", "8c", "2s", null, null] } }).earlierStreets, [], name);
+    assert.equal(replayTimeline(river, savedReplayContext({ ...draft, table: { ...river, board: ["Qh", "8c", "2s", null, null] } }).earlierStreets)[2].estimated, true, name);
     const returned = applyCard
       ? updateReplayDraft(draft, { ...moveStreet(draft.table, 2), board: ["Qh", "8c", "2s", "Ks", null] }, "cards")
-      : changeReplayStreet(draft.table, draft.earlierStreets, 2, draft.estimated);
+      : changeReplayStreet(draft, 2);
     assert.equal(returned.table.players[0].range, "AA", name);
     assert.equal(returned.estimated, false, name);
-    assert.equal(replayTimeline(river, returned.earlierStreets)[2].estimated, true, name);
-    if (applyCard) assert.equal(replayTimeline(river, confirmed(returned.table, returned).earlierStreets)[2].estimated, false, name);
+    const saved = savedReplayContext({ ...returned, table: { ...returned.table, street: 3 } });
+    assert.equal(replayTimeline(river, saved.earlierStreets)[2].estimated, !applyCard, name);
   }
 });
 
 test("card-only advancement leaves the destination estimated, including when saved immediately", () => {
   for (const name of ["advance by a tab then enter a card", "auto-advance by entering a card"]) {
     const before = confirmed(flop);
-    const draft = name.startsWith("auto") ? before : changeReplayStreet(before.table, before.earlierStreets, 2);
+    const draft = name.startsWith("auto") ? before : changeReplayStreet(before, 2);
     const edit = { ...moveStreet(draft.table, 2), board: ["Qh", "8c", "2s", "Ks", null] };
     const turn = updateReplayDraft(draft, edit, "cards");
     assert.equal(turn.earlierStreets, before.earlierStreets, name);
-    const saved = savedStreetSnapshots(turn.table, turn.earlierStreets);
+    const saved = savedReplayContext(turn).earlierStreets;
     assert.deepEqual(saved.map(t => t.street), [1], name);
     assert.equal(replayTimeline(turn.table, saved, false)[2].estimated, true, name);
     const replayedTurn = replayTimeline(river, saved)[2];
     assert.equal(replayedTurn.estimated, true, name);
     assert.deepEqual([replayedTurn.table.pot, replayedTurn.table.stack], [100, 150], name);
+  }
+});
+
+test("a setup wager edit records call price, commitments and ranges without a second confirmation", () => {
+  const draft = loadReplayDraft(flop);
+  const edit = { ...draft.table, toCall: 7, players: [{ ...draft.table.players[0], committed: 6, range: "AA" }] };
+  for (const operation of ["setup", "open-actions", "confirm"] as const) {
+    const applied = updateReplayDraft(draft, edit, operation);
+    const spot = replayTimeline(river, applied.earlierStreets)[1];
+    assert.equal(spot.estimated, false, operation);
+    assert.deepEqual([spot.table.toCall, spot.table.players[0].committed, spot.table.players[0].range], [7, 6, "AA"], operation);
+  }
+});
+
+test("a roster mismatch never reuses removed opponents’ wagers", () => {
+  const twoOpponents = { ...flop, players: [
+    flop.players[0], { ...flop.players[0], id: "removed", committed: 15, range: "KK" },
+  ] };
+  const start = confirmed(twoOpponents);
+  const later = changeReplayStreet(start, 3);
+  const removed = updateReplayDraft(later, { ...later.table, players: later.table.players.slice(0, 1) }, "setup");
+  assert.equal(removed.earlierStreets, start.earlierStreets);
+  const visited = changeReplayStreet(removed, 1);
+  const spot = replayTimeline(removed.table, savedReplayContext(removed).earlierStreets)[1];
+  for (const view of [visited, spot]) {
+    assert.equal(view.estimated, true);
+    assert.deepEqual([view.table.toCall, view.table.players[0].committed, view.table.players[0].range], [0, 0, undefined]);
+  }
+});
+
+test("a legacy saved street remains recorded on an unedited save/restore round trip", () => {
+  const legacy = { table: { ...river, bettingConfirmed: true }, earlierStreets: [streetDecision(flop)] };
+  const restored = restoreSavedDraft(legacy);
+  const saved = savedReplayContext(restored);
+  assert.equal(saved.streetConfirmed, true);
+  assert.deepEqual(replayTimeline(restored.table, saved.earlierStreets, saved.streetConfirmed),
+    replayTimeline(legacy.table, legacy.earlierStreets));
+});
+
+test("replay draft invariants hold over 2,048 seeded sequences", () => {
+  const profiles = (table: TableState) => table.players.map(({ id, name, style }) => [id, name, style]);
+  for (let seed = 1; seed <= 2048; seed++) {
+    let state = seed;
+    const pick = (n: number) => {
+      state = (Math.imul(state, 1664525) + 1013904223) >>> 0;
+      return Math.floor((state / 2 ** 32) * n);
+    };
+    let draft = loadReplayDraft({
+      ...river, board: [null, null, null, null, null], street: 0,
+      players: [river.players[0], { ...river.players[0], id: "second" }, { ...river.players[0], id: "third" }],
+    });
+    for (let step = 0; step < 24; step++) {
+      const label = `seed ${seed}, step ${step}`;
+      const previous = draft;
+      const { table } = previous;
+      const event = pick(9);
+      switch (event) {
+        case 0: {
+          const street = pick(4);
+          draft = changeReplayStreet(previous, street);
+          assert.equal(changeReplayStreet(draft, street), draft, label);
+          const roundTrip = changeReplayStreet(draft, table.street);
+          if (previous.earlierStreets.some(t => t.street === table.street &&
+            t.players.map(p => p.id).join() === table.players.map(p => p.id).join())) {
+            assert.equal(roundTrip.table.toCall, table.toCall, label);
+          }
+          break;
+        }
+        case 1: {
+          const i = table.board.findIndex(card => !card);
+          if (i !== -1) {
+            const board = [...table.board];
+            board[i] = river.board[i];
+            draft = updateReplayDraft(previous, { ...table, board, street: Math.max(table.street, i < 3 ? 1 : i - 1) }, "cards");
+          }
+          break;
+        }
+        case 2:
+          assert.equal(updateReplayDraft(previous, structuredClone(table), "setup"), previous, label);
+          draft = updateReplayDraft(previous, { ...table, bettingConfirmed: false }, "open-actions");
+          assert.equal(draft, previous, label);
+          break;
+        case 3:
+          draft = updateReplayDraft(previous, { ...table, toCall: table.toCall + 1,
+            players: table.players.map((p, i) => i ? p : { ...p, range: "AA" }) }, "setup");
+          assert.ok(draft.earlierStreets.some(t => t.street === table.street && t.bettingConfirmed), label);
+          break;
+        case 4:
+          draft = confirmed(table, previous);
+          assert.equal(confirmed(draft.table, draft), draft, label);
+          break;
+        case 5:
+          draft = updateReplayDraft(previous, { ...table, smallBlind: 2, bigBlind: 4,
+            players: table.players.map(p => ({ ...p, name: `Seat ${step}`, style: "Tight" })) }, "setup");
+          break;
+        case 6:
+          if (table.players.length > 1) draft = updateReplayDraft(previous,
+            repositionTable(table, Math.min(table.dealer, table.players.length - 1), table.players.slice(0, -1)), "setup");
+          break;
+        case 7:
+          if (table.board.slice(0, BOARD_COUNT[table.street]).every(Boolean)) {
+            const saved = savedReplayContext(previous);
+            const restored = restoreSavedDraft({ table: structuredClone(table), ...structuredClone(saved) });
+            assert.deepEqual(savedReplayContext(restored), saved, label);
+            for (const snapshot of saved.earlierStreets) assert.ok(restored.earlierStreets.includes(snapshot) ||
+              restored.earlierStreets.some(t => t.street === snapshot.street && t.pot === snapshot.pot), label);
+          }
+          break;
+        case 8:
+          draft = updateReplayDraft(previous, { ...table, hero: ["Ac", "Qd"] }, "cards");
+          break;
+      }
+      if (![3, 4].includes(event)) assert.equal(draft.earlierStreets, previous.earlierStreets, label);
+      for (const snapshot of previous.earlierStreets) {
+        if (![3, 4].includes(event) || snapshot.street !== draft.table.street) {
+          assert.ok(draft.earlierStreets.includes(snapshot), label);
+        }
+      }
+      const current = draft.table;
+      const saved = savedReplayContext(draft);
+      for (const spot of replayTimeline(current, saved.earlierStreets, saved.streetConfirmed)) {
+        assert.deepEqual(profiles(spot.table), profiles(current), label);
+        assert.deepEqual(spot.table.hero, current.hero, label);
+        assert.deepEqual(spot.table.board, current.board.map((c, i) => i < BOARD_COUNT[spot.table.street] ? c : null), label);
+        assert.deepEqual([spot.table.dealer, spot.table.smallBlind, spot.table.bigBlind],
+          [current.dealer, current.smallBlind, current.bigBlind], label);
+        const snapshot = saved.earlierStreets.find(t => t.street === spot.table.street);
+        if (snapshot && snapshot.players.map(p => p.id).join() !== current.players.map(p => p.id).join()) {
+          assert.equal(spot.estimated, true, label);
+          assert.ok(spot.table.players.every(p => !p.committed && !p.range), label);
+        }
+      }
+    }
   }
 });
 
@@ -272,27 +405,27 @@ test("live drafts and migrated saved hands preserve valid snapshots without requ
   assert.deepEqual(readTableDraft(), { table: river, earlierStreets: [streetDecision(flop)] });
   assert.equal(persist("table", { ...flop, earlierStreets: [river] }), true);
   const rewound = readTableDraft();
-  assert.deepEqual(streetDecision(changeReplayStreet(rewound.table, rewound.earlierStreets, 3).table), streetDecision(river));
-  const visitedTurn = changeReplayStreet(river, loadReplayDraft(river, [streetDecision(flop)]).earlierStreets, 2);
+  assert.deepEqual(streetDecision(changeReplayStreet(rewound, 3).table), streetDecision(river));
+  const visitedTurn = changeReplayStreet(loadReplayDraft(river, [streetDecision(flop)]), 2);
   assert.equal(persist("table", { ...visitedTurn.table, earlierStreets: visitedTurn.earlierStreets, estimated: visitedTurn.estimated }), true);
   const reloaded = readTableDraft();
   assert.equal(reloaded.estimated, true);
-  assert.deepEqual(changeReplayStreet(reloaded.table, reloaded.earlierStreets, 3, reloaded.estimated).earlierStreets,
+  assert.deepEqual(changeReplayStreet(reloaded, 3).earlierStreets,
     visitedTurn.earlierStreets);
-  const unfinished = loadReplayDraft({
+  const unfinished = confirmed({
     ...moveStreet(flop, 2), board: ["Qh", "8c", "2s", null, null],
     players: [{ ...flop.players[0], range: "AA" }],
-  }, []);
+  });
   assert.equal(persist("table", { ...unfinished.table, earlierStreets: unfinished.earlierStreets, estimated: false }), true);
   const activeDraft = readTableDraft();
   assert.equal(activeDraft.estimated, false);
   assert.deepEqual(activeDraft.earlierStreets, unfinished.earlierStreets);
   assert.equal(loadReplayDraft(activeDraft.table, activeDraft.earlierStreets, activeDraft.estimated).earlierStreets, activeDraft.earlierStreets);
-  assert.deepEqual(loadReplayDraft(activeDraft.table, [], activeDraft.estimated).earlierStreets, unfinished.earlierStreets);
-  const rewoundDraft = changeReplayStreet(activeDraft.table, activeDraft.earlierStreets, 1);
+  assert.deepEqual(loadReplayDraft(activeDraft.table, [], activeDraft.estimated).earlierStreets, []);
+  const rewoundDraft = changeReplayStreet(activeDraft, 1);
   assert.equal(persist("table", { ...rewoundDraft.table, earlierStreets: rewoundDraft.earlierStreets, estimated: true }), true);
   const resumedDraft = readTableDraft();
-  assert.equal(changeReplayStreet(resumedDraft.table, resumedDraft.earlierStreets, 2).table.players[0].range, "AA");
+  assert.equal(changeReplayStreet(resumedDraft, 2).table.players[0].range, "AA");
   assert.equal(persist("table", river), true);
   assert.deepEqual(readTableDraft(), { table: river, earlierStreets: [] });
 
