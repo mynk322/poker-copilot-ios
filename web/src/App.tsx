@@ -30,9 +30,9 @@ import {
   STREETS,
   SYMBOLS,
   cardName,
-  freshHand,
   localId,
   money,
+  formatAmount,
   moveStreet,
   position,
   tableError,
@@ -59,6 +59,21 @@ import {
   writeLeakStudyDays,
 } from "./leak-drills";
 import type { LeakDrillProgressMap } from "./leak-drills";
+import { LiveTableView, SetupWizard } from "./LiveTable";
+import { persistLive, readLive, toTable } from "./live";
+import type { LiveHand } from "./live";
+
+// Opt-in defaults when the engine needs an explicit range the live tracker can't observe.
+const STRONG_RERAISE = "TT+, AQs+, AKo, KQs:0.5";
+const RIVER_BETTING = "TT+, 88-22:0.5, AJs+, KQs, QJs, JTs:0.5, T9s:0.5, 98s:0.5, A5s-A2s:0.5, AQo+, KQo:0.5";
+function withAssumedRanges(t: TableState): TableState {
+  return {...t, players: t.players.map(p => {
+    if (!p.active || p.range?.trim()) return p;
+    if (["threeBet","fourBet","squeeze"].includes(p.preflop || "")) return {...p, range: STRONG_RERAISE};
+    if (t.street === 3 && t.toCall > 0 && ["bet","raised"].includes(p.action || "")) return {...p, range: RIVER_BETTING};
+    return p;
+  })};
+}
 
 type Page = "table" | "saved" | "learn" | "trainer" | "challenge" | "drills";
 const CardEditor=lazy(()=>import("./entry").then(module=>({default:module.CardEditor})));
@@ -69,6 +84,9 @@ type Sheet =
   | { type: "setup"; player?: number; context?: boolean }
   | { type: "scan" }
   | { type: "new" }
+  | { type: "settings" }
+  | { type: "reset" }
+  | { type: "fresh" }
   | { type: "method" }
   | { type: "restore"; hand: SavedHand }
   | { type: "spot"; table: TableState }
@@ -406,7 +424,7 @@ function Playbook({
 
 
 export default function App() {
-  const [table, setTable] = useState(()=>normalizedTable(readTable()));
+  const [table, setTable] = useState(()=>{ const l = readLive(); return normalizedTable(l ? toTable(l) : readTable()); });
   const [hands, setHands] = useState(readHands);
   const [sessions, setSessions] = useState(readSessions);
   const [leakProgress, setLeakProgress] = useState<LeakDrillProgressMap>(readLeakDrillProgress);
@@ -420,9 +438,18 @@ export default function App() {
   const [analysisEpoch,setAnalysisEpoch]=useState(0);
   const [result, setResult] = useState<Analysis | null>(null);
   const [loading, setLoading] = useState(false);
+  const [refining, setRefining] = useState(false);
   const [analysisError, setAnalysisError] = useState("");
   const [toast, setToast] = useState("");
+  const [toastUndo, setToastUndo] = useState(false);
   const [storageError, setStorageError] = useState(false);
+  const [live, setLive] = useState<LiveHand | null>(readLive);
+  const [undoStack, setUndoStack] = useState<LiveHand[]>([]);
+  const [reviewing, setReviewing] = useState(() => !readLive());
+  // Hole cards start face-down so nobody at the table can read the screen.
+  const [hidden, setHidden] = useState(() => { try { return localStorage.getItem("river.web.hide") !== "0"; } catch { return true; } });
+  const [assume, setAssume] = useState(false);
+  const liveMode = !!live && !reviewing;
   const confirmHand=sheet?.type==='restore' ? sheet.hand : null;
   const deleteHand=sheet?.type==='delete' ? sheet.id : null;
   const setConfirmHand=(hand:SavedHand|null)=>setSheet(hand ? {type:'restore',hand} : null);
@@ -493,7 +520,7 @@ export default function App() {
     return true;
   };
   useEffect(() => {
-    if (!toast) return;
+    if (!toast) { setToastUndo(false); return; }
     const id = setTimeout(() => setToast(""), 3500);
     return () => clearTimeout(id);
   }, [toast]);
@@ -502,7 +529,7 @@ export default function App() {
     setResult(null);
     setAnalysisError("");
     if (error || page !== 'table') {
-      setLoading(false);
+      setLoading(false); setRefining(false);
       return;
     }
     setLoading(true);
@@ -513,18 +540,46 @@ export default function App() {
     worker.onmessage = ({ data }) => {
       if (data.id !== requestId.current) return;
       setLoading(false);
+      setRefining(!data.final);
       if (data.result) setResult(data.result);
       else setAnalysisError(data.error || "Try updating the table again.");
     };
     worker.onerror = () => {
-      setLoading(false);
+      setLoading(false); setRefining(false);
       setAnalysisError(
         "Analysis is unavailable. Reconnect if offline, then retry; your hand is still here.",
       );
     };
-    worker.postMessage({ id, table });
+    setRefining(false);
+    worker.postMessage({ id, table: liveMode && assume ? withAssumedRanges(table) : table, precise: liveMode });
     return () => worker.terminate();
-  }, [table, error, analysisEpoch, page]);
+  }, [table, error, analysisEpoch, page, assume, liveMode]);
+  const changeLive = (next: LiveHand, record = true) => {
+    if (live && record && next !== live) setUndoStack(stack => [...stack.slice(-80), live]);
+    if (!live || next.handNo !== live.handNo || next.street !== live.street) setAssume(false);
+    if (!live || next.handNo !== live.handNo) hide(true);
+    setLive(next);
+    if (!persistLive(next)) setStorageError(true);
+    setTable(normalizedTable(toTable(next)));
+    setContextDirty(false);
+    setReviewing(false);
+  };
+  const undo = () => {
+    const previous = undoStack[undoStack.length - 1];
+    if (!previous) return;
+    setUndoStack(stack => stack.slice(0, -1));
+    changeLive(previous, false);
+    setToast("Undone.");
+  };
+  const hide = (v: boolean) => { setHidden(v); try { localStorage.setItem("river.web.hide", v ? "1" : "0"); } catch { /* private mode */ } };
+  const askedSetup = useRef(false);
+  useEffect(() => {
+    // First visit, or no live table yet: ask how the table looks right away.
+    if (askedSetup.current) return;
+    askedSetup.current = true;
+    if (!readLive() && pageFromURL() === "table" && readTable().example) setSheet({ type: "new" });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
   const update = (t: TableState) => setTable(normalizedTable(t));
   const openSpotAdvisor = (t: TableState) => {
     setSheet({ type: 'spot', table: t });
@@ -558,13 +613,6 @@ export default function App() {
       ],
     );
     setToast(saved ? "Hand saved. Find it in your library." : "Hand could not be saved. Check browser storage.");
-  };
-  const clear = () => {
-    setTable((t) => normalizedTable(freshHand(t)));
-    setSheet(null);
-    setContextDirty(false);
-    window.scrollTo({top:0});
-    setToast("A fresh hand. Your table setup is unchanged.");
   };
   const cards = table.hero.filter((c): c is Card => !!c);
   return (
@@ -628,8 +676,33 @@ export default function App() {
             you close this page.
           </div>
         )}
-        {page === "table" ? (
+        {page === "table" && liveMode && live ? (
+          <LiveTableView
+            h={live}
+            onLive={changeLive}
+            onUndo={undo}
+            canUndo={undoStack.length > 0}
+            result={result}
+            loading={loading}
+            refining={refining}
+            error={error || analysisError}
+            onAssume={!assume && /range needed|explicit ranges/i.test(analysisError) ? () => setAssume(true) : null}
+            onNextHand={() => setSheet({ type: "new" })}
+            onSettings={() => setSheet({ type: "settings" })}
+            onReset={() => setSheet({ type: "reset" })}
+            onSave={save}
+            hidden={hidden}
+            onHide={hide}
+            notify={(text, withUndo = false) => { setToast(text); setToastUndo(withUndo); }}
+          />
+        ) : page === "table" ? (
           <>
+            <div className="review-banner">
+              <p>{live ? <><strong>Reviewing a hand.</strong> Your live table is still here.</> : <><strong>Track a real hand turn by turn.</strong> River asks what happened and suggests your move.</>}</p>
+              <button className="primary-button" onClick={() => live ? (setReviewing(false), setTable(normalizedTable(toTable(live)))) : setSheet({ type: "new" })}>
+                {live ? "Back to live table" : "Start a live hand"} <ArrowRight size={16} />
+              </button>
+            </div>
             <div className="page-title">
               <div>
                 <p className="eyebrow">YOUR NEXT MOVE, CLEARER.</p>
@@ -745,7 +818,7 @@ export default function App() {
                   ].map(([label, value]) => (
                     <span className="amount-stat" key={label}>
                       <span className="eyebrow">{label}</span>
-                      <strong title={money(table,Number(value))} aria-label={money(table,Number(value))}>{Number(value)>=1e6 ? new Intl.NumberFormat('en-US',{style:'currency',currency:table.currency,notation:'compact',maximumFractionDigits:1}).format(Number(value)) : money(table,Number(value))}</strong>
+                      <strong title={money(table,Number(value))} aria-label={money(table,Number(value))}>{Number(value)>=1e6 ? formatAmount(table.currency,Number(value),true) : money(table,Number(value))}</strong>
                       <small>
                         {label === "CURRENT POT"
                           ? "on the table"
@@ -888,6 +961,7 @@ export default function App() {
         <div className="toast" role="status">
           <CheckCheck size={18} />
           {toast}
+          {toastUndo && <button className="toast-undo" onClick={() => { setToastUndo(false); undo(); }}>Undo</button>}
           <button
             onClick={() => setToast("")}
             aria-label="Dismiss notification"
@@ -918,29 +992,41 @@ export default function App() {
       {sheet?.type === "scan" && (
         <PhotoEntry
           table={table}
-          onApply={update}
+          onApply={(t) => {
+            update(t);
+            setReviewing(true);
+          }}
           onClose={() => setSheet(null)}
         />
       )}
-      {sheet?.type === "new" && (
-        <Modal
-          title="A fresh start?"
-          eyebrow="THE NEXT HAND"
-          onClose={() => setSheet(null)}
-        >
-          <p className="muted">
-            Clear your cards, pot, and amount to call. Your player profiles and
-            stakes stay. Save this hand first if you want to keep it.
+      {sheet?.type === "reset" && live && (
+        <Modal title="Start a fresh table?" eyebrow="RESET" onClose={() => setSheet(null)}>
+          <p className="muted reset-copy">
+            This clears every player’s name, style and chips, all buy-ins and the luck meter, and starts again from hand #1.
+            You’ll keep <b>{live.seats.length} players</b> and the {live.config.smallBlind}/{live.config.bigBlind} blinds, and can change anything in the next step.
+            Saved hands are not affected.
           </p>
           <div className="modal-actions">
-            <button className="secondary-button" onClick={() => setSheet(null)}>
-              Keep playing
-            </button>
-            <button className="primary-button" onClick={clear}>
-              Start new hand <ArrowRight size={16} />
+            <button className="secondary-button" onClick={() => setSheet(null)}>Keep this table</button>
+            <button className="primary-button danger" onClick={() => setSheet({ type: "fresh" })}>
+              Reset table <ArrowRight size={16} />
             </button>
           </div>
         </Modal>
+      )}
+      {(sheet?.type === "new" || sheet?.type === "settings" || sheet?.type === "fresh") && (
+        <SetupWizard
+          live={live}
+          mode={sheet.type === "fresh" ? "reset" : sheet.type === "settings" ? (live ? "settings" : "new") : live ? "next" : "new"}
+          onClose={() => setSheet(null)}
+          onStart={(h) => {
+            const fresh = sheet.type === "fresh";
+            changeLive(h);
+            setPage("table");
+            if (fresh) { setToast("Fresh table. Everyone starts with a new stack."); setToastUndo(true); }
+            else setToast(h.handNo === 1 ? "Table set. Shuffle up and deal." : `Hand #${h.handNo}. The button moved one seat.`);
+          }}
+        />
       )}
       {sheet?.type === "method" && (
         <Modal
@@ -1007,6 +1093,7 @@ export default function App() {
               className="primary-button"
               onClick={() => {
                 setTable(clone(confirmHand.table));
+                setReviewing(true);
                 setPage("table");
                 setToast("Saved hand restored.");
               }}
@@ -1019,7 +1106,7 @@ export default function App() {
       {sheet?.type === 'spot' && <Modal title="Open this spot at the table?" onClose={() => setSheet(null)}>
         <p className="muted">This replaces your current table. Save any hand you want to keep before continuing. Your saved library is unchanged.</p>
         <div className="modal-actions"><button className="secondary-button" onClick={() => setSheet(null)}>Keep current table</button><button className="primary-button" onClick={() => {
-          setTable(clone(sheet.table)); setContextDirty(false); setPage('table');
+          setTable(clone(sheet.table)); setContextDirty(false); setReviewing(true); setPage('table');
           setToast('Shared spot loaded. Review the opponent assumptions in betting context.');
         }}>Open spot <ArrowUpRight size={16}/></button></div>
       </Modal>}

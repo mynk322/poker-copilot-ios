@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { analyze } from './engine';
-import { exampleTable } from './types';
+import { exampleTable, money } from './types';
 import { assumeMissingRiverBettingRanges, compareChoices, dailySpots, localDay, previousDay, readSpot, readTrainer, recommendedChoice, seeded, spotSeed, spotURL, trainerStats, writeTrainer, TRAINER_KEY } from './spots';
 import { validTable } from './storage';
 import { normalizedTable } from './betting';
@@ -31,6 +31,19 @@ test('CAD and AUD links shared from iPhone retain the original currency', () => 
     assert.ok(spot?.table);
     assert.equal(new URL(spotURL(spot.table)).searchParams.get('currency'), currency);
   }
+});
+test('live table chips and Newbie reads round-trip through public shared spots', () => {
+  const table = exampleTable();
+  table.currency = 'CHIPS';
+  table.players[0].style = 'Newbie';
+  assert.ok(validTable(table));
+  const url = new URL(spotURL(table));
+  assert.equal(url.origin, 'https://river.mynk322.in');
+  const spot = readSpot(url.search);
+  assert.ok(spot?.table, spot?.error);
+  assert.equal(spot.table.currency, 'CHIPS');
+  assert.equal(spot.table.players[0].style, 'Newbie');
+  assert.equal(money(spot.table, 24), '24');
 });
 test('all streets round-trip and future cards and private names never leave the browser', () => {
   const t = exampleTable(); t.players[0].name = 'PRIVATE NAME';

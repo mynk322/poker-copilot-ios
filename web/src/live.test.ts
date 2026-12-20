@@ -1,0 +1,158 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { act, deal, dealerForHeroPosition, foldToHero, legal, nextHand, pot, positionOf, positionsFor, settle, startHand, toTable, validLive } from "./live";
+import { normalizedTable } from "./betting";
+import { analyze } from "./engine";
+import { seatPosition } from "./types";
+
+const config = { players: 6, smallBlind: 1, bigBlind: 2, buyIn: 200, currency: "USD" };
+
+test("six-handed hand posts blinds and starts with the seat after the big blind", () => {
+  const h = startHand(config, 3);
+  assert.equal(positionOf(h, 3), "BTN");
+  assert.equal(positionOf(h, 4), "SB");
+  assert.equal(positionOf(h, 5), "BB");
+  assert.equal(h.seats[4].committed, 1);
+  assert.equal(h.seats[5].committed, 2);
+  assert.equal(pot(h), 3);
+  assert.equal(h.toAct, 0); // hero is UTG/LJ
+  assert.equal(positionOf(h, 0), seatPosition(toTable(h), 0));
+});
+
+test("hero position picker maps every label back to that position", () => {
+  for (let count = 2; count <= 10; count++)
+    for (const label of positionsFor(count)) {
+      const h = startHand({ ...config, players: count }, dealerForHeroPosition(count, label));
+      assert.equal(positionOf(h, 0), label, `${count} players, ${label}`);
+    }
+});
+
+test("heads-up: button posts the small blind, acts first preflop and last postflop", () => {
+  let h = startHand({ ...config, players: 2 }, 0);
+  assert.equal(h.seats[0].committed, 1);
+  assert.equal(h.toAct, 0);
+  h = act(h, "call");
+  assert.equal(h.toAct, 1, "big blind gets the option");
+  h = act(h, "check");
+  assert.equal(h.stage, "deal");
+  h = deal(h, ["2c", "7d", "Ks"]);
+  assert.equal(h.toAct, 1, "big blind acts first after the flop");
+});
+
+test("a raise reopens action and the round closes only when bets match", () => {
+  let h = startHand(config, 3); // hero UTG
+  h = act(h, "raise", 6);
+  assert.equal(h.currentBet, 6);
+  h = act(h, "fold"); // seat 1
+  h = act(h, "call"); // seat 2
+  h = act(h, "raise", 20); // seat 3 BTN 3-bets
+  h = act(h, "fold"); // SB
+  h = act(h, "fold"); // BB
+  assert.equal(h.toAct, 0, "action back on the hero");
+  const t = normalizedTable(toTable(h));
+  assert.equal(t.toCall, 14);
+  assert.equal(t.minRaise, 34);
+  assert.equal(t.players[2].preflop, "squeeze", "3-bet over a caller is a squeeze");
+  assert.equal(t.players[1].preflop, "called");
+  h = act(h, "call");
+  h = act(h, "call");
+  assert.equal(h.stage, "deal");
+  assert.equal(pot(h), 63);
+});
+
+test("fold-to-hero skips opponents; a fold with a free check is recorded as a check", () => {
+  let h = startHand(config, 0); // hero BTN, seat 3 UTG
+  h = foldToHero(h);
+  assert.equal(h.toAct, 0);
+  assert.equal(h.seats.filter((s) => s.folded).length, 3);
+  h = act(h, "raise", 5);
+  h = act(h, "fold");
+  h = act(h, "call");
+  h = deal(h, ["Ah", "8d", "3c"]);
+  assert.equal(h.toAct, 2, "big blind first postflop");
+  h = act(h, "fold");
+  assert.equal(h.log.at(-1)?.kind, "check");
+});
+
+test("everyone folding awards the pot and the next hand moves the button", () => {
+  let h = startHand(config, 3);
+  h = act(h, "raise", 6);
+  for (let i = 0; i < 5; i++) h = act(h, "fold");
+  assert.equal(h.stage, "over");
+  assert.equal(h.seats[0].stack, 203);
+  const next = nextHand(h, ["As", "Ad"]);
+  assert.equal(next.dealer, 4);
+  assert.equal(next.handNo, 2);
+  assert.deepEqual(next.hero, ["As", "Ad"]);
+  assert.equal(next.seats[0].stack, 201, "hero is now the big blind");
+});
+
+test("all-in run-out skips betting and side pots pay the right players", () => {
+  let h = startHand({ ...config, players: 3 }, 0, [null, null]);
+  h.seats[1].stack = 49; // SB has 50 total
+  h = act(h, "raise", 200); // hero BTN all-in
+  h = act(h, "call"); // SB all-in for 50
+  h = act(h, "call"); // BB calls 200
+  assert.equal(h.stage, "deal");
+  h = deal(h, ["2c", "3d", "4h"]);
+  assert.equal(h.stage, "deal", "no one can bet: straight to the turn");
+  h = deal(h, ["9s"]);
+  h = deal(h, ["Jd"]);
+  assert.equal(h.stage, "showdown");
+  h = settle(h, [1]); // short stack wins the main pot only
+  assert.equal(h.seats[1].stack, 150);
+  assert.equal(h.seats[0].stack + h.seats[2].stack, 300, "side pot split between the other two");
+  assert.equal(h.seats.reduce((s, x) => s + x.stack, 0), 450);
+});
+
+test("legal sizes follow the last full raise", () => {
+  let h = startHand(config, 3);
+  h = act(h, "raise", 7);
+  const rules = legal(h);
+  assert.equal(rules.minTo, 12);
+  assert.equal(rules.toCall, 7);
+});
+
+test("live tables are valid advisor input and persist", () => {
+  let h = startHand(config, 3, ["As", "Kd"]);
+  h = act(h, "raise", 6);
+  h = act(h, "call");
+  for (let i = 0; i < 4; i++) h = act(h, "fold");
+  h = deal(h, ["Kc", "8c", "8h"]);
+  h = act(h, "check");
+  h = act(h, "raise", 10); // seat 1 bets
+  const t = toTable(h);
+  assert.equal(t.players[0].action, "bet");
+  assert.equal(t.aggressor, true);
+  const result = analyze(t, 300);
+  assert.ok(["Call", "Raise", "Fold"].includes(result.action));
+  assert.ok(validLive(JSON.parse(JSON.stringify(h))));
+});
+
+test("a mistaken buy-in can be removed, but never below the chips actually held", async () => {
+  const { rebuy, removeBuyIn, canRemoveBuyIn } = await import("./live");
+  let h = startHand({ ...config, players: 3 }, 0);
+  assert.equal(canRemoveBuyIn(h, 0), false, "the first buy-in can't be removed");
+  h = rebuy(h, 0);
+  assert.equal(canRemoveBuyIn(h, 0), true);
+  h = removeBuyIn(h, 0);
+  assert.equal(h.seats[0].buyIns, 1);
+  assert.equal(h.seats[0].stack, 200, "button posts nothing three-handed");
+  h = rebuy(h, 0);
+  h.seats[0].stack = 150; // lost chips since the rebuy
+  assert.equal(canRemoveBuyIn(h, 0), false);
+  assert.equal(removeBuyIn(h, 0), h);
+});
+
+test("a second buy-in adds chips and is counted; busted seats rebuy on the next hand", async () => {
+  const { rebuy, net } = await import("./live");
+  let h = startHand({ ...config, players: 3 }, 0);
+  h = rebuy(h, 1);
+  assert.equal(h.seats[1].buyIns, 2);
+  assert.equal(h.seats[1].stack, 199 + 200);
+  assert.equal(net(h, 1), 0, "posting a blind is not a loss until the hand ends");
+  h.seats[2].stack = 0;
+  h.stage = "over";
+  const next = nextHand(h);
+  assert.equal(next.seats[2].buyIns, 2);
+});

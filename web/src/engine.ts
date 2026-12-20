@@ -20,11 +20,105 @@ export interface Analysis {
   reason: string;
   texture: string;
   opponents: number;
+  breakdown: Breakdown;
+}
+/** How the win chance was produced, for the "how was this calculated" view. */
+export interface Breakdown {
+  method: "exact" | "simulation";
+  samples: number; // weighted hands × runouts enumerated, or simulated deals
+  runouts: number; // distinct board completions considered (exact only)
+  combos: number; // opponent hands considered (sum over opponents)
+  margin: number; // 95% margin of error on equity (0 when exact)
+  win: number;
+  tie: number;
+  lose: number;
+  categories: number[]; // share of finishes by hero hand category (HAND_NAMES order)
+  next: { card: Card; equity: number }[]; // equity if this card comes next (flop/turn)
+}
+const CARD_NAMES = Array.from({ length: 52 }, (_, i) => `${"23456789TJQKA"[i >> 2]}${"shcd"[i % 4]}`);
+type Tally = { eq: number; win: number; tie: number; n: number; cats: number[]; next: Map<number, { eq: number; n: number }> };
+const tally = (): Tally => ({ eq: 0, win: 0, tie: 0, n: 0, cats: Array(9).fill(0), next: new Map() });
+function record(t: Tally, weight: number, share: number, heroScore: number, nextCard?: number) {
+  t.n += weight;
+  t.eq += weight * share;
+  if (share === 1) t.win += weight;
+  else if (share > 0) t.tie += weight;
+  t.cats[Math.floor(heroScore / 15 ** 5)] += weight;
+  if (nextCard !== undefined) {
+    const x = t.next.get(nextCard) ?? { eq: 0, n: 0 };
+    x.eq += weight * share;
+    x.n += weight;
+    t.next.set(nextCard, x);
+  }
+}
+/**
+ * Two opponents on the turn or river: every runout × every non-overlapping pair of their
+ * hands, weighted w1·w2 (the same joint distribution the simulation samples).
+ */
+function enumerate2(hero: number[], board: number[], A: { a: number; b: number; weight: number }[], B: { a: number; b: number; weight: number }[], available: number[]): Tally {
+  const t = tally();
+  const runouts = board.length === 5 ? [[]] : available.map((c) => [c]);
+  for (const r of runouts) {
+    const full = [...board, ...r];
+    const mine = evaluate([...hero, ...full]);
+    const hit = (c: { a: number; b: number }) => r.includes(c.a) || r.includes(c.b);
+    const sa = A.filter((c) => !hit(c)).map((c) => ({ ...c, s: evaluate([c.a, c.b, ...full]) }));
+    const sb = B.filter((c) => !hit(c)).map((c) => ({ ...c, s: evaluate([c.a, c.b, ...full]) }));
+    let n = 0, eq = 0, win = 0, tie = 0;
+    for (const x of sa) {
+      for (const y of sb) {
+        if (x.a === y.a || x.a === y.b || x.b === y.a || x.b === y.b) continue;
+        const w = x.weight * y.weight;
+        n += w;
+        if (x.s > mine || y.s > mine) continue;
+        const shared = 1 + (x.s === mine ? 1 : 0) + (y.s === mine ? 1 : 0);
+        eq += w / shared;
+        if (shared === 1) win += w;
+        else tie += w;
+      }
+    }
+    if (!n) continue;
+    t.n += n;
+    t.eq += eq;
+    t.win += win;
+    t.tie += tie;
+    t.cats[Math.floor(mine / 15 ** 5)] += n;
+    if (r.length) t.next.set(r[0], { eq, n });
+  }
+  return t;
+}
+/** Every turn/river completion against every weighted opponent hand: exact for one opponent. */
+function enumerate(hero: number[], board: number[], combos: { a: number; b: number; weight: number }[], available: number[]): Tally {
+  const t = tally();
+  const need = 5 - board.length;
+  const runouts: number[][] = [];
+  if (need === 0) runouts.push([]);
+  else if (need === 1) for (const c of available) runouts.push([c]);
+  else for (let i = 0; i < available.length; i++) for (let j = i + 1; j < available.length; j++) runouts.push([available[i], available[j]]);
+  const heroScores = runouts.map((r) => evaluate([...hero, ...board, ...r]));
+  for (const { a, b, weight } of combos) {
+    for (let k = 0; k < runouts.length; k++) {
+      const r = runouts[k];
+      if (r.includes(a) || r.includes(b)) continue;
+      const mine = heroScores[k];
+      const theirs = evaluate([a, b, ...board, ...r]);
+      const share = theirs > mine ? 0 : theirs === mine ? 0.5 : 1;
+      if (need === 0) record(t, weight, share, mine);
+      else if (need === 1) record(t, weight, share, mine, r[0]);
+      else {
+        // Either card of an unordered pair can be the turn: credit both orders.
+        record(t, weight / 2, share, mine, r[0]);
+        record(t, weight / 2, share, mine, r[1]);
+      }
+    }
+  }
+  return t;
 }
 export function analyze(
   table: TableState,
   trials = 4500,
   random: () => number = Math.random,
+  precise = false,
 ): Analysis {
   const error = tableError(table);
   if (error) throw new Error(error);
@@ -63,16 +157,28 @@ export function analyze(
     wins = 0,
     ties = 0;
   let completed = 0;
-  const exact = board.length===5 && samplers.length===1;
+  let t = tally();
+  let method: Breakdown["method"] = "simulation";
+  let runoutCount = 0;
+  const comboCount = samplers.reduce((sum, x) => sum + x.combos.length, 0);
+  const exactCost = samplers.length === 1 ? samplers[0].combos.length * (board.length === 5 ? 1 : board.length === 4 ? 46 : board.length === 3 ? 1081 : Infinity) : Infinity;
+  const pairCost = samplers.length === 2 ? samplers[0].combos.length * samplers[1].combos.length * (board.length === 5 ? 1 : board.length === 4 ? 46 : Infinity) : Infinity;
+  const exactTwo = precise && pairCost <= 9e7;
+  const exact = (samplers.length === 1 && (board.length === 5 || (precise && exactCost <= 1.6e6))) || exactTwo;
   if (exact) {
-    const score=evaluate([...hero,...board]);
-    for (const {a,b,weight} of samplers[0].combos) {
-      const theirs=evaluate([a,b,...board]); completed+=weight;
-      if(theirs===score) {equity+=weight/2; ties+=weight;}
-      else if(theirs<score) {equity+=weight; wins+=weight;}
-    }
+    t = exactTwo ? enumerate2(hero, board, samplers[0].combos, samplers[1].combos, available) : enumerate(hero, board, samplers[0].combos, available);
+    method = "exact";
+    runoutCount = board.length === 5 ? 1 : board.length === 4 ? available.length : (available.length * (available.length - 1)) / 2;
+    completed = t.n;
+    equity = t.eq;
+    wins = t.win;
+    ties = t.tie;
   }
-  for (let trial = 0; !exact && trial < trials; trial++) {
+  const started = Date.now();
+  const budget = precise ? 200000 : trials;
+  for (let trial = 0; !exact && trial < budget; trial++) {
+    // At least 40,000 deals (±0.5 points worst case at 95%), then refine while time allows.
+    if (precise && trial >= Math.max(trials, 40000) && trial % 2000 === 0 && Date.now() - started > 1400) break;
     let hands: number[][] = [],
       used = new Set<number>(),
       valid = false;
@@ -118,6 +224,7 @@ export function analyze(
       }
       if (theirs === score) shared++;
     }
+    record(t, 1, beaten ? 0 : 1 / shared, score, board.length < 5 ? runout[board.length] : undefined);
     if (!beaten) {
       equity += 1 / shared;
       if (shared === 1) wins++;
@@ -150,7 +257,19 @@ export function analyze(
     equity,
     win: wins / completed,
     tie: ties / completed,
-    trials: exact ? samplers[0].combos.length : completed,
+    trials: exact ? samplers.reduce((x, s) => x * s.combos.length, 1) : completed,
+    breakdown: {
+      method,
+      samples: Math.round(exact ? samplers.reduce((x, s) => x * s.combos.length, 1) * Math.max(1, runoutCount) : completed),
+      runouts: runoutCount,
+      combos: comboCount,
+      margin: exact ? 0 : 1.96 * Math.sqrt(Math.max(equity * (1 - equity), 1e-4) / completed),
+      win: wins / completed,
+      tie: ties / completed,
+      lose: Math.max(0, 1 - (wins + ties) / completed),
+      categories: t.cats.map((x) => x / (t.n || 1)),
+      next: [...t.next].map(([c, x]) => ({ card: CARD_NAMES[c], equity: x.eq / (x.n || 1) })).sort((x, y) => y.equity - x.equity),
+    },
     hand: handName(
       [...table.hero, ...table.board.slice(0, BOARD_COUNT[table.street])].filter((c): c is Card => !!c),
     ),

@@ -4,6 +4,7 @@ import {
   STYLES,
   exampleTable,
   REVIEW_ACTIONS,
+  CURRENCIES,
 } from "./types";
 import type {
   HandAdvice,
@@ -12,7 +13,7 @@ import type {
   SavedHand,
   TableState,
 } from "./types";
-import { CURRENCIES, normalizeTags } from "./journal";
+import { CURRENCIES as SESSION_CURRENCIES, normalizeTags } from "./journal";
 
 const isAmount = (n: unknown): n is number =>
   typeof n === "number" && Number.isFinite(n) && n >= 0 && n <= 1e9;
@@ -170,7 +171,7 @@ export function validSession(value: unknown): value is PokerSession {
     typeof s.stakes === "string" &&
     !!s.stakes.trim() &&
     s.stakes.length <= 80 &&
-    CURRENCIES.includes(s.currency) &&
+    SESSION_CURRENCIES.includes(s.currency) &&
     cents(s.buyInCents) &&
     s.buyInCents > 0 &&
     cents(s.cashOutCents) &&
