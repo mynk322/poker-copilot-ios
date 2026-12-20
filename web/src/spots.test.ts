@@ -17,11 +17,11 @@ test('iPhone core contract opens the exact hand with no stored state', () => {
   assert.equal(s.table.smallBlind, 1); assert.equal(s.table.bigBlind, 2);
   assert.equal(readSpot('?hero=AsKd'), null);
 });
-test('shared spots default to the public Pages URL', () => {
+test('shared spots default to the public River URL', () => {
   const spot = readSpot(core);
   assert.ok(spot?.table);
   const url = new URL(spotURL(spot.table));
-  assert.equal(url.origin + url.pathname, 'https://mynk322.github.io/poker-copilot-ios/');
+  assert.equal(url.origin + url.pathname, 'https://river.mynk322.in/');
   for (const [name, value] of new URLSearchParams(core)) assert.equal(url.searchParams.get(name), value);
 });
 test('CAD and AUD links shared from iPhone retain the original currency', () => {

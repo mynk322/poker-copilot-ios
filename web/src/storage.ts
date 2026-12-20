@@ -78,15 +78,21 @@ export function validTable(value: unknown): value is TableState {
       typeof t.bettingConfirmed === "boolean")
   );
 }
-export function readTable(): TableState {
+function readEarlierStreets(value: unknown, street: number): TableState[] {
+  return Array.isArray(value) ? value.filter(validTable).filter(t => t.street < street).slice(-3) : [];
+}
+
+export function readTableDraft(): { table: TableState; earlierStreets: TableState[] } {
   try {
     const t: unknown = JSON.parse(
       localStorage.getItem("river.web.table.v1") || "null",
     );
-    return validTable(t) ? t : exampleTable();
-  } catch {
-    return exampleTable();
-  }
+    if (validTable(t)) {
+      const { earlierStreets, ...table } = t as TableState & { earlierStreets?: unknown };
+      return { table, earlierStreets: readEarlierStreets(earlierStreets, table.street) };
+    }
+  } catch { /* Use the example if browser storage is unavailable. */ }
+  return { table: exampleTable(), earlierStreets: [] };
 }
 export function readHands(fallback: SavedHand[] = []): SavedHand[] {
   try {
@@ -127,10 +133,12 @@ export function migrateHand(value: unknown): SavedHand | null {
       ? { action: a.action, amount: a.amount, reason: a.reason }
       : undefined;
   const actualAction = validAction(x.actualAction) ? x.actualAction : undefined;
+  const earlierStreets = readEarlierStreets(x.earlierStreets, x.table.street);
   return {
     id: x.id,
     date: x.date,
     table: x.table,
+    ...(earlierStreets.length ? { earlierStreets } : {}),
     note: typeof x.note === "string" ? x.note : "",
     tags: normalizeTags(
       Array.isArray(x.tags)

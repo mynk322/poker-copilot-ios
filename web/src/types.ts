@@ -88,6 +88,7 @@ export interface SavedHand {
   id: string;
   date: string;
   table: TableState;
+  earlierStreets?: TableState[];
   note: string;
   tags: string[];
   advice?: HandAdvice;
