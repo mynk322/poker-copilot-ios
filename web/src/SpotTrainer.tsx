@@ -81,7 +81,7 @@ function Challenge({ table: originalTable, choice, onChoose, onAdvisor, next, su
   const explorerId = useId();
   const needsRiverRanges = canAssumeRiverRanges(table, error);
   const canChoose = canChooseSpot(table, !!data, error, !!challenge);
-  const buttons = data?.choices || compareChoices(table, { equity: 0, callEV: 0, action: 'Call', amount: 0 } as Analysis);
+  const buttons = data?.choices || compareChoices(table);
   const selected = choice && buttons.find(c => c.choice === choice);
   const best = data && recommendedChoice(table, data.analysis);
   const feedback = useRef<HTMLElement>(null);

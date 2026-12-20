@@ -79,6 +79,25 @@ test('a missing squeeze range lets the challenger pick before opening betting co
   assert.deepEqual(headToHead(table, revealSpot('Call', null, spot.challenge)!), {
     verdict: null, riverDelta: null, actual: { action: 'fold' },
   });
+  assert.deepEqual(headToHead(table, revealSpot('Fold', null, spot.challenge)!), {
+    verdict: 'matched', riverDelta: null, actual: { action: 'fold' },
+  });
+});
+test('without EV, identical bet sizing matches and different or unknown sizing does not', () => {
+  const spot = readSpot(core)!;
+  assert.ok(spot.table);
+  const table = { ...spot.table, committed: 3 };
+  const raise = compareChoices(table).find(c => c.choice === 'Raise')!;
+  const total = raise.amount + table.committed;
+  for (const [amount, verdict] of [[total, 'matched'], [total + 1, null], [undefined, null]] as const) {
+    const reveal = revealSpot('Raise', null, { actual: { action: 'raise', amount } })!;
+    const comparison = headToHead(table, reveal);
+    assert.equal(comparison.verdict, verdict);
+    assert.equal(comparison.riverDelta, null);
+  }
+  assert.equal(headToHead(table, revealSpot('Call', null, { actual: { action: 'call', amount: 8 } })!).verdict, 'matched');
+  const free = { ...table, toCall: 0 };
+  assert.equal(headToHead(free, revealSpot('Call', null, { actual: { action: 'check' } })!).verdict, 'matched');
 });
 test('CAD and AUD links shared from iPhone retain the original currency', () => {
   for (const currency of ['CAD', 'AUD']) {

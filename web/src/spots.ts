@@ -169,13 +169,15 @@ export function assumeMissingRiverBettingRanges(table: TableState): TableState {
   const bettors = new Set(labeled.length ? labeled : active.filter(p => !['called', 'checked'].includes(p.action || '')));
   return { ...table, players: table.players.map(p => bettors.has(p) && !p.range?.trim() ? { ...p, range: '*' } : p) };
 }
-export function recommendedChoice(table: TableState, a: Analysis): Choice {
+export function recommendedChoice(table: TableState, a: Pick<Analysis, 'action' | 'amount'>): Choice {
   table = normalizedTable(table);
   return a.action === 'Fold' ? 'Fold' : ['Raise', 'Bet'].includes(a.action) ||
     (a.action === 'All-in' && a.amount > Math.min(table.toCall, table.stack)) ? 'Raise' : 'Call';
 }
 export interface ChoiceEV { choice: Choice; label: string; ev: number | null; amount: number; available: boolean }
-export function compareChoices(input: TableState, a: Analysis, raiseTo?: number): ChoiceEV[] {
+export function compareChoices(input: TableState, a: Pick<Analysis, 'action' | 'amount' | 'equity' | 'callEV'> = {
+  action: 'Call', amount: 0, equity: 0, callEV: 0,
+}, raiseTo?: number): ChoiceEV[] {
   const t = normalizedTable(input), limits = bettingLimits(t), { call, pot } = callPrice(t);
   const suggested = recommendedChoice(t, a) === 'Raise' ? a.amount : limits.minimum - (t.committed || 0);
   const raise = raiseTo === undefined ? Math.min(t.stack, Math.max(limits.minimum - (t.committed || 0), suggested)) : raiseTo - (t.committed || 0);
@@ -207,8 +209,15 @@ export function revealSpot(choice: Choice | undefined, data: { analysis: Analysi
 export function headToHead(input: TableState, reveal: NonNullable<ReturnType<typeof revealSpot>>) {
   const { data, choice, challenge } = reveal;
   const actual = challenge?.actual;
-  if (!data) return { verdict: null, riverDelta: null, actual };
   const table = normalizedTable(input);
+  if (!data) {
+    const pick = compareChoices(table).find(c => c.choice === choice && c.available);
+    const action = choice === 'Fold' ? 'fold' : choice === 'Raise' ? 'raise' : table.toCall > 0 ? 'call' : 'check';
+    const amount = pick && pick.amount + (choice === 'Raise' ? table.committed || 0 : 0);
+    const matched = pick && actual?.action === action && (actual.amount === undefined
+      ? choice !== 'Raise' : amount !== undefined && Math.abs(actual.amount - amount) < 1e-6);
+    return { verdict: matched ? 'matched' : null, riverDelta: null, actual } as const;
+  }
   const { analysis, choices } = data;
   const value = (pick?: ChoiceEV) => pick?.available ? pick.ev : null;
   const yours = value(choices.find(c => c.choice === choice));
