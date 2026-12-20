@@ -46,6 +46,12 @@ struct SavedHandDetailView: View {
                                 }
                             }
                         }.buttonStyle(.plain)
+                        if let url = hand.challengeURL {
+                            ShareLink(item: url) {
+                                Label("Beat My Spot", systemImage: "square.and.arrow.up")
+                                    .frame(maxWidth: .infinity, minHeight: 36, alignment: .leading)
+                            }.font(.subheadline.weight(.semibold)).buttonStyle(.bordered).tint(Palette.green)
+                        }
                         PaperPanel {
                             VStack(alignment: .leading, spacing: 12) {
                                 HStack {

@@ -28,6 +28,8 @@ struct PokerSession: Codable, Identifiable {
     var cashOut: Decimal = 200
     var handIDs: [UUID] = []
     var durationMinutes: Int? = nil
+    var handsPlayed: Int? = nil
+    var bigBlind: Decimal? = nil
     var net: Decimal { cashOut - buyIn }
     var durationLabel: String? {
         guard let durationMinutes, durationMinutes > 0 else { return nil }
@@ -41,7 +43,9 @@ struct PokerSession: Codable, Identifiable {
         !buyIn.isNaN && !cashOut.isNaN && buyIn > 0 && cashOut >= 0 &&
         buyIn <= MoneyEntry.maximum && cashOut <= MoneyEntry.maximum &&
         !stakes.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty &&
-        (durationMinutes.map { $0 > 0 } ?? true)
+        (durationMinutes.map { $0 > 0 } ?? true) &&
+        (handsPlayed.map { $0 > 0 } ?? true) &&
+        (bigBlind.map { !$0.isNaN && $0 > 0 && $0 <= MoneyEntry.maximum } ?? true)
     }
     func money(_ amount: Decimal, signed: Bool = false) -> String {
         (signed && amount > 0 ? "+" : "") + amount.formatted(.currency(code: currency))
@@ -108,7 +112,15 @@ extension SavedHand {
     }
 
     /// Public spot data only: no local session results, dates, IDs, or player names.
-    var replayURL: URL? {
+    var replayURL: URL? { spotURL() }
+
+    var challengeURL: URL? {
+        guard let game = table.engineState, game.heroStack > 0, game.pot >= game.toCall,
+              Set(game.hero.cards + game.board).count == game.board.count + 2 else { return nil }
+        return decisionSnapshot.spotURL(challenge: true)
+    }
+
+    private func spotURL(challenge: Bool = false) -> URL? {
         guard table.hasCompleteCards, !table.needsPot else { return nil }
         struct SharedOpponent: Encodable {
             var style: String
@@ -134,6 +146,16 @@ extension SavedHand {
             .init(name: "opponents", value: json)
         ]
         if let committed = table.heroCommitted { components.queryItems?.append(.init(name: "committed", value: String(committed))) }
+        if challenge {
+            components.queryItems?.append(.init(name: "challenge", value: "1"))
+            if let actualAction {
+                let action = actualAction == .bet || actualAction == .allIn ? ReviewAction.raise : actualAction
+                components.queryItems?.append(.init(name: "actual", value: action.rawValue))
+                if action.hasAmount, let actualAmount, actualAmount.isFinite, actualAmount >= 0 {
+                    components.queryItems?.append(.init(name: "actualAmt", value: String(actualAmount)))
+                }
+            }
+        }
         return components.url
     }
 }
