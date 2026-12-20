@@ -206,7 +206,7 @@ export function evaluateLeakDrillSpot(
       const unrecordedIdx = activeOpponents.findIndex(({ p }) => {
         if ((p.committed || 0) > 0) return false;
         const act = t.street === 0 ? p.preflop || "unknown" : p.action || "unknown";
-        return act === "unknown" || act === "";
+        return act === "unknown" || act === "none";
       });
       if (unrecordedIdx >= 0) {
         oppCommitments[unrecordedIdx] = Math.max(
@@ -217,10 +217,15 @@ export function evaluateLeakDrillSpot(
     }
   }
   const heroTotal = (t.committed || 0) + callCost;
-  const excessFromOpponents = oppCommitments.reduce(
-    (sum, c) => sum + Math.max(0, c - heroTotal),
-    0,
-  );
+  const excessFromOpponents = oppCommitments.reduce((sum, c, idx) => {
+    const p = activeOpponents[idx].p;
+    const isCall =
+      t.street === 0
+        ? ["called", "limped"].includes(p.preflop || "")
+        : p.action === "called";
+    if (!(p.committed || 0) && p.stack === 0 && isCall) return sum;
+    return sum + Math.max(0, c - heroTotal);
+  }, 0);
   const unmatched = Math.max(t.toCall - callCost, excessFromOpponents);
   const potBB = Math.max(0, t.pot - unmatched) / t.bigBlind;
 

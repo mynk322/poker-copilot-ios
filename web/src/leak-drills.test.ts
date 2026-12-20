@@ -451,6 +451,48 @@ test("Free-check, short-stack all-in call, multiway, and capped short-opponent r
         expectedUnrecRaiseEV,
     ) < 1e-9,
   );
+
+  // Short all-in caller with missing committed amount does not erase winnable main-pot chips
+  const shortAllInCallerTable = makeBaseTable();
+  shortAllInCallerTable.stack = 10;
+  shortAllInCallerTable.toCall = 50;
+  shortAllInCallerTable.pot = 60;
+  shortAllInCallerTable.players = [
+    {
+      id: "p1",
+      name: "Player 1",
+      style: "Unknown",
+      stack: 0,
+      committed: undefined,
+      active: true,
+      action: "called",
+    },
+    {
+      id: "p2",
+      name: "Player 2",
+      style: "Unknown",
+      stack: 100,
+      committed: 50,
+      active: true,
+      action: "bet",
+    },
+  ];
+  const shortAllInCallerSpot = buildLeakDrillDeck([
+    makeHand("h-short-allin-caller", 13_800, {
+      tags: ["Mistake"],
+      table: shortAllInCallerTable,
+    }),
+  ]).spots[0];
+  const shortAllInCallerEV = evaluateLeakDrillSpot(shortAllInCallerSpot);
+  // Only Opp2's verified 40-chip excess is subtracted; the 20-chip (10 BB) main pot remains winnable
+  const expectedShortAllInCallerCall =
+    shortAllInCallerEV.equity * 10 - (1 - shortAllInCallerEV.equity) * 5;
+  assert.ok(
+    Math.abs(
+      (shortAllInCallerEV.values.find((v) => v.action === "Call")?.value ?? 0) -
+        expectedShortAllInCallerCall,
+    ) < 1e-9,
+  );
 });
 
 test("Mastery persistence tracks accuracy, rejects unavailable actions, and recovers from corrupt storage", () => {
