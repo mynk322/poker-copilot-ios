@@ -9,17 +9,6 @@ extension HandAdvice {
     }
 }
 
-extension SavedHand {
-    /// Use the same inferred blinds/wagers as advice, without changing the saved inputs.
-    var decisionSnapshot: SavedHand {
-        guard let game = table.engineState else { return self }
-        var hand = self
-        hand.table.pot = game.pot
-        hand.table.toCall = game.toCall
-        return hand
-    }
-}
-
 struct EngineAdvicePanel: View {
     var onSetup: () -> Void = {}
     @EnvironmentObject private var store: TableStore

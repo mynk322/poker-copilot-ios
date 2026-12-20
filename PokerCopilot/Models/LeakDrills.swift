@@ -172,13 +172,18 @@ struct LeakSpotProgress: Codable {
 @MainActor
 final class LeakDrillStore: ObservableObject {
     @Published private(set) var progress: [String: LeakSpotProgress]
+    @Published private(set) var studyDays: Set<String>
     private let defaults: UserDefaults
+    private let calendar: Calendar
     private static let key = "river.leak-drills.v1"
+    private static let studyDaysKey = "river.leak-drill-study-days.v1"
 
-    init(defaults: UserDefaults = .standard) {
+    init(defaults: UserDefaults = .standard, calendar: Calendar = .autoupdatingCurrent) {
         self.defaults = defaults
+        self.calendar = calendar
         progress = defaults.data(forKey: Self.key)
             .flatMap { try? JSONDecoder().decode([String: LeakSpotProgress].self, from: $0) } ?? [:]
+        studyDays = Set(defaults.stringArray(forKey: Self.studyDaysKey) ?? [])
     }
 
     var accuracy: String {
@@ -188,7 +193,7 @@ final class LeakDrillStore: ObservableObject {
         return (Double(correct) / Double(attempts)).formatted(.percent.precision(.fractionLength(0)))
     }
 
-    func recordAnswer(spotID: String, action: TrainerAction, evaluation: TrainerEvaluation) {
+    func recordAnswer(spotID: String, action: TrainerAction, evaluation: TrainerEvaluation, now: Date = Date()) {
         guard evaluation.values.contains(where: { $0.action == action }) else { return }
         var record = progress[spotID, default: LeakSpotProgress()]
         let correct = evaluation.accepts(action)
@@ -198,6 +203,11 @@ final class LeakDrillStore: ObservableObject {
         record.lastAction = action
         progress[spotID] = record
         if let data = try? JSONEncoder().encode(progress) { defaults.set(data, forKey: Self.key) }
+        let today = DailyTrainerStore.dayKey(now, calendar: calendar)
+        if !studyDays.contains(today) {
+            studyDays.insert(today)
+            defaults.set(Array(studyDays), forKey: Self.studyDaysKey)
+        }
     }
 
     func masteredCount(for spots: [LeakDrillSpot]) -> Int { spots.filter { isMastered($0.id) }.count }
