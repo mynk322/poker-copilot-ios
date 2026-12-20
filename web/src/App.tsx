@@ -557,7 +557,7 @@ export default function App() {
           id: localId(),
           date: new Date().toISOString(),
           table: clone(table),
-          earlierStreets: clone(earlierStreets),
+          earlierStreets: clone(earlierStreets.filter(snapshot => snapshot.street < table.street)),
           note: "",
           tags: [],
           advice: result && !loading && !provisional ? { action: result.action, amount: result.amount, reason: result.reason } : undefined,

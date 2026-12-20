@@ -22,13 +22,16 @@ export type ReplayResult = { decision: ReplayDecision; error?: never } | { error
 type Swing = Pick<ReplayDecision, "equity" | "ev">;
 
 export function recordStreet(earlierStreets: TableState[], from: TableState, to: TableState) {
-  if (from.street === to.street) return earlierStreets;
-  const kept = earlierStreets.filter(t => t.street < Math.min(from.street, to.street));
+  if (from.street === to.street) {
+    return earlierStreets.some(t => t.street > to.street)
+      ? earlierStreets.filter(t => t.street < to.street) : earlierStreets;
+  }
+  const kept = earlierStreets.filter(t => t.street !== from.street && t.street !== to.street);
   const cards = visibleHandCards(from);
-  if (to.street > from.street && cards.length === BOARD_COUNT[from.street] + 2 && new Set(cards).size === cards.length) {
+  if (cards.length === BOARD_COUNT[from.street] + 2 && new Set(cards).size === cards.length) {
     kept.push(changePhotoStreet(from, from.street));
   }
-  return kept;
+  return kept.sort((a, b) => a.street - b.street);
 }
 
 function recordedStreet(earlierStreets: TableState[], table: TableState, street: number) {
@@ -38,8 +41,9 @@ function recordedStreet(earlierStreets: TableState[], table: TableState, street:
 }
 
 export function changeReplayStreet(table: TableState, earlierStreets: TableState[], street: number) {
+  if (street === table.street) return { table, earlierStreets };
   const next = moveStreet(table, street);
-  const recorded = street < table.street && recordedStreet(earlierStreets, table, street);
+  const recorded = recordedStreet(earlierStreets, table, street);
   return {
     table: recorded ? { ...recorded, board: next.board, example: next.example } : next,
     earlierStreets: recordStreet(earlierStreets, table, next),

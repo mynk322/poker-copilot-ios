@@ -79,7 +79,11 @@ export function validTable(value: unknown): value is TableState {
   );
 }
 function readEarlierStreets(value: unknown, street: number): TableState[] {
-  return Array.isArray(value) ? value.filter(validTable).filter(t => t.street < street).slice(-3) : [];
+  return readStreetSnapshots(value).filter(t => t.street < street).slice(-3);
+}
+
+function readStreetSnapshots(value: unknown): TableState[] {
+  return Array.isArray(value) ? value.filter(validTable) : [];
 }
 
 export function readTableDraft(): { table: TableState; earlierStreets: TableState[] } {
@@ -89,7 +93,7 @@ export function readTableDraft(): { table: TableState; earlierStreets: TableStat
     );
     if (validTable(t)) {
       const { earlierStreets, ...table } = t as TableState & { earlierStreets?: unknown };
-      return { table, earlierStreets: readEarlierStreets(earlierStreets, table.street) };
+      return { table, earlierStreets: readStreetSnapshots(earlierStreets).filter(t => t.street !== table.street).slice(-3) };
     }
   } catch { /* Use the example if browser storage is unavailable. */ }
   return { table: exampleTable(), earlierStreets: [] };
