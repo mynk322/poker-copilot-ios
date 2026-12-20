@@ -398,6 +398,18 @@ test("Free-check, short-stack all-in call, multiway, and capped short-opponent r
         expectedMultiShortCall,
     ) < 1e-9,
   );
+
+  // Micro-stakes raise sizing rounds to legal cent increments (never 12.5 cents)
+  const microTable = makeBaseTable();
+  microTable.smallBlind = 0.01;
+  microTable.bigBlind = 0.02;
+  microTable.pot = 0.12;
+  microTable.toCall = 0.05;
+  microTable.minRaise = 0.1;
+  microTable.stack = 2;
+  microTable.players[0].stack = 2;
+  microTable.players[0].committed = 0.05;
+  assert.equal(drillRaiseTo(microTable), 0.13);
 });
 
 test("Mastery persistence tracks accuracy, rejects unavailable actions, and recovers from corrupt storage", () => {

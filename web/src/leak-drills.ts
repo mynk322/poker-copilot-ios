@@ -1,5 +1,5 @@
 import { analyze } from "./engine";
-import { bettingLimits, inferredCommitment, normalizedTable } from "./betting";
+import { bettingLimits, chipStep, inferredCommitment, normalizedTable } from "./betting";
 import { tagKey } from "./journal";
 import { assumeMissingRiverBettingRanges, seedOf, seeded } from "./spots";
 import type { Choice } from "./spots";
@@ -71,7 +71,10 @@ export function drillCallCost(table: TableState): number {
 export function drillRaiseTo(table: TableState): number {
   const t = normalizedTable(table);
   const limits = bettingLimits(t);
-  return Math.min(limits.maximum, Math.max(limits.minimum, limits.current * 2.5));
+  const step = Math.max(0.01, chipStep(t.bigBlind));
+  const target = Math.round((limits.current * 2.5) / step) * step;
+  const rounded = Math.round(target * 100) / 100;
+  return Math.min(limits.maximum, Math.max(limits.minimum, rounded));
 }
 
 export function drillActionAvailable(table: TableState, action: Choice): boolean {
