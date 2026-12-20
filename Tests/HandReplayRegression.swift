@@ -20,13 +20,18 @@ struct HandReplayRegression {
         for (style, wireStyle) in shareStyles {
             read.players[0].style = style
             read.players[0].note = "Never shared"
-            let url = SavedHand(table: read).replayURL!
-            let raw = URLComponents(url: url, resolvingAgainstBaseURL: false)!.queryItems!.first { $0.name == "opponents" }!.value!
-            let opponents = try JSONSerialization.jsonObject(with: Data(raw.utf8)) as! [[String: Any]]
-            precondition(opponents[0]["style"] as? String == wireStyle && opponents[0]["note"] == nil)
+            let saved = SavedHand(table: read)
+            for url in [saved.replayURL!, saved.challengeURL!] {
+                let raw = query(url)["opponents"]!
+                let opponents = try JSONSerialization.jsonObject(with: Data(raw.utf8)) as! [[String: Any]]
+                precondition(opponents[0]["style"] as? String == wireStyle && opponents[0]["note"] == nil)
+            }
         }
 
-        let spots = ReplaySpot.timeline(for: SavedHand(table: river, earlierStreets: [flop]))
+        var reviewedHand = SavedHand(table: river, earlierStreets: [flop])
+        reviewedHand.actualAction = .raise
+        reviewedHand.actualAmount = 42.5
+        let spots = ReplaySpot.timeline(for: reviewedHand)
         precondition(spots.map(\.id) == Street.allCases)
         precondition(spots.map(\.isEstimated) == [true, false, true, false])
         precondition(spots.map { $0.table.pot } == [80, 24, 80, 80])
@@ -71,6 +76,15 @@ struct HandReplayRegression {
                          "Share Spot must serialize the exact street without future cards")
             precondition(params["pot"] == String(game.pot) && params["call"] == String(game.toCall))
             precondition(!url.absoluteString.contains("Private"))
+            let challenge = spot.challengeURL!
+            let challengeParams = query(challenge)
+            precondition(challenge.scheme == "https" && challenge.host == "river.mynk322.in" && challenge.path == "/")
+            precondition(challengeParams["challenge"] == "1")
+            precondition(challengeParams.filter { !["challenge", "actual", "actualAmt", "opponents"].contains($0.key) } ==
+                         params.filter { $0.key != "opponents" })
+            precondition(challengeParams["board"] == expectedBoard && !challenge.absoluteString.contains("Private"))
+            precondition(challengeParams["actual"] == (spot.id == .river ? "raise" : nil))
+            precondition(challengeParams["actualAmt"] == (spot.id == .river ? "42.5" : nil))
             let options = EquityOptions(maxExactTrials: 0, iterations: 500)
             let analysis = try await ReplayAnalysis.evaluate(spot.table, options: options)!
             let advice = try await Advisor.recommendAsync(game, options: options)
@@ -90,6 +104,28 @@ struct HandReplayRegression {
         precondition(ReplaySwing.biggest(in: swings, by: \.equity) == .turn, "Select the largest absolute move and break ties in street order")
         precondition(ReplaySwing.biggest(in: swings, by: \.ev) == .flop)
         precondition(ReplaySwing.biggest(in: [.flop: ReplaySwing(equity: 0, ev: 0)], by: \.equity) == nil)
+        var savedTable = river
+        savedTable.setStreet(.flop)
+        let saved = SavedHand(table: savedTable)
+        precondition(query(saved.challengeURL!)["board"] == "Qh8c2s")
+        precondition(query(saved.challengeURL!)["actual"] == nil)
+        for (actual, wireAction) in [(ReviewAction.fold, "fold"), (.check, "check"), (.call, "call"),
+                                     (.raise, "raise"), (.bet, "raise"), (.allIn, "raise")] {
+            var played = saved
+            played.actualAction = actual
+            played.actualAmount = 9.25
+            let params = query(played.challengeURL!)
+            precondition(params["actual"] == wireAction && params["actualAmt"] == (actual.hasAmount ? "9.25" : nil))
+        }
+        var amountlessCall = saved
+        amountlessCall.actualAction = .call
+        precondition(query(amountlessCall.challengeURL!)["actualAmt"] == nil)
         print("Hand replay regressions passed: recorded/estimated context, exact board and spot URL, PokerEngine advice and EV, and adjacent swing highlights")
+        print("Beat My Spot regressions passed: public URL, street-only board, and optional recorded play")
+    }
+
+    private static func query(_ url: URL) -> [String: String] {
+        Dictionary(uniqueKeysWithValues: URLComponents(url: url, resolvingAgainstBaseURL: false)!
+            .queryItems!.map { ($0.name, $0.value ?? "") })
     }
 }
