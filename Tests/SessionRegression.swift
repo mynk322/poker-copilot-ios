@@ -123,7 +123,7 @@ struct SessionRegression {
         precondition(summary.points.map(\.id) == [firstID, secondID])
         precondition(summary.points.map(\.cumulativeNet) == [-40, 35] && summary.totalNet == 35 && summary.sessionCount == 2)
         precondition(summary.hourlyRate == 30, "Exclude the untimed session from both parts of the hourly rate")
-        precondition(summary.linkedHandsBBPer100 == 1250)
+        precondition(summary.averageNetPerSession == Decimal(string: "17.50"))
         precondition(summary.adviceAlignmentRate == 0.5 && summary.adviceAlignmentDelta == 1)
         precondition(summary.biggestLeakImproved?.action == .fold && summary.biggestLeakImproved?.differenceRateDrop == 1)
         let encoded = try JSONEncoder().encode(second)
@@ -151,13 +151,19 @@ struct SessionRegression {
                      "Share a preflop spot with the same normalized pot shown on the card")
 
         let empty = BankrollAnalytics.summarize(sessions: [], hands: [], currency: "USD")
-        precondition(empty.points.isEmpty && empty.totalNet == 0 && empty.hourlyRate == nil && empty.linkedHandsBBPer100 == nil)
+        precondition(empty.points.isEmpty && empty.totalNet == 0 && empty.hourlyRate == nil && empty.averageNetPerSession == nil)
         precondition(empty.adviceAlignmentRate == nil && empty.adviceAlignmentDelta == nil && empty.biggestLeakImproved == nil)
         second.stakes = "unknown"
         second.durationMinutes = 0
         second.handIDs = [unplayable.id]
         let invalid = BankrollAnalytics.summarize(sessions: [second], hands: [low, unplayable], currency: "USD")
-        precondition(!second.isValid && second.durationLabel == nil && invalid.hourlyRate == nil && invalid.linkedHandsBBPer100 == nil)
+        precondition(!second.isValid && second.durationLabel == nil && invalid.hourlyRate == nil)
+        precondition(invalid.averageNetPerSession == 75, "Average P&L must not depend on parseable stakes or duration")
+        var relinked = second
+        relinked.handIDs += [low.id, high.id]
+        let relinkedSummary = BankrollAnalytics.summarize(sessions: [relinked], hands: hands, currency: "USD")
+        precondition(relinkedSummary.averageNetPerSession == invalid.averageNetPerSession,
+                     "Linking more study hands must not change the average session result")
         precondition(invalid.adviceAlignmentRate == 0 && invalid.adviceAlignmentDelta == nil && invalid.biggestLeakImproved == nil)
         let noReplay = SessionRecapSummary(session: second, hands: hands)
         precondition(noReplay.biggestPotHand?.id == unplayable.id && noReplay.replayURL == nil && noReplay.adviceMatchPercent == nil)

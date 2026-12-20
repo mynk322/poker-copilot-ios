@@ -17,13 +17,13 @@ struct BankrollSummary {
     let currency: String
     let points: [BankrollPoint]
     let hourlyRate: Decimal?
-    let linkedHandsBBPer100: Double?
     let adviceAlignmentRate: Double?
     let adviceAlignmentDelta: Double?
     let biggestLeakImproved: LeakImprovement?
 
     var totalNet: Decimal { points.last?.cumulativeNet ?? 0 }
     var sessionCount: Int { points.count }
+    var averageNetPerSession: Decimal? { points.isEmpty ? nil : totalNet / Decimal(sessionCount) }
 }
 
 enum BankrollAnalytics {
@@ -31,22 +31,14 @@ enum BankrollAnalytics {
         let ordered = sessions.filter { $0.currency == currency }.sorted {
             $0.date == $1.date ? $0.id.uuidString < $1.id.uuidString : $0.date < $1.date
         }
-        let handIDs = Set(hands.lazy.filter { $0.table.currency == currency }.map(\.id))
         var cumulative: Decimal = 0
         var timedNet: Decimal = 0
         var totalMinutes: Decimal = 0
-        var totalBB: Decimal = 0
-        var linkedCount = 0
         let points = ordered.map { session in
             cumulative += session.net
             if let duration = session.durationMinutes, duration > 0 {
                 timedNet += session.net
                 totalMinutes += Decimal(duration)
-            }
-            let count = handIDs.intersection(session.handIDs).count
-            if count > 0, let blind = bigBlind(in: session.stakes) {
-                totalBB += session.net / blind
-                linkedCount += count
             }
             return BankrollPoint(id: session.id, date: session.date, title: session.title,
                                  sessionNet: session.net, cumulativeNet: cumulative)
@@ -70,18 +62,8 @@ enum BankrollAnalytics {
 
         return .init(currency: currency, points: points,
                      hourlyRate: totalMinutes > 0 ? timedNet * 60 / totalMinutes : nil,
-                     linkedHandsBBPer100: linkedCount > 0 ? NSDecimalNumber(decimal: totalBB * 100 / Decimal(linkedCount)).doubleValue : nil,
                      adviceAlignmentRate: ActionBreakdown.summary(reviewed).matchRate,
                      adviceAlignmentDelta: delta, biggestLeakImproved: improvement)
-    }
-
-    private static func bigBlind(in stakes: String) -> Decimal? {
-        let parts = stakes.split(separator: "/", maxSplits: 1)
-        let amount = #"^[\s\p{Sc}]*([0-9]+(?:[.,][0-9]{1,2})?)(?=\s|$)"#
-        guard parts.count == 2, let range = parts[1].range(of: amount, options: .regularExpression) else { return nil }
-        let raw = parts[1][range].trimmingCharacters(in: .whitespaces.union(.symbols))
-        guard let value = MoneyEntry.parse(raw), value > 0 else { return nil }
-        return value
     }
 }
 
@@ -130,8 +112,10 @@ struct SessionRecapSummary {
         reviewedCount = alignment.reviewed
         adviceMatchPercent = alignment.matchRate.map { Int(($0 * 100).rounded()) }
 
-        let ranked = linked.map(\.decisionSnapshot).filter { $0.table.pot.isFinite }.sorted {
-            $0.table.pot == $1.table.pot ? $0.id.uuidString < $1.id.uuidString : $0.table.pot > $1.table.pot
+        let snapshots = linked.map(\.decisionSnapshot).filter { $0.table.pot.isFinite }
+        let ranked = snapshots.sorted { first, second in
+            if first.table.pot == second.table.pot { return first.id.uuidString < second.id.uuidString }
+            return first.table.pot > second.table.pot
         }
         if let playable = ranked.lazy.compactMap({ snapshot -> (SavedHand, URL)? in
             guard snapshot.table.isReady, snapshot.table.heroStack > 0 else { return nil }
