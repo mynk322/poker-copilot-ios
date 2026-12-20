@@ -1,24 +1,27 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useId, useMemo, useRef, useState } from 'react';
 import { ArrowRight, ArrowUpRight, Check, Copy, Download, Flame, LoaderCircle, Share2, Sparkles, Target, Trophy } from 'lucide-react';
-import type { TableState } from './types';
+import type { SavedHand, TableState } from './types';
 import { BOARD_COUNT, STREETS, money } from './types';
 import type { Analysis } from './engine';
 import { PlayingCard } from './components';
-import { assumeMissingRiverBettingRanges, compareChoices, dailySpots, localDay, readTrainer, recommendedChoice, spotAssumptions, spotURL, trainerStats, writeTrainer, TRAINER_KEY } from './spots';
+import { assumeMissingRiverBettingRanges, compareChoices, dailySpots, headToHead, localDay, readTrainer, recommendedChoice, revealSpot, savedChallengeURL, spotAssumptions, spotURL, trainerStats, writeTrainer, TRAINER_KEY } from './spots';
 import type { Choice, ChoiceEV, SharedSpot, TrainerHistory } from './spots';
 import { downloadCard, handCard } from './share-card';
-import { canAssumeRiverRanges } from './spot-analysis';
+import { canAssumeRiverRanges, canChooseSpot } from './spot-analysis';
 import { normalizedTable } from './betting';
 import { WhatIfExplorer } from './WhatIfExplorer';
 
-export function ShareSpot({ table, linkOnly = false }: { table: TableState; linkOnly?: boolean }) {
+export function ShareSpot({ table, linkOnly = false, hand, estimated = false }: {
+  table: TableState; linkOnly?: boolean; hand?: SavedHand; estimated?: boolean;
+}) {
   const [message, setMessage] = useState(''), [busy, setBusy] = useState(false), [fallback, setFallback] = useState('');
+  const link = () => hand ? savedChallengeURL(hand, table, estimated) : spotURL(table);
   const share = async (mode: 'link' | 'image' | 'download') => {
     setMessage(''); setFallback('');
     try {
-      const url = spotURL(table);
+      const url = link();
       if (mode === 'link') {
-        if (navigator.share) await navigator.share({ title: 'What would you do? — River', text: 'Pick your play, then reveal River’s take.', url });
+        if (navigator.share) await navigator.share({ title: hand ? 'Beat My Spot — River' : 'What would you do? — River', text: 'Pick your play, then reveal River’s take.', url });
         else { await navigator.clipboard.writeText(url); setMessage('Challenge link copied.'); }
       } else {
         setBusy(true);
@@ -29,14 +32,14 @@ export function ShareSpot({ table, linkOnly = false }: { table: TableState; link
     } catch (error) {
       if (error instanceof Error && error.name === 'AbortError') return;
       if (mode === 'link') {
-        try { setFallback(spotURL(table)); setMessage('Select and copy your challenge link below.'); }
+        try { setFallback(link()); setMessage('Select and copy your challenge link below.'); }
         catch (e) { setMessage(e instanceof Error ? e.message : 'Complete the hand first.'); }
       } else setMessage(error instanceof Error ? error.message : 'Sharing failed. Try the link instead.');
     } finally { setBusy(false); }
   };
   return <div className="spot-sharing">
     <div className="spot-share-buttons">
-      <button className="secondary-button" onClick={() => share('link')}><Share2 size={16} /> {linkOnly ? 'Share Spot' : 'Share challenge'}</button>
+      <button type="button" className="secondary-button" onClick={() => share('link')}><Share2 size={16} /> {hand ? 'Beat My Spot' : linkOnly ? 'Share Spot' : 'Share challenge'}</button>
       {!linkOnly && <>
         <button className="text-button" disabled={busy} onClick={() => share('image')}>{busy ? <LoaderCircle size={16} className="spin" /> : <Copy size={16} />} Share image</button>
         <button className="text-button" disabled={busy} onClick={() => share('download')}><Download size={16} /> Download card</button>
@@ -64,29 +67,40 @@ function useSpotAnalysis(table: TableState) {
   return { data, error, retry: () => setRetry(v => v + 1) };
 }
 
-function Challenge({ table: originalTable, choice, onChoose, onAdvisor, next, subtitle, explore = false }: {
+function Challenge({ table: originalTable, choice, onChoose, onAdvisor, next, subtitle, explore = false, challenge, onTrain }: {
   table: TableState; choice?: Choice; onChoose: (choice: Choice, correct: boolean) => void;
   onAdvisor: (table: TableState) => void; next?: () => void; subtitle: string; explore?: boolean;
+  challenge?: SharedSpot['challenge']; onTrain?: () => void;
 }) {
   const [uniform, setUniform] = useState(false);
+  const [raiseTo, setRaiseTo] = useState<number>();
   const baseTable = useMemo(() => normalizedTable(originalTable), [originalTable]);
   const table = useMemo(() => uniform ? assumeMissingRiverBettingRanges(baseTable) : baseTable, [baseTable, uniform]);
   const { data, error, retry } = useSpotAnalysis(table);
+  const reveal = revealSpot(choice, data, challenge, raiseTo);
+  const comparison = reveal?.challenge && headToHead(table, reveal);
+  const explorerId = useId();
   const needsRiverRanges = canAssumeRiverRanges(table, error);
-  const buttons = data?.choices || compareChoices(table, { equity: 0, callEV: 0, action: 'Call', amount: 0 } as Analysis);
-  const selected = choice && data?.choices.find(c => c.choice === choice);
+  const canChoose = canChooseSpot(table, !!data, error, !!challenge);
+  const buttons = data?.choices || compareChoices(table);
+  const selected = choice && buttons.find(c => c.choice === choice);
   const best = data && recommendedChoice(table, data.analysis);
+  const separateRaise = raiseTo !== undefined && Math.abs(raiseTo - (table.committed || 0) - (buttons.find(c => c.choice === 'Raise')?.amount ?? 0)) >= 1e-6;
+  const choose = (pick: ChoiceEV) => {
+    if (challenge && pick.choice === 'Raise') setRaiseTo(pick.amount + (table.committed || 0));
+    onChoose(pick.choice, pick.choice === best);
+  };
   const feedback = useRef<HTMLElement>(null);
   const rangeError = useRef<HTMLDivElement>(null);
   const previousChoice = useRef(choice);
   useEffect(() => {
-    if (choice && choice !== previousChoice.current && (data || needsRiverRanges)) {
+    if (choice && choice !== previousChoice.current && canChoose) {
       const target = data ? feedback.current : rangeError.current;
       target?.focus({ preventScroll: true });
       target?.scrollIntoView({ block: 'start' });
       previousChoice.current = choice;
     }
-  }, [choice, data, needsRiverRanges]);
+  }, [choice, data, canChoose]);
   const ev = (value: number) => `${value >= 0 ? '+' : '−'}${money(table, Math.abs(value))}`;
   return <div className="challenge-layout">
     <section className="challenge-card" aria-label="Poker spot challenge">
@@ -98,36 +112,60 @@ function Challenge({ table: originalTable, choice, onChoose, onAdvisor, next, su
         <div className="challenge-hero"><span className="eyebrow">YOUR HAND</span><div>{table.hero.map((c, i) => <PlayingCard key={i} card={c} />)}</div></div>
       </div>
       <div className="challenge-amounts"><div><span>TO CALL</span><strong>{money(table, table.toCall)}</strong></div><div><span>YOUR STACK</span><strong>{money(table, table.stack)}</strong></div><div><span>BLINDS</span><strong>{money(table, table.smallBlind)} / {money(table, table.bigBlind)}</strong></div></div>
-      <div className="challenge-pick"><p>{choice ? 'Your decision is in.' : 'Trust your read. What’s your move?'}</p><div className="choice-buttons">{buttons.map(c => <button key={c.choice} className={`${choice === c.choice ? 'selected' : ''} ${choice && best === c.choice ? 'recommended' : ''}`} disabled={!!choice || (!data && !needsRiverRanges) || !c.available} onClick={() => onChoose(c.choice, c.choice === best)}>{choice && best === c.choice && <Check size={16} />}{c.label}{c.amount > 0 && (choice || c.choice === 'Call') && <small>{money(table, c.amount)}</small>}</button>)}</div>{!choice && <small>Choose first. River’s recommendation stays hidden until you do.</small>}</div>
+      <div className="challenge-pick"><p>{choice ? 'Your decision is in.' : 'Trust your read. What’s your move?'}</p><div className="choice-buttons">{buttons.map(c => <button key={c.choice} className={`${choice === c.choice ? 'selected' : ''} ${choice && best === c.choice && !(separateRaise && c.choice === 'Raise') ? 'recommended' : ''}`} disabled={!!choice || !canChoose || !c.available} onClick={() => choose(c)}>{choice && best === c.choice && !(separateRaise && c.choice === 'Raise') && <Check size={16} />}{c.label}{c.amount > 0 && (choice || c.choice === 'Call') && <small>{money(table, c.choice === 'Raise' && raiseTo !== undefined ? raiseTo - (table.committed || 0) : c.amount)}</small>}</button>)}</div>{!choice && <small>Choose first. River’s recommendation stays hidden until you do.</small>}</div>
       {!data && !error && <p className="challenge-loading" role="status"><LoaderCircle className="spin" size={16} /> Dealing with the numbers…</p>}
-      {error && <div ref={rangeError} tabIndex={-1} className="challenge-error" role="alert"><p>{needsRiverRanges ? 'This river spot has no explicit betting ranges. Make your choice first, then use a uniform-range assumption or review the actual reads in the advisor.' : error}</p>{needsRiverRanges && choice ? <button className="secondary-button" onClick={() => setUniform(true)}>Use uniform ranges for missing reads</button> : !needsRiverRanges && <button className="text-button" onClick={retry}>Retry analysis</button>}<button className="text-button" onClick={() => onAdvisor(table)}>Review betting context <ArrowUpRight size={15}/></button></div>}
-      <ShareSpot table={table} />
+      {error && <div ref={rangeError} tabIndex={-1} className="challenge-error" role="alert"><p>{needsRiverRanges ? 'This river spot has no explicit betting ranges. Make your choice first, then use a uniform-range assumption or review the actual reads in the advisor.' : error}</p>{needsRiverRanges && choice ? <button className="secondary-button" onClick={() => setUniform(true)}>Use uniform ranges for missing reads</button> : !needsRiverRanges && <button className="text-button" onClick={retry}>Retry analysis</button>}{(!challenge || choice) && <button className="text-button" onClick={() => onAdvisor(table)}>Review betting context <ArrowUpRight size={15}/></button>}</div>}
+      {!challenge && <ShareSpot table={table} />}
     </section>
     <aside ref={feedback} tabIndex={-1} aria-label="River’s feedback" className={`challenge-insight ${choice ? 'revealed' : ''}`} aria-live="polite">
-      {choice && data ? <>
-        <p className="eyebrow">{choice === best ? 'A GOOD READ.' : 'A CHANCE TO SHARPEN YOUR READ.'}</p>
-        <h2>River would <em>{data.analysis.action.toLowerCase()}.</em></h2>
-        {data.analysis.amount > 0 && <p className="reveal-size">{money(table, data.analysis.amount)} {best === 'Raise' ? 'additional chips' : 'to continue'}</p>}
-        <p className="reveal-reason">{data.analysis.reason}</p>
+      {comparison && <section className="beat-my-spot-result" aria-label="Head-to-head comparison">
+          <p className="eyebrow">HEAD TO HEAD</p>
+          <h3>{comparison.verdict ? `You ${comparison.verdict} their play` : comparison.actual ? 'Your plays, side by side' : 'A spot to compare with River'}</h3>
+          <dl>
+            <div><dt>Your play</dt><dd>{selected?.label}{raiseTo !== undefined && ` · ${money(table, raiseTo)} total`}</dd></div>
+            <div><dt>Sender’s play</dt><dd>{comparison.actual ? <>
+              <span className="beat-my-spot-action">{comparison.actual.action === 'raise' && table.toCall === 0 ? 'bet' : comparison.actual.action}</span>
+              {comparison.actual.amount !== undefined && ` · ${money(table, comparison.actual.amount)}${comparison.actual.action === 'raise' && table.toCall > 0 ? ' total' : ''}`}
+            </> : 'Not recorded'}</dd></div>
+            <div><dt>Your EV vs River</dt><dd>{!reveal?.data ? 'Unavailable' : comparison.riverDelta === null ? 'Not modeled' : ev(comparison.riverDelta)}</dd></div>
+          </dl>
+          {comparison.actual && !comparison.verdict && <p>There isn’t enough information to compare these plays by EV.</p>}
+          <div className="beat-my-spot-actions">
+            <a className="secondary-button" href={`#${explorerId}`} onClick={event => {
+              event.preventDefault();
+              const target = document.getElementById(explorerId);
+              target?.focus({ preventScroll: true });
+              target?.scrollIntoView({ block: 'start' });
+            }}>Explore What if? <ArrowRight size={15}/></a>
+            <button className="text-button" onClick={onTrain}><Target size={15}/> Daily Trainer</button>
+          </div>
+      </section>}
+      {reveal?.data ? <>
+        <p className="eyebrow">{choice === best && !separateRaise ? 'A GOOD READ.' : 'A CHANCE TO SHARPEN YOUR READ.'}</p>
+        <h2>River would <em>{reveal.data.analysis.action.toLowerCase()}.</em></h2>
+        {reveal.data.analysis.amount > 0 && <p className="reveal-size">{money(table, reveal.data.analysis.amount)} {best === 'Raise' ? 'additional chips' : 'to continue'}</p>}
+        <p className="reveal-reason">{reveal.data.analysis.reason}</p>
         <div className="ev-heading"><strong>Compare the plays</strong><span>Estimated EV</span></div>
-        <div className="ev-comparison">{data.choices.map(c => <div key={c.choice} className={best === c.choice ? 'river-choice' : ''}><span>{c.label}{choice === c.choice && <small>YOUR PICK</small>}{best === c.choice && <small>RIVER’S PICK</small>}</span><strong>{!c.available ? 'Not available' : c.ev === null ? 'Not modeled' : ev(c.ev)}</strong></div>)}</div>
-        <p className="help-text">Your pick: {selected?.label}. Equity {(data.analysis.equity * 100).toFixed(1)}% · Call needs {(data.analysis.required * 100).toFixed(1)}%.</p>
+        <div className="ev-comparison">{reveal.data.choices.map(c => <div key={c.choice} className={best === c.choice ? 'river-choice' : ''}><span>{c.label}{choice === c.choice && !separateRaise && <small>YOUR PICK</small>}{best === c.choice && <small>RIVER’S PICK</small>}</span><strong>{!c.available ? 'Not available' : c.ev === null ? 'Not modeled' : ev(c.ev)}</strong></div>)}
+          {separateRaise && compareChoices(table, reveal.data.analysis, raiseTo).filter(c => c.choice === 'Raise').map(c => <div key="locked-raise"><span>{c.label} to {money(table, raiseTo!)} <small>YOUR PICK</small></span><strong>{c.ev === null ? 'Not modeled' : ev(c.ev)}</strong></div>)}
+        </div>
+        <p className="help-text">Your pick: {selected?.label}. Equity {(reveal.data.analysis.equity * 100).toFixed(1)}% · Call needs {(reveal.data.analysis.required * 100).toFixed(1)}%.</p>
         <p className="ev-caveat">EV is a showdown-only estimate from this decision; past chips are sunk. Raise EV assumes every active opponent calls at the same equity, with no fold equity or future bets. Missing bettor commitments and unequal all-ins are not modeled. River’s heuristic pick need not maximize these simplified numbers.</p>
         {next && <button className="primary-button next-spot" onClick={next}>Next hand <ArrowRight size={17} /></button>}
-      </> : <>
+      </> : !comparison && <>
         <div className="insight-mark"><Target size={29} strokeWidth={1.3} /></div><p className="eyebrow">A LITTLE PRACTICE. A BETTER INSTINCT.</p><h2>Good decisions<br/>start with <em>you.</em></h2><p>Read the board. Consider the price. Make your play before seeing River’s take.</p><div className="insight-rule"/><p className="muted">No timer. No pressure.<br/>Just one thoughtful hand at a time.</p>
       </>}
       <p className="spot-assumptions">{spotAssumptions(table)}</p>
-      <button className="text-button advisor-link" onClick={() => onAdvisor(table)}>Open spot in full table advisor <ArrowUpRight size={16}/></button>
+      {(!challenge || choice) && <button className="text-button advisor-link" onClick={() => onAdvisor(table)}>Open spot in full table advisor <ArrowUpRight size={16}/></button>}
     </aside>
-    {explore && choice && <WhatIfExplorer table={table} />}
+    {explore && reveal && <div id={explorerId} tabIndex={-1} className="spot-explorer"><WhatIfExplorer table={table} /></div>}
   </div>;
 }
 
 export function SharedChallenge({ spot, onAdvisor, onTrain }: { spot: SharedSpot; onAdvisor: (table: TableState) => void; onTrain: () => void }) {
   const [choice, setChoice] = useState<Choice>();
   if (!spot.table) return <section className="spot-invalid"><p className="eyebrow">LET’S GET THE WHOLE PICTURE.</p><h1>This spot link needs a fix.</h1><p role="alert">{spot.error}</p><button className="primary-button" onClick={onTrain}>Try the daily trainer <ArrowRight size={16}/></button></section>;
-  return <><div className="page-title"><div><p className="eyebrow">ONE HAND. YOUR CALL.</p><h1>What would you do<span>?</span></h1><p className="page-subtitle">A friend dealt you a decision. Play it your way.</p></div><button className="secondary-button" onClick={onTrain}><Target size={16}/>Daily trainer</button></div><Challenge key={spotURL(spot.table, 'https://river.invalid')} table={spot.table} choice={choice} onChoose={c => setChoice(c)} onAdvisor={onAdvisor} subtitle="SHARED SPOT" explore /></>;
+  return <><div className="page-title"><div><p className="eyebrow">ONE HAND. YOUR CALL.</p><h1>{spot.challenge ? 'Beat My Spot' : <>What would you do<span>?</span></>}</h1><p className="page-subtitle">{spot.challenge ? 'Make your play, then see how it compares with your friend’s and River’s.' : 'A friend dealt you a decision. Play it your way.'}</p></div>{!spot.challenge && <button className="secondary-button" onClick={onTrain}><Target size={16}/>Daily trainer</button>}</div><Challenge key={spotURL(spot.table, 'https://river.invalid')} table={spot.table} choice={choice} onChoose={c => setChoice(c)} onAdvisor={onAdvisor} subtitle={spot.challenge ? 'BEAT MY SPOT' : 'SHARED SPOT'} challenge={spot.challenge} onTrain={onTrain} explore /></>;
 }
 
 export function DailyTrainer({ onAdvisor }: { onAdvisor: (table: TableState) => void }) {

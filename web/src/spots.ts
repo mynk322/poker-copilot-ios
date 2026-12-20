@@ -1,11 +1,14 @@
 import { BOARD_COUNT, STREETS, exampleTable, seatPosition, tableError } from './types';
-import type { TableState } from './types';
+import type { SavedHand, TableState } from './types';
 import { validTable } from './storage';
 import { bettingLimits, callPrice, inferredCommitment, normalizedTable } from './betting';
 import type { Analysis } from './engine';
 
 export type Choice = 'Fold' | 'Call' | 'Raise';
-export type SharedSpot = { table: TableState; error?: never } | { error: string; table?: never };
+export type ActualPlay = { action: 'fold' | 'check' | 'call' | 'raise'; amount?: number };
+type BeatMySpot = { actual?: ActualPlay };
+export type SharedSpot = { table: TableState; challenge?: BeatMySpot; error?: never } |
+  { error: string; table?: never; challenge?: never };
 const publicSpotBase = 'https://river.mynk322.in/';
 const streets = STREETS.map(s => s.toLowerCase());
 const amount = (value: string | null, fallback?: number) => {
@@ -73,7 +76,13 @@ export function readSpot(search: string): SharedSpot | null {
     if (!validTable(table)) throw new Error('This link contains invalid or duplicate cards or table context.');
     const error = tableError(table);
     if (error) throw new Error(error);
-    return { table };
+    if (p.get('challenge') !== '1') return { table };
+    const action = p.get('actual');
+    if (action === null && !p.has('actualAmt')) return { table, challenge: {} };
+    if (action !== 'fold' && action !== 'check' && action !== 'call' && action !== 'raise')
+      throw new Error('This challenge has invalid play details.');
+    const actual: ActualPlay = p.has('actualAmt') ? { action, amount: amount(p.get('actualAmt')) } : { action };
+    return { table, challenge: { actual } };
   } catch (error) {
     return { error: error instanceof Error ? error.message : 'This spot link is incomplete.' };
   }
@@ -106,6 +115,40 @@ export function spotURL(table: TableState, base = publicSpotBase, context = true
   return url.href;
 }
 
+export function challengeURL(table: TableState, actual?: ActualPlay) {
+  const url = new URL(spotURL(table));
+  url.searchParams.set('challenge', '1');
+  if (actual) {
+    url.searchParams.set('actual', actual.action);
+    if (actual.amount !== undefined) url.searchParams.set('actualAmt', String(amount(String(actual.amount))));
+  }
+  return url.href;
+}
+
+export function savedChallengeURL(hand: SavedHand, table = hand.table, estimated = false) {
+  const checkUnchanged = hand.actualAction === 'Check' &&
+    normalizedTable(hand.table).toCall === 0 && normalizedTable(table).toCall === 0;
+  const action = table.street === hand.table.street && (!estimated || checkUnchanged) ? hand.actualAction : undefined;
+  switch (action) {
+    case 'Fold': return challengeURL(table, { action: 'fold' });
+    case 'Check': return challengeURL(table, { action: 'check' });
+    case 'Call': return challengeURL(table, { action: 'call', amount: hand.actualAmount });
+    case 'Raise':
+    case 'Bet': return challengeURL(table, { action: 'raise', amount: hand.actualAmount });
+    case 'All-in': {
+      const t = normalizedTable(table);
+      const call = t.stack <= t.toCall;
+      const total = (t.committed || 0) + t.stack;
+      const entered = hand.actualAmount;
+      const isAddedAmount = entered !== undefined && Math.abs(entered - t.stack) < 1e-6;
+      const isTotalAmount = entered !== undefined && Math.abs(entered - total) < 1e-6;
+      const amount = isAddedAmount || isTotalAmount ? (call ? t.stack : total) : entered;
+      return challengeURL(table, { action: call ? 'call' : 'raise', amount });
+    }
+    default: return challengeURL(table);
+  }
+}
+
 export function seedOf(value: string) {
   let seed = 2166136261;
   for (const c of value) seed = Math.imul(seed ^ c.charCodeAt(0), 16777619);
@@ -126,13 +169,15 @@ export function assumeMissingRiverBettingRanges(table: TableState): TableState {
   const bettors = new Set(labeled.length ? labeled : active.filter(p => !['called', 'checked'].includes(p.action || '')));
   return { ...table, players: table.players.map(p => bettors.has(p) && !p.range?.trim() ? { ...p, range: '*' } : p) };
 }
-export function recommendedChoice(table: TableState, a: Analysis): Choice {
+export function recommendedChoice(table: TableState, a: Pick<Analysis, 'action' | 'amount'>): Choice {
   table = normalizedTable(table);
   return a.action === 'Fold' ? 'Fold' : ['Raise', 'Bet'].includes(a.action) ||
     (a.action === 'All-in' && a.amount > Math.min(table.toCall, table.stack)) ? 'Raise' : 'Call';
 }
 export interface ChoiceEV { choice: Choice; label: string; ev: number | null; amount: number; available: boolean }
-export function compareChoices(input: TableState, a: Analysis, raiseTo?: number): ChoiceEV[] {
+export function compareChoices(input: TableState, a: Pick<Analysis, 'action' | 'amount' | 'equity' | 'callEV'> = {
+  action: 'Call', amount: 0, equity: 0, callEV: 0,
+}, raiseTo?: number): ChoiceEV[] {
   const t = normalizedTable(input), limits = bettingLimits(t), { call, pot } = callPrice(t);
   const suggested = recommendedChoice(t, a) === 'Raise' ? a.amount : limits.minimum - (t.committed || 0);
   const raise = raiseTo === undefined ? Math.min(t.stack, Math.max(limits.minimum - (t.committed || 0), suggested)) : raiseTo - (t.committed || 0);
@@ -154,6 +199,44 @@ export function compareChoices(input: TableState, a: Analysis, raiseTo?: number)
     { choice: 'Raise', label: t.toCall > 0 ? 'Raise' : 'Bet', ev: fullyMatched && limits.canRaise ? a.equity * (pot + raise + callers.reduce((s, c) => s + c.extra, 0)) - raise : null,
       amount: raise, available: limits.canRaise },
   ];
+}
+
+export function revealSpot(choice: Choice | undefined, data: { analysis: Analysis; choices: ChoiceEV[] } | null,
+  challenge?: BeatMySpot, raiseTo?: number) {
+  return choice ? { choice, data, challenge, raiseTo } : null;
+}
+
+export function headToHead(input: TableState, reveal: NonNullable<ReturnType<typeof revealSpot>>) {
+  const { data, choice, challenge, raiseTo } = reveal;
+  const actual = challenge?.actual;
+  const table = normalizedTable(input);
+  const picks = raiseTo !== undefined || !data ? compareChoices(table, data?.analysis, raiseTo) : data.choices;
+  const pick = picks.find(c => c.choice === choice && c.available);
+  const action = choice === 'Fold' ? 'fold' : choice === 'Raise' ? 'raise' : table.toCall > 0 ? 'call' : 'check';
+  const amount = pick && pick.amount + (choice === 'Raise' ? table.committed || 0 : 0);
+  const matched = pick && actual?.action === action && (actual.amount === undefined
+    ? choice !== 'Raise' : amount !== undefined && Math.abs(actual.amount - amount) < 1e-6);
+  if (!data) return { verdict: matched ? 'matched' : null, riverDelta: null, actual } as const;
+  const { analysis, choices } = data;
+  const value = (pick?: ChoiceEV) => pick?.available ? pick.ev : null;
+  const yours = value(pick);
+  const river = value(choices.find(c => c.choice === recommendedChoice(table, analysis)));
+  let theirs: number | null = null;
+  if (actual?.action === 'fold') theirs = 0;
+  if (actual?.action === 'check' && table.toCall === 0) theirs = analysis.callEV;
+  if (actual?.action === 'call' && table.toCall > 0 &&
+    (actual.amount === undefined || Math.abs(actual.amount - callPrice(table).call) < 1e-6)) theirs = analysis.callEV;
+  if (actual?.action === 'raise' && actual.amount !== undefined) {
+    const limits = bettingLimits(table);
+    if (actual.amount >= limits.minimum && actual.amount <= limits.maximum)
+      theirs = value(compareChoices(table, analysis, actual.amount).find(c => c.choice === 'Raise'));
+  }
+  const delta = yours === null || theirs === null ? null : yours - theirs;
+  return {
+    verdict: matched ? 'matched' : delta === null ? null : Math.abs(delta) < 0.005 ? 'matched' : delta > 0 ? 'beat' : 'trailed',
+    riverDelta: yours === null || river === null ? null : yours - river,
+    actual,
+  };
 }
 
 export function localDay(date = new Date()) {

@@ -10,3 +10,6 @@ export function analyzeSpot(table: TableState) {
 
 export const canAssumeRiverRanges = (table: TableState, error: string) =>
   table.street === 3 && /River value\/bluff range needed/.test(error);
+
+export const canChooseSpot = (table: TableState, ready: boolean, error: string, choiceFirst: boolean) =>
+  ready || canAssumeRiverRanges(table, error) || (choiceFirst && !!error);
