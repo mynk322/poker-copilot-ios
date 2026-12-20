@@ -7,7 +7,7 @@ import { SessionRecapPreview } from "./SessionRecap";
 import { bankrollPlot, summarizeBankroll, weeklyProgress } from "./bankroll";
 import { sessionDuration } from "./journal";
 import { readSpot } from "./spots";
-import { summarizeRecap } from "./session-recap";
+import { recapWithoutLink, summarizeRecap } from "./session-recap";
 import { migrateHand, validSession } from "./storage";
 import { exampleTable } from "./types";
 import type { PokerSession, SavedHand } from "./types";
@@ -118,6 +118,22 @@ test("recap skips analyzable-looking shared links that cannot be played", () => 
   assert.equal(new URL(recap.url!).searchParams.get("pot"), "180");
   const noLink = summarizeRecap(session("Cash", 20000, { handIDs: [fourBet.id] }), data);
   assert.equal(noLink.url, undefined);
+});
+
+test("recap preview and export details are available without any key-hand analysis", () => {
+  const saved = hand("unverified", { actualAction: "Call" });
+  const withHand = session("Offline cash", 23000, { durationMinutes: 90, handIDs: [saved.id] });
+  const fallback = recapWithoutLink(withHand, [saved]);
+  assert.equal(fallback.keyHand?.id, saved.id);
+  assert.equal(fallback.url, undefined);
+  assert.equal(fallback.netLabel, "+$30.00");
+  assert.equal(fallback.duration, "1h 30m");
+  assert.equal(fallback.adviceMatch, "100%");
+  const preview = renderToStaticMarkup(createElement(SessionRecapPreview, { recap: fallback }));
+  assert.match(preview, /Offline cash/);
+  assert.match(preview, /Biggest pot/);
+  assert.doesNotMatch(preview, /Key hand · Pot/);
+  assert.equal(recapWithoutLink({ ...withHand, handIDs: [] }, [saved]).keyHand, undefined);
 });
 
 test("bankroll and recap components render the key labels, chart and signed amounts", () => {

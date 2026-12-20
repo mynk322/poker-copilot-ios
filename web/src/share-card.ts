@@ -52,7 +52,7 @@ export function downloadCard(blob: Blob) {
 }
 
 export async function sessionCard(recap: SessionRecap): Promise<Blob> {
-  await Promise.all([
+  await Promise.allSettled([
     document.fonts.load('68px "Instrument Serif"'),
     document.fonts.load('700 28px "DM Sans"'),
   ]);

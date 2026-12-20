@@ -5,13 +5,14 @@ import { analyzeSpot, canAssumeRiverRanges } from "./spot-analysis";
 import { money } from "./types";
 import type { PokerSession, SavedHand } from "./types";
 
-export function summarizeRecap(session: PokerSession, hands: SavedHand[], base?: string) {
-  const linked = linkedHands(session, hands);
-  const { reviewed, matched } = actionSummary(linked);
-  const ranked = linked.map((h) => ({ ...h, table: normalizedTable(h.table) }))
+function rankHands(hands: SavedHand[]) {
+  return hands.map((h) => ({ ...h, table: normalizedTable(h.table) }))
     .filter((h) => Number.isFinite(h.table.pot))
     .sort((a, b) => b.table.pot - a.table.pot || a.id.localeCompare(b.id));
-  let keyHand = ranked.at(0), url: string | undefined;
+}
+
+export function summarizeRecap(session: PokerSession, hands: SavedHand[], base?: string) {
+  const linked = linkedHands(session, hands), ranked = rankHands(linked);
   for (const hand of ranked) {
     try {
       const link = spotURL(hand.table, base);
@@ -24,13 +25,21 @@ export function summarizeRecap(session: PokerSession, hands: SavedHand[], base?:
         if (!(error instanceof Error && canAssumeRiverRanges(table, error.message))) continue;
         if (!analyzeSpot(assumeMissingRiverBettingRanges(table)).choices.some((choice) => choice.available)) continue;
       }
-      url = link;
-      keyHand = hand;
-      break;
+      return recapDetails(session, linked, hand, link);
     } catch {
       // A saved snapshot may have no playable decision.
     }
   }
+  return recapDetails(session, linked, ranked.at(0));
+}
+
+export function recapWithoutLink(session: PokerSession, hands: SavedHand[]) {
+  const linked = linkedHands(session, hands);
+  return recapDetails(session, linked, rankHands(linked).at(0));
+}
+
+function recapDetails(session: PokerSession, linked: SavedHand[], keyHand?: SavedHand, url?: string) {
+  const { reviewed, matched } = actionSummary(linked);
   const net = sessionNet(session);
   return {
     title: session.name.trim() || "Cash game",
