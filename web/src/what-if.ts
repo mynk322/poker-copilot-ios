@@ -60,6 +60,14 @@ export function buildWhatIf(original: TableState, draft: WhatIfDraft) {
     // Let bettingLimits derive the last full increment from the existing levels
     // (including posted blinds); the entire call is not a raise increment.
     minRaise: changedCall ? base.bigBlind : base.minRaise };
+  if (changedCall) {
+    // A short all-in call is not an intermediate full bet. The engine cannot
+    // identify that from an unrecorded multiway bettor, so exclude only those
+    // callers when deriving this draft's full-raise increment.
+    table.minRaise = bettingLimits({ ...table, players: players.map(p =>
+      p.active && p.stack === 0 && (base.street === 0 ? p.preflop === 'called' : p.action === 'called') && (p.committed || 0) < current
+        ? { ...p, active: false } : p) }).minimum;
+  }
   const normalized = normalizedTable(table);
   if (normalized.toCall > toCall + 1e-6) throw new Error('To call is below the required preflop blind.');
   // Only recorded wagers and forced preflop postings are known contributions.

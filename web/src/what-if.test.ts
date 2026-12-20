@@ -144,6 +144,18 @@ test('a short all-in big blind does not invent unposted pot contributions', () =
   assert.equal(buildWhatIf(original, draft).table.pot, 2);
 });
 
+test('a short all-in caller cannot lower the full raise after an unrecorded opening bet', () => {
+  const original = spot(); original.players[0].committed = undefined;
+  original.players.push({ ...original.players[0], id: 'short-caller', action: 'called', stack: 0, committed: 5 });
+  const draft = { ...initialWhatIf(original), call: '12', raiseTo: '20' };
+  assert.throws(() => buildWhatIf(original, draft), /between 24 and/);
+  draft.raiseTo = '24';
+  const next = buildWhatIf(original, draft);
+  assert.equal(bettingLimits(next.table).minimum, 24);
+  assert.equal(next.table.players[1].active, true);
+  assert.equal(next.table.players[1].committed, 5);
+});
+
 test('invalid, incomplete, impossible, and below-minimum sizing never produces a comparison', () => {
   const original = spot();
   for (const patch of [{ pot: '' }, { call: '-1' }, { pot: 'Infinity' }, { call: 'NaN' }, { pot: '4' }, { call: '300', pot: '400' }, { raiseTo: '2' }, { raiseTo: '500' }])
