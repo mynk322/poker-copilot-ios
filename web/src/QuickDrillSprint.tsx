@@ -263,6 +263,7 @@ export function QuickDrillSprint({
         else if (k === "c" || k === "2") handleTap("Call");
         else if (k === "r" || k === "3") handleTap("Raise");
       } else if (k === "enter" || k === " ") {
+        if (target?.closest("button, a, [role='tab'], [role='button']")) return;
         e.preventDefault();
         handleNext();
       }
