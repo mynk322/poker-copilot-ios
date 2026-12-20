@@ -143,7 +143,26 @@ export function isDrillDecision(input: TableState): boolean {
     return false;
   }
   const limits = bettingLimits(t);
-  return t.toCall > 0 || limits.canRaise;
+  if (!(t.toCall > 0 || limits.canRaise)) return false;
+  const advanced = active.filter(
+    (p) =>
+      p.preflop === "fourBet" ||
+      p.preflop === "squeeze" ||
+      (p.preflop === "threeBet" &&
+        (active.filter((o) => o.preflop === "threeBet").length > 1 ||
+          (t.street === 0 && currentBet >= 20 * t.bigBlind && p.stack > 0))),
+  );
+  if (advanced.some((p) => !p.range?.trim())) return false;
+  if (t.street === 3 && t.toCall > 0) {
+    const labeledBettors = active.filter((p) =>
+      ["bet", "raised"].includes(p.action || ""),
+    );
+    const possibleBettors = labeledBettors.length
+      ? labeledBettors
+      : active.filter((p) => !["called", "checked"].includes(p.action || ""));
+    if (!possibleBettors.length) return false;
+  }
+  return true;
 }
 
 export function acceptsLeakDrillAction(evaluation: LeakDrillEvaluation, action: Choice): boolean {

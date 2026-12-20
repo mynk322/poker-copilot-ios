@@ -167,12 +167,25 @@ test("Deck prioritizes Mistake+differs, then Mistake, then differs, caps at 5, a
     table: invalidAmountsTable,
   });
 
+  const unrangedFourBetTable = makeBaseTable();
+  unrangedFourBetTable.street = 0;
+  unrangedFourBetTable.board = [null, null, null, null, null];
+  unrangedFourBetTable.players[0].preflop = "fourBet";
+  unrangedFourBetTable.players[0].range = undefined;
+  const unrangedFourBet = makeHand("h-4bet", 9_500, {
+    tags: ["Mistake"],
+    actual: "Call",
+    advice: "Fold",
+    table: unrangedFourBetTable,
+  });
+
   const invalidOnly = [
     sameAction,
     unreviewed,
     incomplete,
     duplicate,
     invalidAmounts,
+    unrangedFourBet,
   ];
   assert.deepEqual(
     buildLeakDrillDeck(invalidOnly).spots.map((s) => s.id),
