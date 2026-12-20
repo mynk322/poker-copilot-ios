@@ -69,7 +69,7 @@ test("no-op submissions retain later decisions; actual edits invalidate them", (
     ["edit board", t => ({ ...t, board: ["Qh", "8d", "2s", "Ks", "Js"] }), false],
   ];
   for (const [name, edit, preservesRiver] of cases) {
-    const submitted = updateReplayDraft(back, edit(back.table));
+    const submitted = updateReplayDraft(back, edit(back.table), !name.startsWith("open and cancel"));
     assert.equal(submitted.earlierStreets.some(t => t.street === 3), preservesRiver, name);
     if (preservesRiver) {
       const { table } = changeReplayStreet(submitted.table, submitted.earlierStreets, 3, submitted.estimated);
@@ -91,7 +91,7 @@ test("tab navigation and unchanged card-editor advancement never record an unedi
     let draft: ReplayDraft = { table: original, earlierStreets: [], estimated: false };
     for (const street of stops) {
       const moved = changeReplayStreet(draft.table, draft.earlierStreets, street, draft.estimated);
-      const unchanged = updateReplayDraft(moved, normalizedTable({ ...moved.table, bettingConfirmed: false }));
+      const unchanged = updateReplayDraft(moved, normalizedTable({ ...moved.table, bettingConfirmed: false }), false);
       assert.equal(unchanged.estimated, true, name);
       assert.equal(unchanged.table.players[0].range, undefined, name);
       draft = { ...unchanged, estimated: !!unchanged.estimated };
@@ -103,6 +103,22 @@ test("tab navigation and unchanged card-editor advancement never record an unedi
     assert.equal(replay[2].estimated, true, name);
     assert.equal(replay[2].table.players[0].range, undefined, name);
     assert.equal(replay[3].table.players[0].range, "AA", name);
+  }
+});
+
+test("explicit submissions make a street recordable even when its decision inputs are unchanged", () => {
+  const cases: [string, (table: TableState) => TableState][] = [
+    ["confirm amounts", t => ({ ...t, bettingConfirmed: true, example: false })],
+    ["save setup", t => normalizedTable({ ...structuredClone(t), bettingConfirmed: true, example: false })],
+    ["apply cards", t => ({ ...structuredClone(t), example: false })],
+  ];
+  for (const [name, edit] of cases) {
+    const turn = changeReplayStreet(flop, [], 2);
+    const submitted = updateReplayDraft(turn, edit(turn.table));
+    const next = changeReplayStreet(submitted.table, submitted.earlierStreets, 3, submitted.estimated);
+    const replayed = replayTimeline({ ...next.table, pot: 100, stack: 150 }, next.earlierStreets)[2];
+    assert.equal(replayed.estimated, false, name);
+    assert.deepEqual([replayed.table.pot, replayed.table.stack], [20, 190], name);
   }
 });
 

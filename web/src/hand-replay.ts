@@ -92,16 +92,19 @@ export function changeReplayStreet(table: TableState, earlierStreets: TableState
   };
 }
 
-export function updateReplayDraft(draft: ReplayDraft, edit: TableState): ReplayDraft {
+export function updateReplayDraft(draft: ReplayDraft, edit: TableState, submitted = true): ReplayDraft {
   const { table, earlierStreets, estimated } = draft;
+  if (!submitted && edit.street === table.street && sameCards(table, edit) && sameBettingContext(table, edit)) {
+    return draft;
+  }
   if (edit.street !== table.street && sameCards(table, edit)) {
     const moved = changeReplayStreet(table, earlierStreets, edit.street, estimated);
-    return { ...moved, table: normalizedTable(moved.table) };
+    return { ...moved, table: normalizedTable(moved.table), estimated: !submitted && moved.estimated };
   }
   return {
     table: normalizedTable(edit),
     earlierStreets: recordStreet(earlierStreets, table, edit, estimated),
-    estimated: edit.street !== table.street || (!!estimated && sameBettingContext(table, edit)),
+    estimated: false,
   };
 }
 
