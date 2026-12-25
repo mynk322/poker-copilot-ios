@@ -85,6 +85,18 @@ final class FoldEquityTests: XCTestCase {
         XCTAssertEqual(FoldEquity.spot(s, raiseTo: 26).foldProbabilities[1], 0)
     }
 
+    func testCallingRangeMatchesTheFoldRate() {
+        let hero = HoleCards("QsJd")!
+        for board in ["Kc8c8h", "Kc8c2h5d", "Kc8c2h5d9s"].map({ Card.parseList($0)! }) {
+            let dead = CardSet(board + hero.cards)
+            func weight(_ range: HandRange) -> Double { range.combos(excluding: dead).reduce(0) { $0 + $1.weight } }
+            for keep in [0.15, 0.4, 0.85] {
+                let called = FoldEquity.continuing(.any, board: board, hero: hero, keep: keep)
+                XCTAssertEqual(weight(called), keep * weight(.any), accuracy: 0.01)
+            }
+        }
+    }
+
     func testCallersContinueWithStrongerHands() throws {
         let s = state(.rock, hero: "QsJd")
         let ranges = [HandRange.any]

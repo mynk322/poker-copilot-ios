@@ -68,10 +68,40 @@ public enum FoldEquity {
     public static func equityWhenCalled(_ state: GameState, spot: RaiseSpot, ranges: [HandRange], equity: Double,
                                         options: EquityOptions = .interactive) throws -> Double {
         guard state.board.count >= 3, spot.foldProbabilities.contains(where: { $0 > 0 }) else { return equity }
-        let continuing = zip(ranges, spot.foldProbabilities).map { range, fold in
-            fold > 0 ? Advisor.narrowed(range, board: state.board, hero: state.hero, dead: state.deadCards, keep: 1 - fold) : range
+        let callers = zip(ranges, spot.foldProbabilities).map { range, fold in
+            fold > 0 ? continuing(range, board: state.board, hero: state.hero, dead: state.deadCards, keep: 1 - fold) : range
         }
-        return try EquityCalculator.equity(hero: state.hero, board: state.board, opponents: continuing,
+        return try EquityCalculator.equity(hero: state.hero, board: state.board, opponents: callers,
                                            dead: state.deadCards, options: options).equity
+    }
+
+    /// Exactly the `keep` share (by weight) of a range. Like `Advisor.narrowed`, draws rank as strong hands before
+    /// the river, but here they take the place of weaker made hands instead of being kept on top of them.
+    static func continuing(_ range: HandRange, board: [Card], hero: HoleCards, dead: [Card] = [], keep: Double) -> HandRange {
+        let boardSet = CardSet(board)
+        let combos = range.combos(excluding: CardSet(board + hero.cards + dead))
+        let total = combos.reduce(0) { $0 + $1.weight }
+        guard total > 0, keep < 1 else { return range }
+        let values = combos.map { HandEvaluator.evaluate(boardSet.union(CardSet($0.hand.cards))).rawValue }
+        var scores = [Double](repeating: 0, count: combos.count)
+        var running = 0.0
+        for tied in Dictionary(grouping: values.indices, by: { values[$0] }).sorted(by: { $0.key < $1.key }) {
+            running += tied.value.reduce(0) { $0 + combos[$1].weight }
+            for i in tied.value { scores[i] = running / total }
+        }
+        if board.count < 5 {
+            for i in combos.indices where HandAnalysis.drawStrength(hand: combos[i].hand, board: board) {
+                scores[i] = max(scores[i], 1 - keep + keep * 0.3)
+            }
+        }
+        var result = HandRange()
+        var budget = total * max(0, keep)
+        for tied in Dictionary(grouping: combos.indices, by: { scores[$0] }).sorted(by: { $0.key > $1.key }) where budget > 1e-9 {
+            let weight = tied.value.reduce(0) { $0 + combos[$1].weight }
+            let share = min(1, budget / weight)
+            for i in tied.value { result.setWeight(combos[i].weight * share, for: combos[i].hand) }
+            budget -= weight * share
+        }
+        return result
     }
 }
