@@ -31,6 +31,7 @@ import {
   readQuickDrillStats,
   recordQuickDrillSprint,
   scoreSprintHand,
+  sprintVerdict,
   streakMultiplier,
   summarizeSprint,
   writeQuickDrillStats,
@@ -568,7 +569,7 @@ export function QuickDrillSprint({
                           <X size={18} />
                         )}
                         <strong>
-                          {currentResult.isOptimal ? "Optimal call" : "EV leak spotted"}
+                          {sprintVerdict(currentSpot.table, currentResult)}
                         </strong>
                       </span>
                       <span className="sprint-ev-delta-badge">

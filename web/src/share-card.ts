@@ -116,3 +116,35 @@ export async function sessionCard(recap: SessionRecap): Promise<Blob> {
   return new Promise((resolve, reject) => canvas.toBlob(blob => blob ? resolve(blob)
     : reject(new Error('Could not create the recap image.')), 'image/png'));
 }
+
+export async function settlementCard(recap: SessionRecap, transfers: string[], topHand: string): Promise<Blob> {
+  await document.fonts.ready;
+  const canvas = document.createElement('canvas');
+  canvas.width = 960;
+  canvas.height = 460 + transfers.length * 44;
+  const ctx = canvas.getContext('2d');
+  if (!ctx) throw new Error('Could not create the settlement image.');
+  const tokens = getComputedStyle(document.documentElement);
+  const color = (name: string) => tokens.getPropertyValue(name).trim();
+  const text = (value: string, y: number, size: number, fill: string, serif = false) => {
+    ctx.font = `${size}px ${serif ? 'Instrument Serif, Georgia, serif' : 'DM Sans, sans-serif'}`;
+    ctx.fillStyle = fill;
+    ctx.fillText(value, 48, y, 864);
+  };
+  const green = color('--accent'), ink = color('--text'), muted = color('--text-muted');
+  ctx.fillStyle = color('--bg');
+  ctx.fillRect(0, 0, canvas.width, canvas.height);
+  text('♠ river.  ·  Night Settlement + Top Hand Recap', 79, 45, green, true);
+  ctx.fillStyle = color('--gold');
+  ctx.fillRect(48, 108, 864, 3);
+  text(recap.title, 180, 62, ink, true);
+  text(`${recap.date} · ${recap.stakes}`, 225, 28, muted);
+  text('WHO OWES WHOM', 281, 22, green);
+  transfers.forEach((transfer, i) => text(transfer, 328 + i * 44, 33, ink));
+  const bottom = transfers.length * 44;
+  text('TOP HAND · BIGGEST LINKED POT', 331 + bottom, 22, green);
+  text(topHand, 377 + bottom, 36, ink);
+  text(recapHome, 430 + bottom, 26, green);
+  return new Promise((resolve, reject) => canvas.toBlob(blob => blob ? resolve(blob)
+    : reject(new Error('Could not create the settlement image.')), 'image/png'));
+}
