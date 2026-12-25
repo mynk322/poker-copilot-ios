@@ -124,7 +124,7 @@ extension SavedHand {
         return Set(game.hero.cards + game.board).count == game.board.count + 2
     }
 
-    /// The recorded play as challenge links encode it: bets and all-ins are raises.
+    /// The recorded play as challenge links encode it: bets and all-ins are raises, unless the all-in only calls.
     var sharedPlay: (action: ReviewAction, amount: Double?)? {
         guard let actualAction else { return nil }
         var action = actualAction == .bet || actualAction == .allIn ? ReviewAction.raise : actualAction
