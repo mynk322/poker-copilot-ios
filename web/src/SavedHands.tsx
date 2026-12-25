@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import {
   ArrowRight,
   ArrowUpRight,
@@ -20,11 +20,13 @@ import { BankrollTrend } from "./BankrollTrend";
 import { HandReplayer } from "./HandReplayer";
 import { SessionRecapDialog } from "./SessionRecap";
 import { ShareSpot } from "./SpotTrainer";
+import { savedPackURL, shareablePackHands } from "./pack";
 import { WhatIfExplorer } from "./WhatIfExplorer";
 import {
   BOARD_COUNT,
   REVIEW_ACTIONS,
   STREETS,
+  SYMBOLS,
   localId,
   money,
   position,
@@ -60,6 +62,7 @@ import "./journal.css";
 
 type HandPatch = Pick<SavedHand, "tags" | "actualAction" | "actualAmount">;
 type JournalSheet =
+  | { type: "pack" }
   | { type: "hand"; id: string }
   | { type: "session"; id?: string }
   | { type: "recap"; id: string }
@@ -93,6 +96,114 @@ function HandCards({ hand }: { hand: SavedHand }) {
     </div>
   );
 }
+
+function PackBuilder({ hands, onClose }: { hands: SavedHand[]; onClose: () => void }) {
+  const shareable = useMemo(() => shareablePackHands(hands), [hands]);
+  const [picking, setPicking] = useState(false);
+  const [selected, setSelected] = useState<string[]>([]);
+  const [busy, setBusy] = useState(false);
+  const [status, setStatus] = useState("");
+  const [fallback, setFallback] = useState("");
+  const worker = useRef<Worker | null>(null);
+  useEffect(() => () => worker.current?.terminate(), []);
+  const chosen = selected.flatMap(id => shareable.filter(hand => hand.id === id));
+  const copy = async (url: string) => {
+    try {
+      await navigator.clipboard.writeText(url);
+      setStatus("Pack link copied. Send it to a friend!");
+    } catch {
+      setFallback(url);
+      setStatus("Select and copy your pack link below.");
+    } finally {
+      setBusy(false);
+    }
+  };
+  const begin = () => {
+    setBusy(true);
+    setStatus("");
+    setFallback("");
+  };
+  const fail = (message: string) => {
+    setStatus(message);
+    setBusy(false);
+  };
+  const topThree = () => {
+    begin();
+    setStatus("Finding your toughest spots…");
+    try {
+      const task = new Worker(new URL("./pack.worker.ts", import.meta.url), { type: "module" });
+      worker.current = task;
+      const finish = () => { task.terminate(); worker.current = null; };
+      task.onmessage = ({ data }: MessageEvent<{ url: string } | { error: string }>) => {
+        finish();
+        if ("url" in data) void copy(data.url);
+        else fail(data.error);
+      };
+      task.onerror = () => {
+        finish();
+        fail("Could not rank your hands. Try again or pick three manually.");
+      };
+      task.postMessage({ hands: shareable });
+    } catch {
+      worker.current?.terminate();
+      worker.current = null;
+      fail("Could not rank your hands. Try again or pick three manually.");
+    }
+  };
+  const copyPicked = () => {
+    begin();
+    try { void copy(savedPackURL(chosen)); }
+    catch (error) { fail(error instanceof Error ? error.message : "Could not build your pack."); }
+  };
+  return (
+    <Modal title="Beat My Pack" eyebrow="THREE-HAND FRIEND CHALLENGE" onClose={onClose}>
+      <div className="pack-builder">
+        <p className="muted">Send a friend three decisions. They’ll play first, then compare their choices with yours and River’s.</p>
+        {shareable.length < 3 ? (
+          <p className="pack-builder-empty">Save at least 3 shareable hands to build a pack. You have {shareable.length} / 3.</p>
+        ) : (
+          <>
+            <div className="pack-builder-actions">
+              <button className="primary-button" disabled={busy} onClick={topThree}><Share2 size={16} /> Top 3 Toughest Spots</button>
+              <button className="secondary-button" aria-expanded={picking} aria-controls="pack-hand-picker" disabled={busy} onClick={() => setPicking(!picking)}>Pick 3 Hands</button>
+            </div>
+            <div id="pack-hand-picker" hidden={!picking}>
+              <fieldset className="pack-hand-picker" disabled={busy}>
+                <legend>Choose the hands in the order you want them played.</legend>
+                <div className="pack-hand-list">
+                  {shareable.map(hand => {
+                    const checked = selected.includes(hand.id);
+                    return <label key={hand.id}>
+                      <input type="checkbox" checked={checked} disabled={!checked && chosen.length === 3}
+                        onChange={() => {
+                          setSelected(checked ? selected.filter(id => id !== hand.id) : [...chosen.map(hand => hand.id), hand.id]);
+                          setFallback("");
+                          setStatus("");
+                        }} />
+                      <span>{STREETS[hand.table.street]} · {sessionDate(hand.date)}</span>
+                      <span className="pack-hand-cards">
+                        {hand.table.hero.map(card => card && `${card[0]}${SYMBOLS[card[1]]}`).join(" ")}
+                        {hand.table.street > 0 && " · " + hand.table.board.slice(0, BOARD_COUNT[hand.table.street])
+                          .map(card => card && `${card[0]}${SYMBOLS[card[1]]}`).join(" ")}
+                      </span>
+                    </label>;
+                  })}
+                </div>
+                <div className="pack-builder-actions">
+                  <span aria-live="polite">{chosen.length} / 3 selected</span>
+                  <button className="primary-button" disabled={chosen.length !== 3} onClick={copyPicked}>Copy Pack Link</button>
+                </div>
+              </fieldset>
+            </div>
+          </>
+        )}
+        {status && <p className="help-text" role="status">{status}</p>}
+        {fallback && <label className="field"><span>Pack link</span><input readOnly value={fallback} onFocus={event => event.target.select()} /></label>}
+      </div>
+    </Modal>
+  );
+}
+
 function Comparison({ hand }: { hand: SavedHand }) {
   const comparable = !!hand.advice && !!hand.actualAction;
   return (
@@ -720,6 +831,7 @@ export function SavedHands({
   onSession,
   onDeleteSession,
   goTable,
+  initialOpenPack = false,
 }: {
   hands: SavedHand[];
   sessions: PokerSession[];
@@ -734,12 +846,13 @@ export function SavedHands({
   onSession: (s: PokerSession) => boolean;
   onDeleteSession: (id: string) => boolean;
   goTable: () => void;
+  initialOpenPack?: boolean;
 }) {
   const [section, setSection] = useState<"hands" | "sessions">("hands");
   const [filter, setFilter] = useState(emptyFilter);
   const [showFilters, setShowFilters] = useState(false);
   const [sheet, setSheet] = useState<JournalSheet | null>(
-    () => history.state?.riverJournal || null,
+    () => history.state?.riverJournal || (initialOpenPack ? { type: "pack" } : null),
   );
   const [deleteError, setDeleteError] = useState("");
   const [exploring, setExploring] = useState<string | null>(null);
@@ -771,7 +884,7 @@ export function SavedHands({
     sheet?.type === "hand" ? hands.find((h) => h.id === sheet.id) : undefined;
   // History keeps identity only: Forward must never resurrect stale journal values.
   const selectedSession =
-    sheet && sheet.type !== "hand" && sheet.id
+    sheet && sheet.type !== "hand" && sheet.type !== "pack" && sheet.id
       ? sessions.find((s) => s.id === sheet.id)
       : undefined;
   return (
@@ -818,6 +931,10 @@ export function SavedHands({
         drillDays={leakStudyDays} leakProgress={leakProgress} />
       {section === "hands" && (
         <>
+          <div className="pack-library-action">
+            <div><strong>Three hands. One friendly challenge.</strong><p className="help-text">See if a friend can beat your plays.</p></div>
+            <button className="secondary-button" onClick={() => openSheet({ type: "pack" })}><Share2 size={16} /> Beat My Pack</button>
+          </div>
           <div className="library-search">
             <label className="search-field">
               <span className="sr-only">Search saved hands</span>
@@ -1137,6 +1254,7 @@ export function SavedHands({
         <ShieldCheck size={14} /> Hands, tags, and sessions stay in this
         browser. Clearing site data removes your library and journal.
       </p>
+      {sheet?.type === "pack" && <PackBuilder hands={hands} onClose={closeSheet} />}
       {editingHand && (
         <HandEditor
           key={editingHand.id}

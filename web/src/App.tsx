@@ -48,6 +48,8 @@ import { persist, readHands, readSessions, readTableDraft } from "./storage";
 import { changeReplayStreet, loadReplayDraft, restoreSavedDraft, savedReplayContext, updateReplayDraft } from "./replay-draft";
 import type { ReplayEdit } from "./replay-draft";
 import { SavedHands } from './SavedHands';
+import { PackChallenge } from './PackChallenge';
+import { readPack } from './pack';
 import { pruneSessionLinks } from './journal';
 import { DailyTrainer, SharedChallenge, ShareSpot } from "./SpotTrainer";
 import { localDay, readSpot } from "./spots";
@@ -70,7 +72,7 @@ import { LiveTableView, SetupWizard } from "./LiveTable";
 import { heroSeat, legal, persistLive, readLive, toTable, withAssumedRanges } from "./live";
 import type { LiveHand } from "./live";
 
-type Page = "table" | "saved" | "learn" | "trainer" | "challenge" | "drills";
+type Page = "table" | "saved" | "learn" | "trainer" | "challenge" | "drills" | "pack";
 const CardEditor=lazy(()=>import("./entry").then(module=>({default:module.CardEditor})));
 const Setup=lazy(()=>import("./entry").then(module=>({default:module.Setup})));
 const PhotoEntry=lazy(()=>import("./entry").then(module=>({default:module.PhotoEntry})));
@@ -87,7 +89,12 @@ type Sheet =
   | { type: "spot"; table: TableState }
   | { type: "delete"; id:string }
   | null;
-const pageFromURL = (): Page => new URLSearchParams(location.search).get('spot') === '1' ? 'challenge' : ['table','saved','learn','trainer','drills'].includes(location.hash.slice(1)) ? location.hash.slice(1) as Page : 'table';
+const pageFromURL = (): Page => {
+  const params = new URLSearchParams(location.search);
+  if (params.get('pack') === '1') return 'pack';
+  if (params.get('spot') === '1') return 'challenge';
+  return ['table','saved','learn','trainer','drills'].includes(location.hash.slice(1)) ? location.hash.slice(1) as Page : 'table';
+};
 const percent = (n: number) => `${(n * 100).toFixed(1)}%`;
 const clone = <T,>(v: T): T => structuredClone(v);
 
@@ -473,6 +480,8 @@ export default function App() {
   const [trainerMode, setTrainerMode] = useState<"daily" | "sprint">("daily");
   const [page, setPageState] = useState<Page>(pageFromURL);
   const [sharedSpot, setSharedSpot] = useState(() => readSpot(location.search));
+  const [sharedPack, setSharedPack] = useState(() => readPack(location.search));
+  const [openRematch, setOpenRematch] = useState(false);
   const [sheet, setSheetState] = useState<Sheet>(null);
   const [contextDirty,setContextDirty]=useState(false);
   const [analysisEpoch,setAnalysisEpoch]=useState(0);
@@ -500,11 +509,12 @@ export default function App() {
   const sheetOpener = useRef<HTMLElement | null>(null);
   const error = tableError(table);
   const provisional = !table.bettingConfirmed || contextDirty;
-  const setPage = (next:Page) => {
-    const url = next === 'challenge' ? `${location.pathname}${location.search}#challenge` : `${location.pathname}#${next}`;
+  const setPage = (next:Page, rematch = false) => {
+    const search = next === 'challenge' || next === 'pack' ? location.search : '';
+    const url = `${location.pathname}${search}#${next}`;
     if(sheet) history.replaceState({},'',url);
     else if (next!==page) history.pushState({},'',url);
-    setPageState(next);setSheetState(null);window.scrollTo({top:0});
+    setPageState(next);setOpenRematch(rematch);setSheetState(null);window.scrollTo({top:0});
   };
   const setSheet = (next:Sheet) => {
     if(next) {
@@ -516,7 +526,7 @@ export default function App() {
   };
   useEffect(()=>{
     history.replaceState({},'',`#${pageFromURL()}`);
-    const pop=()=>{setPageState(pageFromURL());setSharedSpot(readSpot(location.search));setSheetState(history.state?.riverSheet || null);};
+    const pop=()=>{setPageState(pageFromURL());setSharedSpot(readSpot(location.search));setSharedPack(readPack(location.search));setOpenRematch(false);setSheetState(history.state?.riverSheet || null);};
     const online=()=>setAnalysisEpoch(n=>n+1);
     window.addEventListener('popstate',pop);window.addEventListener('online',online);
     return ()=>{window.removeEventListener('popstate',pop);window.removeEventListener('online',online);};
@@ -967,11 +977,14 @@ export default function App() {
             backLabel={drillOrigin === "saved" ? "Back to Saved hands" : "Back to Playbook"}
             onBack={() => setPage(drillOrigin)}
           />
+        ) : page === 'pack' && sharedPack ? (
+          <PackChallenge key={location.search} pack={sharedPack} onRematch={() => setPage('saved', true)} onTrain={() => setPage('trainer')} />
         ) : page === 'challenge' && sharedSpot ? <SharedChallenge key={location.search} spot={sharedSpot} onAdvisor={openSpotAdvisor} onTrain={() => setPage('trainer')}/> : page === "saved" ? (
           <SavedHands
             hands={hands}
             sessions={sessions}
             currency={table.currency}
+            initialOpenPack={openRematch}
             leakProgress={leakProgress}
             leakStudyDays={leakStudyDays}
             onOpenDrills={() => openDrills("saved")}
