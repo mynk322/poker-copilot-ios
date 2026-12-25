@@ -156,6 +156,22 @@ struct SessionRegression {
         precondition(summary.points.map(\.cumulativeNet) == [-76, -16])
         precondition(summary.bbPerHour! > Decimal(14) && summary.bbPerHour! < Decimal(15),
                      "Weight total big blinds won by total elapsed time, not by number of sessions")
+
+        let blindCases: [(players: Int, dealer: Int, buyIn: Decimal, behind: Double, posted: Double)] = [
+            (6, 4, 200, 198, 2), (6, 4, 1, 0, 1), (2, 0, 200, 199.25, 0.75)
+        ]
+        for scenario in blindCases {
+            let stakes = TablePreset(name: "Blinds", smallBlind: 0.75, bigBlind: 2, currency: "USD",
+                                      playerCount: scenario.players, defaultStack: 300)
+            restored.upsertTablePreset(stakes)
+            restored.updateTable { $0.dealerSeat = scenario.dealer }
+            let gameSession = restored.startHomeGame(presetID: stakes.id, buyIn: scenario.buyIn, now: end)!
+            restored.updateTable { $0.hero = TableState().hero }
+            let game = restored.table.engineState!
+            precondition(game.heroStack == scenario.behind && game.heroCommitted == scenario.posted,
+                         "Posted blinds are part of the buy-in, not chips added on top")
+            precondition(restored.cashOutHomeGame(sessionID: gameSession.id, amount: 0, now: end))
+        }
         print("Home-game ledger regressions passed: presets, persistence, rebuys, linked hands, cash-out, duration, cumulative P&L, and BB/hr")
     }
 
