@@ -302,7 +302,9 @@ final class TableStore: ObservableObject {
         guard !player.name.isEmpty else { return }
         let note = player.note?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
         player.note = note.isEmpty ? nil : note
-        player.regularID = regularID(for: player)
+        let existing = table.players[index]
+        let existingName = existing.name.trimmingCharacters(in: .whitespacesAndNewlines)
+        player.regularID = regularID(for: player) ?? (player.name == existingName ? existing.regularID : nil)
         updateTable {
             $0.players[index] = player
             $0.isExample = false

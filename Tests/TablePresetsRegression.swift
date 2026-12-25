@@ -120,6 +120,7 @@ struct TablePresetsRegression {
         precondition(defaults.data(forKey: "river.sessions.v1") == original["river.sessions.v1"])
         testSeatNameEdits(finalStore)
         testRosterEditDuringSetup(finalStore)
+        testStackEditsKeepPresetSeats(finalStore)
         print("Table preset and regulars regression checks passed")
     }
 
@@ -158,5 +159,38 @@ struct TablePresetsRegression {
         let seat = store.table.players[0]
         precondition(seat.name == "Pat Lee" && seat.style == .tag && seat.note == nil && seat.regularID == regular.id)
         precondition(store.table.bigBlind == 10 && seat.stack == 100, "Syncing the roster must preserve setup changes")
+    }
+
+    @MainActor private static func testStackEditsKeepPresetSeats(_ store: TableStore) {
+        let regular = RegularPlayer(name: "Max", style: .maniac, note: "Old note")
+        store.upsertRegular(regular)
+        store.assignRegular(regular, toSeat: 0)
+        let savedHand = SavedHand(table: store.table)
+        store.saveTablePreset(name: "Snapshot", from: store.table)
+        let snapshot = store.tablePresets.last!
+        store.deleteRegular(id: regular.id)
+        store.applyTablePreset(snapshot)
+        var draft = store.table.players[0]
+        draft.stack = 75
+        store.savePlayer(draft, toSeat: 0)
+        store.saveTablePreset(name: "Snapshot after stack edit", from: store.table)
+        precondition(store.table.players[0].stack == 75 && store.table.players[0].regularID == regular.id)
+        precondition(store.tablePresets.last?.seatedRegulars.first == snapshot.seatedRegulars.first)
+
+        let renamed = RegularPlayer(id: regular.id, name: "Max Lee", style: .maniac)
+        store.upsertRegular(renamed)
+        store.restoreHand(savedHand)
+        draft = store.table.players[0]
+        draft.stack = 50
+        store.savePlayer(draft, toSeat: 0)
+        precondition(store.table.players[0].name == "Max" && store.table.players[0].stack == 50)
+        precondition(store.table.players[0].regularID == regular.id, "Stack edits must retain the link on restored seats")
+
+        draft.name = renamed.name
+        store.savePlayer(draft, toSeat: 0)
+        precondition(store.table.players[0].regularID == regular.id, "Matching the current roster name must retain the link")
+        draft.name = "Another player"
+        store.savePlayer(draft, toSeat: 0)
+        precondition(store.table.players[0].regularID == nil, "A name different from both the seat and roster must detach the link")
     }
 }
