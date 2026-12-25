@@ -130,6 +130,25 @@ test("uses modeled EV only when a recorded raise or shove matches the drill size
   assert.equal(shoved(price - 1).fallbackCount, 0);
 });
 
+test("uses the full stack to classify actual and advised all-in raises without amounts", () => {
+  const [callSpot] = buildTargetedQuickDrillSprint({ street: 3, title: "Call", advised: "Call" }, 42);
+  assert.equal(evaluateQuickDrillSpot(callSpot).best, "Call");
+  const [actual] = findSessionLeaks([hand("actual-shove", {
+    table: callSpot.table, actualAction: "All-in",
+    advice: { action: "Call", amount: callSpot.table.toCall, reason: "" },
+  })]);
+  assert.equal(actual.spot?.id, "saved:actual-shove");
+  assert.equal(actual.fallbackCount, 1);
+
+  const strong = spots.find((spot) => spot.id === "sprint:rv-nut-flush")!;
+  const [advised] = findSessionLeaks([hand("advised-shove", {
+    table: strong.table, actualAction: "Fold",
+    advice: { action: "All-in", reason: "" } as SavedHand["advice"],
+  })]);
+  assert.equal(advised.spot?.id, "saved:advised-shove");
+  assert.equal(advised.fallbackCount, 0);
+});
+
 test("targeted sprint repeats the exact leak first and five distinct legal decision tables", () => {
   const table = { ...river.table, players: river.table.players.map((p) =>
     p.active ? { ...p, range: "AsAd:0.8, KK, QJs" } : p) };

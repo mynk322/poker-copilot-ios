@@ -40,13 +40,18 @@ function assessMistake(hand: SavedHand, actual: ReviewAction, advised: ReviewAct
   if (!isDrillDecision(table)) return {};
   try {
     const evaluation = evaluateLeakDrillSpot(spot, { trials: 2500 });
-    const advisedChoice = recommendedChoice(table, { action: advised, amount: hand.advice?.amount ?? 0 });
-    const choice = recommendedChoice(table, { action: actual, amount: hand.actualAmount ?? 0 });
-    if (evaluation.best !== advisedChoice) return {};
     const amount = hand.actualAmount;
     const normalized = normalizedTable(table);
+    const allIn = (normalized.committed || 0) + normalized.stack;
+    const advisedChoice = recommendedChoice(normalized, {
+      action: advised, amount: hand.advice?.amount ?? (advised === "All-in" ? allIn : 0),
+    });
+    const choice = recommendedChoice(normalized, {
+      action: actual, amount: amount ?? (actual === "All-in" ? allIn : 0),
+    });
+    if (evaluation.best !== advisedChoice) return {};
     const matchesWager = choice !== "Raise" || amount === undefined || Math.abs(drillRaiseTo(table) -
-      (actual === "All-in" ? (normalized.committed || 0) + normalized.stack : amount)) < 0.01;
+      (actual === "All-in" ? allIn : amount)) < 0.01;
     const canPriceAction = evaluation.values.some((row) => row.action === choice)
       && (actual === "All-in" ? amount !== undefined : drillActionTitle(table, choice) === actual)
       && matchesWager;
