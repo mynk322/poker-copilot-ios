@@ -1,5 +1,5 @@
 import { normalizedTable } from "./betting";
-import { acceptsLeakDrillAction, drillActionTitle, evaluateLeakDrillSpot, isDrillDecision } from "./leak-drills";
+import { acceptsLeakDrillAction, drillActionTitle, drillRaiseTo, evaluateLeakDrillSpot, isDrillDecision } from "./leak-drills";
 import type { LeakDrillSpot } from "./leak-drills";
 import { evDeltaBB } from "./quick-drill";
 import { recommendedChoice, seedOf } from "./spots";
@@ -43,8 +43,13 @@ function assessMistake(hand: SavedHand, actual: ReviewAction, advised: ReviewAct
     const advisedChoice = recommendedChoice(table, { action: advised, amount: hand.advice?.amount ?? 0 });
     const choice = recommendedChoice(table, { action: actual, amount: hand.actualAmount ?? 0 });
     if (evaluation.best !== advisedChoice || acceptsLeakDrillAction(evaluation, choice)) return {};
+    const amount = hand.actualAmount;
+    const normalized = normalizedTable(table);
+    const matchesWager = choice !== "Raise" || amount === undefined || Math.abs(drillRaiseTo(table) -
+      (actual === "All-in" ? (normalized.committed || 0) + normalized.stack : amount)) < 0.01;
     const canPriceAction = evaluation.values.some((row) => row.action === choice)
-      && (actual === "All-in" ? hand.actualAmount !== undefined : drillActionTitle(table, choice) === actual);
+      && (actual === "All-in" ? amount !== undefined : drillActionTitle(table, choice) === actual)
+      && matchesWager;
     return { spot, loss: canPriceAction ? Math.max(0, -evDeltaBB(evaluation, choice)) : undefined };
   } catch {
     return {};

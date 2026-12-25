@@ -4,7 +4,7 @@ import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { PostSessionLeaks } from "./PostSessionLeaks";
 import { findSessionLeaks } from "./leak-finder";
-import { evaluateLeakDrillSpot, isDrillDecision } from "./leak-drills";
+import { drillRaiseTo, evaluateLeakDrillSpot, isDrillDecision } from "./leak-drills";
 import { allSprintSpecsAsSpots, buildTargetedQuickDrillSprint, evaluateQuickDrillSpot, evDeltaBB } from "./quick-drill";
 import { recapTopLeak } from "./session-recap";
 import type { SavedHand } from "./types";
@@ -80,6 +80,24 @@ test("does not replay a saved decision if the drill would reward the mistake or 
     assert.equal(leak.fallbackCount, 1);
     assert.equal(leak.mistakes, 1);
   }
+});
+
+test("uses modeled EV only when a recorded raise or shove matches the drill size", () => {
+  const price = drillRaiseTo(river.table);
+  const raised = (actualAmount: number) => findSessionLeaks([
+    hand("raised", { actualAction: "Raise", actualAmount }),
+  ])[0];
+  assert.equal(raised(price).fallbackCount, 0);
+  assert.ok(raised(price).estimatedBB > 1);
+  assert.equal(raised(price + 0.02).fallbackCount, 1);
+  assert.equal(raised(price + 5).estimatedBB, 1);
+  assert.ok(raised(price + 5).spot);
+
+  const shoved = (stack: number) => findSessionLeaks([
+    hand("shoved", { table: { ...river.table, stack }, actualAction: "All-in", actualAmount: stack }),
+  ])[0];
+  assert.equal(shoved(river.table.stack).fallbackCount, 1);
+  assert.equal(shoved(price - 1).fallbackCount, 0);
 });
 
 test("targeted sprint repeats the exact leak first and five distinct legal decision tables", () => {
