@@ -16,8 +16,10 @@ import {
   parseMoney,
   pruneSessionLinks,
   sessionNet,
+  sessionPresetDraft,
   studyFocus,
 } from "./journal";
+import type { TablePreset } from "./presets";
 import {
   migrateHand,
   persist,
@@ -44,6 +46,49 @@ const session = (extra: Partial<PokerSession> = {}): PokerSession => ({
   cashOutCents: 25030,
   handIDs: ["h1"],
   ...extra,
+});
+
+const preset: TablePreset = {
+  id: "friday",
+  name: "Friday home game",
+  config: { currency: "USD", smallBlind: 2, bigBlind: 5, buyIn: 500, players: 6 },
+  stacks: [500, 500, 500, 500, 500, 500],
+};
+const presetFields = { editing: false, buy: 20000, cash: 20000, cashEdited: false, bigBlind: "" };
+
+test("linking a preset preserves existing session amounts, stakes, currency and hands", () => {
+  const historical = session({ name: "Prior table", presetName: "Prior table", bigBlindCents: 200, rebuysCents: 5000 });
+  const updated = sessionPresetDraft(historical, preset, { ...presetFields, editing: true, bigBlind: "2" });
+  assert.deepEqual(updated.draft, { ...historical, presetId: "friday", presetName: preset.name });
+  assert.equal(updated.buyIn, undefined);
+  assert.equal(updated.cashOut, undefined);
+  assert.equal(updated.bigBlind, undefined);
+});
+
+test("linking fills blank optional fields but never imports a blind in another currency", () => {
+  const historical = session({ name: "" });
+  const fields = { ...presetFields, editing: true };
+  const same = sessionPresetDraft(historical, preset, fields);
+  assert.equal(same.draft.name, preset.name);
+  assert.equal(same.bigBlind, "5");
+  const other = sessionPresetDraft({ ...historical, currency: "EUR" }, preset, fields);
+  assert.equal(other.draft.currency, "EUR");
+  assert.deepEqual(other.draft.handIDs, historical.handIDs);
+  assert.equal(other.bigBlind, undefined);
+});
+
+test("new preset sessions update matching default cash-out, but not entered or invalid amounts", () => {
+  const draft = session({ currency: "EUR", name: "" });
+  const starting = sessionPresetDraft(draft, preset, presetFields);
+  assert.equal(starting.buyIn, "500");
+  assert.equal(starting.cashOut, "500");
+  assert.equal(starting.bigBlind, "5");
+  assert.equal(starting.draft.stakes, "$2/$5 · 6-max");
+  assert.equal(starting.draft.currency, "USD");
+  assert.deepEqual(starting.draft.handIDs, []);
+  for (const patch of [{ cash: 0 }, { cashEdited: true }, { buy: undefined, cash: undefined }]) {
+    assert.equal(sessionPresetDraft(draft, preset, { ...presetFields, ...patch }).cashOut, undefined);
+  }
 });
 function storage() {
   const data = new Map<string, string>();

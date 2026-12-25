@@ -1,6 +1,7 @@
-import { BOARD_COUNT, STREETS, cardName, position } from "./types";
+import { BOARD_COUNT, STREETS, cardName, formatAmount, position } from "./types";
 import type { PokerSession, ReviewAction, SavedHand } from "./types";
 import { handName } from "./evaluator";
+import type { TablePreset } from "./presets";
 import { visibleHandCards } from "./table-street";
 
 export const QUICK_TAGS = ["3-Bet Pot", "Bluff", "Value", "Cooler", "Mistake"];
@@ -215,6 +216,39 @@ export function parseMoney(text: string): number | undefined {
   return Number.isSafeInteger(cents) && cents <= 100_000_000_000
     ? cents
     : undefined;
+}
+export function sessionPresetDraft(
+  draft: PokerSession,
+  preset: TablePreset,
+  fields: { editing: boolean; buy?: number; cash?: number; cashEdited: boolean; bigBlind: string },
+) {
+  const { currency, smallBlind, bigBlind, buyIn, players } = preset.config;
+  const presetName = preset.name.trim().slice(0, 40);
+  const linked = {
+    ...draft,
+    presetId: preset.id,
+    presetName,
+    name: !draft.name.trim() || (!fields.editing && draft.name === draft.presetName) ? presetName : draft.name,
+  };
+  const presetBigBlind = String(Math.round(bigBlind * 100) / 100);
+  if (fields.editing) {
+    return {
+      draft: linked,
+      bigBlind: !fields.bigBlind.trim() && draft.currency === currency ? presetBigBlind : undefined,
+    };
+  }
+  const presetBuyIn = String(Math.round(buyIn * 100) / 100);
+  return {
+    draft: {
+      ...linked,
+      stakes: `${formatAmount(currency, smallBlind)}/${formatAmount(currency, bigBlind)} · ${players}-max`,
+      currency,
+      handIDs: draft.currency === currency ? draft.handIDs : [],
+    },
+    bigBlind: presetBigBlind,
+    buyIn: presetBuyIn,
+    cashOut: !fields.cashEdited && fields.buy !== undefined && fields.cash === fields.buy ? presetBuyIn : undefined,
+  };
 }
 export const sessionTotalBuyIn = (s: PokerSession) => s.buyInCents + (s.rebuysCents ?? 0);
 export const sessionNet = (s: PokerSession) => s.cashOutCents - sessionTotalBuyIn(s);

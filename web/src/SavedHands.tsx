@@ -29,7 +29,6 @@ import {
   REVIEW_ACTIONS,
   STREETS,
   SYMBOLS,
-  formatAmount,
   localId,
   money,
   position,
@@ -55,6 +54,7 @@ import {
   sessionBBPerHour,
   sessionDuration,
   sessionNet,
+  sessionPresetDraft,
   startingHandType,
   studyFocus,
   tagKey,
@@ -617,6 +617,7 @@ function SessionEditor({
   const [buyIn, setBuyIn] = useState(String(draft.buyInCents / 100));
   const [rebuys, setRebuys] = useState(draft.rebuysCents ? String(draft.rebuysCents / 100) : "");
   const [cashOut, setCashOut] = useState(String(draft.cashOutCents / 100));
+  const cashEdited = useRef(false);
   const [duration, setDuration] = useState(draft.durationMinutes?.toString() ?? "");
   const [handsPlayedText, setHandsPlayed] = useState(draft.handsPlayed?.toString() ?? "");
   const [bigBlind, setBigBlind] = useState(draft.bigBlindCents === undefined ? "" : String(draft.bigBlindCents / 100));
@@ -636,19 +637,11 @@ function SessionEditor({
       setDraft({ ...draft, presetId: undefined, presetName: undefined });
       return;
     }
-    const { currency, smallBlind, bigBlind, buyIn, players } = preset.config;
-    const presetName = preset.name.trim().slice(0, 40);
-    setDraft({
-      ...draft,
-      presetId: preset.id,
-      presetName,
-      name: !draft.name.trim() || draft.name === draft.presetName ? presetName : draft.name,
-      stakes: `${formatAmount(currency, smallBlind)}/${formatAmount(currency, bigBlind)} · ${players}-max`,
-      currency,
-      handIDs: draft.currency === currency ? draft.handIDs : [],
-    });
-    setBuyIn(String(Math.round(buyIn * 100) / 100));
-    setBigBlind(String(Math.round(bigBlind * 100) / 100));
+    const next = sessionPresetDraft(draft, preset, { editing: !!session, buy, cash, cashEdited: cashEdited.current, bigBlind });
+    setDraft(next.draft);
+    if (next.buyIn !== undefined) setBuyIn(next.buyIn);
+    if (next.cashOut !== undefined) setCashOut(next.cashOut);
+    if (next.bigBlind !== undefined) setBigBlind(next.bigBlind);
   };
   return (
     <Modal
@@ -774,7 +767,10 @@ function SessionEditor({
               required
               inputMode="decimal"
               value={cashOut}
-              onChange={(e) => setCashOut(e.target.value)}
+              onChange={(e) => {
+                cashEdited.current = true;
+                setCashOut(e.target.value);
+              }}
             />
             <small>Zero is a valid result.</small>
           </label>
