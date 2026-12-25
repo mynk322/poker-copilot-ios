@@ -23,6 +23,8 @@ struct SessionRegression {
         }
         precondition(MoneyEntry.parse("200,50") == Decimal(string: "200.50"))
         precondition(MoneyEntry.parse("0") == 0 && MoneyEntry.parse("200.50") == Decimal(string: "200.50"))
+        let presetPrefill = MoneyEntry.prefill(1_000_000.25)
+        precondition(presetPrefill == "1000000.25" && MoneyEntry.parse(presetPrefill) == Decimal(string: "1000000.25"))
 
         var session = PokerSession(name: "Friday", buyIn: Decimal(string: "200.50")!, cashOut: Decimal(string: "281.25")!, handIDs: [original.id])
         precondition(session.net == Decimal(string: "80.75"), "P&L must use exact decimal arithmetic")

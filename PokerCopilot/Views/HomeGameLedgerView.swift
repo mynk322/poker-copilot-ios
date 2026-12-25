@@ -54,7 +54,7 @@ struct StartHomeGameView: View {
                 ToolbarItemGroup(placement: .keyboard) { Spacer(); Button("Done") { enteringAmount = false } }
             }
             .onChange(of: presetID) {
-                buyIn = preset?.defaultStack.formatted(.number.grouping(.never).precision(.fractionLength(0...2))) ?? ""
+                buyIn = preset.map { MoneyEntry.prefill($0.defaultStack) } ?? ""
             }
             .sheet(isPresented: $showingSetup) { TableSetupView() }
             .alert("Couldn’t start the session", isPresented: $failed) {

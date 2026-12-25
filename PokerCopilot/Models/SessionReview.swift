@@ -103,11 +103,17 @@ struct PokerSession: Codable, Identifiable {
 
 enum MoneyEntry {
     static let maximum: Decimal = 1_000_000_000
+    private static let inputLocale = Locale(identifier: "en_US_POSIX")
+
+    static func prefill(_ amount: Double) -> String {
+        amount.formatted(.number.grouping(.never).precision(.fractionLength(0...2)).locale(inputLocale))
+    }
+
     /// No grouping/exponents/partial parses. Accept decimal keyboards in dot/comma locales.
     static func parse(_ text: String) -> Decimal? {
         let value = text.trimmingCharacters(in: .whitespacesAndNewlines)
         guard value.range(of: #"^[0-9]+([.,][0-9]{1,2})?$"#, options: .regularExpression) != nil,
-              let amount = Decimal(string: value.replacingOccurrences(of: ",", with: "."), locale: Locale(identifier: "en_US_POSIX")),
+              let amount = Decimal(string: value.replacingOccurrences(of: ",", with: "."), locale: inputLocale),
               amount <= maximum else { return nil }
         return amount
     }
