@@ -3178,3 +3178,5 @@ h3 {
     scroll-behavior: auto !important;
   }
 }
+.pot-clamp-note { margin: 8px 0 0; padding: 8px 10px; border-radius: 9px; border: 1px solid #ece2c4; background: #f6f1e2; color: #6b5015; font-size: 13px; line-height: 1.45; }
+.quick-spot-preview .pot-clamp-note { margin-top: 8px; }

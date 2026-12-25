@@ -1,4 +1,4 @@
-import { normalizedTable } from "./betting";
+import { normalizedTable, potClampNote } from "./betting";
 import { BOARD_COUNT, STREETS, STYLES, exampleTable, freshHand, money, newPlayer, seatPosition } from "./types";
 import type { Card, Style, TableState } from "./types";
 
@@ -15,7 +15,7 @@ const cardPattern = /^(10|[2-9tjqka])([shcd♠♥♣♦])/;
 const suits: Record<string, string> = { "♠": "s", "♥": "h", "♣": "c", "♦": "d" };
 
 type QuickHand =
-  | { ok: true; table: TableState; summary: string[] }
+  | { ok: true; table: TableState; summary: string[]; potNote?: string }
   | { ok: false; error: string };
 const invalid = (error: string): QuickHand => ({ ok: false, error });
 
@@ -159,5 +159,6 @@ export function parseQuickHand(input: string, base?: TableState): QuickHand {
     `Stack ${money(parsed, parsed.stack)}`,
     `vs ${style ?? "Unknown"}${count > 1 ? ` · ${count} opponents` : ""}`,
   ];
-  return { ok: true, table: parsed, summary };
+  const entered = amounts.get("pot");
+  return { ok: true, table: parsed, summary, potNote: entered === undefined ? undefined : potClampNote(entered, parsed) };
 }

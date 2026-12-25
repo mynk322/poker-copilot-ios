@@ -1,4 +1,4 @@
-import { seatPosition } from './types'
+import { money, seatPosition } from './types'
 import type { Player, TableState } from './types'
 
 export function inferredCommitment(table:TableState,p:Player,seat:number,current:number) {
@@ -34,6 +34,12 @@ export function updateQuickAmounts(table: TableState, amounts: Pick<TableState, 
     p.active && (p.committed ?? 0) > raiseTo ? { ...p, committed: raiseTo } : p
   ) : table.players
   return normalizedTable({ ...table, ...amounts, players, example: false })
+}
+/** Explains a pot that was raised to the legal minimum, so the change is never silent. */
+export function potClampNote(entered: number, table: TableState) {
+  return table.pot > entered + 1e-9
+    ? `Pot raised from ${money(table, entered)} to ${money(table, table.pot)}, the smallest pot that holds the bets already in.`
+    : undefined
 }
 export function complexReraisers(table: TableState) {
   const opponents = table.players.filter(p => p.active)

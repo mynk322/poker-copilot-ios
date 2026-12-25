@@ -26,6 +26,7 @@ import { Modal, PlayingCard } from "./components";
 import { loadPreset, regularPatch } from "./presets";
 import type { TablePreset } from "./presets";
 import { SavedTables, SeatRegulars } from "./SavedTables";
+import { OutsDrawer } from "./OutsDrawer";
 import { luckLine, luckTable, summarise, winnersFromCards } from "./luck";
 import type { LuckRow } from "./luck";
 import { Chip, ChipStack, DealerButton, HowCalculated, Sprites, Tips, tipsFor } from "./Insights";
@@ -1102,6 +1103,9 @@ export function LiveTableView({
           <div className="dock-card" key={turnKey}>
             {dock}
           </div>
+          {(h.street === 1 || h.street === 2) && (h.stage === "betting" || h.stage === "deal") && heroCardsKnown && !me.folded && visibleBoard.length === h.street + 2 && (
+            <OutsDrawer h={h} result={result} loading={loading} refining={refining} error={error} hidden={hidden} onShow={() => onHide(false)} onAssume={onAssume} />
+          )}
         </aside>
         <section className="live-hero" aria-label="Your hand">
           <div className={`hero-bar ${hidden ? "is-hidden" : ""}`}>
