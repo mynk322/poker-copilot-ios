@@ -115,9 +115,21 @@ extension SavedHand {
     var replayURL: URL? { spotURL() }
 
     var challengeURL: URL? {
-        guard let game = table.engineState, game.heroStack > 0, game.pot >= game.toCall,
-              Set(game.hero.cards + game.board).count == game.board.count + 2 else { return nil }
-        return decisionSnapshot.spotURL(challenge: true)
+        canChallenge ? decisionSnapshot.spotURL(challenge: true) : nil
+    }
+
+    var canChallenge: Bool {
+        guard table.hasCompleteCards, !table.needsPot,
+              let game = table.engineState, game.heroStack > 0, game.pot >= game.toCall else { return false }
+        return Set(game.hero.cards + game.board).count == game.board.count + 2
+    }
+
+    /// The recorded play as challenge links encode it: bets and all-ins are raises.
+    var sharedPlay: (action: ReviewAction, amount: Double?)? {
+        guard let actualAction else { return nil }
+        let action = actualAction == .bet || actualAction == .allIn ? ReviewAction.raise : actualAction
+        let amount = actualAmount.flatMap { action.hasAmount && $0.isFinite && $0 >= 0 ? $0 : nil }
+        return (action, amount)
     }
 
     private func spotURL(challenge: Bool = false) -> URL? {
@@ -158,11 +170,10 @@ extension SavedHand {
         if let committed = table.heroCommitted { components.queryItems?.append(.init(name: "committed", value: String(committed))) }
         if challenge {
             components.queryItems?.append(.init(name: "challenge", value: "1"))
-            if let actualAction {
-                let action = actualAction == .bet || actualAction == .allIn ? ReviewAction.raise : actualAction
-                components.queryItems?.append(.init(name: "actual", value: action.rawValue))
-                if action.hasAmount, let actualAmount, actualAmount.isFinite, actualAmount >= 0 {
-                    components.queryItems?.append(.init(name: "actualAmt", value: String(actualAmount)))
+            if let play = sharedPlay {
+                components.queryItems?.append(.init(name: "actual", value: play.action.rawValue))
+                if let amount = play.amount {
+                    components.queryItems?.append(.init(name: "actualAmt", value: String(amount)))
                 }
             }
         }
