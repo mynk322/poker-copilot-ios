@@ -67,6 +67,21 @@ test("uses a bounded benchmark for unplayable or unpriceable hands and prefers a
   assert.equal(unsupported.spot?.id, "saved:all-in");
 });
 
+test("does not replay a saved decision if the drill would reward the mistake or disagree with River", () => {
+  const strong = spots.find((spot) => spot.id === "sprint:rv-nut-flush")!;
+  assert.equal(evaluateQuickDrillSpot(strong).best, "Raise");
+  const advice = { action: "Call", amount: strong.table.toCall, reason: "" } as const;
+  const [rewarded, disagrees] = [
+    findSessionLeaks([hand("rewarded", { table: strong.table, actualAction: "Raise", advice })])[0],
+    findSessionLeaks([hand("disagrees", { table: strong.table, actualAction: "Fold", advice })])[0],
+  ];
+  for (const leak of [rewarded, disagrees]) {
+    assert.equal(leak.spot, undefined);
+    assert.equal(leak.fallbackCount, 1);
+    assert.equal(leak.mistakes, 1);
+  }
+});
+
 test("targeted sprint repeats the exact leak first and five distinct legal decision tables", () => {
   const table = { ...river.table, players: river.table.players.map((p) =>
     p.active ? { ...p, range: "AsAd:0.8, KK, QJs" } : p) };
