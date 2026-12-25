@@ -65,7 +65,8 @@ import {
 } from "./leak-drills";
 import type { LeakDrillEvaluation, LeakDrillProgressMap } from "./leak-drills";
 import type { Choice } from "./spots";
-import type { RangeAction, RangeSpot } from "./preflop";
+import type { ExploitTendency, RangeAction, RangeSpot } from "./preflop";
+import { loadRangeHand } from "./preflop-live";
 import { recordRangeDecisionIntoLeakProgress } from "./range-trainer";
 import { readQuickDrillStats } from "./quick-drill";
 import { LiveTableView, SetupWizard } from "./LiveTable";
@@ -399,6 +400,7 @@ function Playbook({
   onOpenQuickDrill,
   onRecordRangeDecision,
   onMarkStudyDay,
+  onLoadComboToLiveTable,
 }: {
   hands: SavedHand[];
   leakProgress: LeakDrillProgressMap;
@@ -406,6 +408,7 @@ function Playbook({
   onOpenQuickDrill: () => void;
   onRecordRangeDecision: (spot: RangeSpot, hand: string, guess: RangeAction) => void;
   onMarkStudyDay: () => void;
+  onLoadComboToLiveTable: (hand: string, spot: RangeSpot, tendency: ExploitTendency) => void;
 }) {
   const sprintStats = readQuickDrillStats();
   return (
@@ -458,6 +461,7 @@ function Playbook({
       <PreflopChart
         onRecordRangeDecision={onRecordRangeDecision}
         onMarkStudyDay={onMarkStudyDay}
+        onLoadComboToLiveTable={onLoadComboToLiveTable}
       />
       <div className="lesson-grid">
         {lessons.map((l) => (
@@ -680,6 +684,13 @@ export default function App() {
     setToast("Undone.");
   };
   const hide = (v: boolean) => { setHidden(v); try { localStorage.setItem("river.web.hide", v ? "1" : "0"); } catch { /* private mode */ } };
+  const loadComboToLiveTable = (hand: string, spot: RangeSpot, tendency: ExploitTendency) => {
+    changeLive(loadRangeHand(hand, spot, tendency));
+    setAssume(false);
+    hide(false);
+    setPage("table");
+    setToast(`${hand} loaded into Live Table.`, live ? "live" : undefined);
+  };
   const askedSetup = useRef(false);
   useEffect(() => {
     // First visit, or no live table yet: ask how the table looks right away.
@@ -1049,6 +1060,7 @@ export default function App() {
             }}
             onRecordRangeDecision={recordRangeDecision}
             onMarkStudyDay={markStudyDay}
+            onLoadComboToLiveTable={loadComboToLiveTable}
           />
         )}
         <footer className="site-footer">

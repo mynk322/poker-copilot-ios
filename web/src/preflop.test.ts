@@ -1,10 +1,13 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import {
-  availableOpeners, availablePositions, comboCount, HAND_CLASSES, handCategory,
+  availableOpeners, availablePositions, comboCount, comboToCards, compareTendencyShift,
+  EXPLOIT_TENDENCIES, HAND_CLASSES, handCategory,
   handExplanation, normalizeSpot, POSITIONS, recommendHand,
 } from "./preflop";
-import type { RangeSpot, TableSize } from "./preflop";
+import type { ExploitTendency, RangeSpot, TableSize } from "./preflop";
+import { loadRangeHand } from "./preflop-live";
+import { legal, positionOf, validLive } from "./live";
 import { parseRange } from "./ranges";
 
 const opening = (position: RangeSpot['position'], size: TableSize = 6): RangeSpot => ({ size, position, scenario: "open", opener: "UTG" });
@@ -87,4 +90,102 @@ test("hand details distinguish pairs, suitedness, connectors and broadways", () 
   for (const [hand, category] of [["AA", "Pocket pair"], ["A5s", "Suited ace"], ["AKo", "Offsuit ace"], ["KQs", "Suited broadway"], ["QJo", "Offsuit broadway"], ["76s", "Suited connector"], ["97s", "Suited one-gapper"], ["K2s", "Suited hand"], ["72o", "Offsuit hand"]]) {
     assert.equal(handCategory(hand), category);
   }
+});
+
+test("tendencies adjust late opens without changing Balanced or opening calls", () => {
+  const spot = opening("BTN");
+  const delta = (tendency: ExploitTendency) => compareTendencyShift(spot, tendency).deltas.Raise;
+  assert.ok(delta("Nit") > 0);
+  assert.ok(delta("TAG") < 0 && delta("TAG") > delta("LAG"));
+  assert.ok(delta("LAG") < 0);
+  assert.ok(delta("Calling Station") < 0);
+  assert.ok(delta("Maniac") < delta("LAG"));
+  assert.equal(recommendHand("AJo", opening("UTG"), "Calling Station"), "Raise");
+  assert.equal(recommendHand("J9o", spot, "Calling Station"), "Fold");
+  for (const hand of HAND_CLASSES) {
+    assert.equal(recommendHand(hand, spot, "Balanced"), recommendHand(hand, spot));
+    for (const { id } of EXPLOIT_TENDENCIES) assert.notEqual(recommendHand(hand, spot, id), "Call");
+  }
+});
+
+test("facing an open, reads distinguish tight ranges, value and blocker 3-bets", () => {
+  const spot = facing("BTN", "CO");
+  for (const [hand, tendency, action] of [
+    ["JJ", "Nit", "Call"], ["A5s", "Nit", "Fold"],
+    ["A5s", "TAG", "Call"], ["A4s", "TAG", "Raise"],
+    ["88", "LAG", "Raise"], ["A3s", "LAG", "Raise"], ["K9s", "LAG", "Call"],
+    ["KQo", "Calling Station", "Raise"], ["A5s", "Calling Station", "Fold"],
+    ["KQo", "Maniac", "Raise"], ["A9o", "Maniac", "Call"], ["A5s", "Maniac", "Fold"],
+  ] as const) assert.equal(recommendHand(hand, spot, tendency), action, `${tendency} ${hand}`);
+  for (const { id } of EXPLOIT_TENDENCIES) {
+    assert.equal(recommendHand("AA", spot, id), "Raise");
+    for (const hand of HAND_CLASSES) assert.notEqual(recommendHand(hand, facing("SB", "CO"), id), "Call");
+  }
+});
+
+test("shift totals count real combinations and report percentage-point deltas against Balanced", () => {
+  const spot = opening("BTN");
+  const shift = compareTendencyShift(spot, "TAG");
+  assert.equal(shift.shiftedHands, 1);
+  assert.equal(shift.shiftedCombos, 12);
+  assert.equal(shift.deltas.Raise, -12 / 1326 * 100);
+  assert.equal(shift.deltas.Fold, 12 / 1326 * 100);
+  assert.equal(shift.deltas.Call, 0);
+  assert.match(shift.reason, /disciplin/);
+  assert.match(handExplanation("J9o", spot, "TAG"), /Raise → Fold/);
+  assert.match(handExplanation("AA", spot, "TAG"), /Raise stays the same/);
+  for (const [unchanged, tendency] of [[spot, "Balanced"], [opening("UTG"), "Nit"]] as const) {
+    const empty = compareTendencyShift(unchanged, tendency);
+    assert.equal(empty.shiftedHands, 0);
+    assert.equal(empty.shiftedCombos, 0);
+    assert.deepEqual(empty.deltas, { Raise: 0, Call: 0, Fold: 0 });
+  }
+});
+
+test("each class loads a concrete combo and invalid or empty selections are rejected", () => {
+  assert.deepEqual(comboToCards("AA"), ["As", "Ah"]);
+  assert.deepEqual(comboToCards("AKs"), ["As", "Ks"]);
+  assert.deepEqual(comboToCards("AKo"), ["As", "Kh"]);
+  for (const hand of HAND_CLASSES) {
+    const [cards] = parseRange(comboToCards(hand).join(""));
+    assert.ok(parseRange(hand).some(({ a, b }) => a === cards.a && b === cards.b));
+  }
+  assert.throws(() => comboToCards(""), RangeError);
+  assert.throws(() => comboToCards("KAs"), RangeError);
+});
+
+test("loading a combo recreates first-in and facing-open decisions at every available seat", () => {
+  const liveLabel = (size: TableSize, position: RangeSpot["position"]) =>
+    size === 2 && position === "SB" ? "BTN/SB" : size === 6 && position === "UTG" ? "LJ" : position;
+  for (const size of [2, 6, 9] as const) {
+    for (const position of availablePositions(size, "open")) {
+      const live = loadRangeHand("AKs", opening(position, size), "Nit");
+      assert.ok(validLive(live));
+      assert.equal(live.seats.length, size);
+      assert.equal(live.toAct, 0);
+      assert.equal(positionOf(live, 0), liveLabel(size, position));
+      assert.equal(live.currentBet, 2);
+      assert.deepEqual(live.hero, ["As", "Ks"]);
+      assert.equal(live.seats[0].style, "Unknown");
+      assert.ok(live.seats.slice(1).filter((s) => !s.folded).every((s) => s.style === "Nit"));
+    }
+    for (const position of availablePositions(size, "facing")) {
+      for (const opener of availableOpeners(size, position)) {
+        const live = loadRangeHand("QJo", facing(position, opener, size), "LAG");
+        assert.ok(validLive(live));
+        assert.equal(live.seats.length, size);
+        assert.equal(live.toAct, 0);
+        assert.equal(positionOf(live, 0), liveLabel(size, position));
+        const raises = live.log.filter((a) => a.kind === "raise");
+        assert.equal(raises.length, 1);
+        assert.equal(raises[0].to, 5);
+        assert.equal(positionOf(live, raises[0].seat), liveLabel(size, opener));
+        assert.equal(live.seats[raises[0].seat].style, "LAG");
+        assert.equal(live.seats.filter((s) => s.style !== "Unknown").length, 1);
+        assert.ok(legal(live).toCall > 0);
+      }
+    }
+  }
+  assert.ok(loadRangeHand("AA", facing("BB", "SB", 2), "Balanced").seats.every((s) => s.style === "Unknown"));
+  assert.throws(() => loadRangeHand("", opening("BTN"), "Balanced"), RangeError);
 });

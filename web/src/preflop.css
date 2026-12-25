@@ -18,6 +18,14 @@
 .range-positions button:disabled { opacity: .35; }
 .range-opener { display: flex; align-items: center; gap: 9px; margin: 0; }
 .range-opener select { font-size: 11px; padding: 10px; min-height: 42px; border: 1px solid var(--border); background: var(--surface); border-radius: 7px; }
+.range-exploit-controls { padding: 18px 28px 0; }
+.range-tendency-tags { display: flex; flex-wrap: wrap; gap: 6px; }
+.range-tendency-tags button { min-height: 44px; padding: 8px 12px; border: 1px solid var(--border); border-radius: 8px; font-size: 11px; font-weight: 600; }
+.range-tendency-tags button[aria-pressed="true"] { background: var(--accent); color: var(--accent-fg); border-color: var(--accent); }
+.range-shift-summary { display: flex; align-items: baseline; flex-wrap: wrap; gap: 5px 12px; padding: 10px 12px; margin-top: 12px; border: 1px solid #d8dfd1; border-radius: 8px; background: #f0f1e8; font-size: 11px; line-height: 1.5; }
+.range-shift-summary > strong { color: var(--accent); }
+.range-shift-summary ul { display: flex; flex-wrap: wrap; gap: 4px 12px; padding: 0; margin: 0; list-style: none; font-variant-numeric: tabular-nums; }
+.range-shift-summary p { flex: 0 0 100%; color: var(--text-muted); }
 .range-context { padding: 12px 28px 20px; font-size: 10px; line-height: 1.7; color: var(--text-muted); max-width: 900px; }
 .range-content { display: grid; grid-template-columns: minmax(0, 1.65fr) minmax(250px, 1fr); border-top: 1px solid var(--border); }
 .range-matrix-panel { padding: 25px 28px 20px; min-width: 0; }
@@ -50,6 +58,7 @@
 .range-cell.range-pair { font-weight: 800; }
 .range-cell.range-selected { outline: 2px solid #9a732b; outline-offset: 1px; z-index: 1; box-shadow: inset 0 0 0 1px var(--surface); }
 .range-cell:focus-visible { outline: 3px solid #161e18; outline-offset: 1px; z-index: 2; }
+.range-cell.range-shifted::after { content: ""; position: absolute; top: 2px; right: 2px; width: 4px; height: 4px; border-radius: 50%; background: currentColor; }
 .range-cell-action { display: block; font-size: 7px; line-height: 1; margin-top: 3px; }
 .range-reading-tip { display: flex; align-items: flex-start; gap: 7px; font-size: 9px; color: var(--text-muted); line-height: 1.8; margin-top: 18px; }
 .range-reading-tip svg { flex-shrink: 0; margin-top: 2px; color: #957e47; }
@@ -60,6 +69,8 @@
 .range-category { font-size: 11px; line-height: 1.7; }.range-category > span { color: var(--text-muted); font-size: 10px; }
 .range-explanation, .range-position-coach > p:last-child { font-size: 12px; color: var(--text-muted); line-height: 1.85; }
 .range-explanation { margin-top: 15px; }
+.range-load-combo, .range-selection-summary > .range-load-combo { min-height: 44px; padding: 8px 12px; border-radius: 8px; background: var(--accent); color: var(--accent-fg); font-size: 11px; font-weight: 600; }
+.range-hand-detail > .range-load-combo { margin-top: 12px; }
 .range-position-coach { padding-top: 25px; margin-top: 25px; border-top: 1px solid #dddccc; }
 .range-seat { display: flex; align-items: center; gap: 12px; margin: 17px 0 13px; }
 .range-seat > span { display: grid; place-items: center; min-width: 43px; height: 43px; padding: 6px; border: 1px solid #c8caba; border-radius: 50%; font-size: 10px; color: var(--accent); }
@@ -82,6 +93,9 @@
 .range-scroll.large-cells .range-cell { min-width:44px; min-height:44px; font-size:12px; }
 .range-scroll.large-cells .range-cell-action { font-size:8px; margin-top:4px; }
 @media (max-width:600px) {
+  .range-exploit-controls { padding-inline: 16px; }
+  .range-selection-summary { flex-wrap: wrap; }
+  .range-selection-summary > .range-load-combo { flex: 1 0 100%; justify-content: center; }
   .range-scroll:not(.large-cells) .range-rank-labels,
   .range-scroll:not(.large-cells) .range-matrix-wrap { min-width:0; }
 }
