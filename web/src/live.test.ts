@@ -47,6 +47,7 @@ function renderShowdown(h: ReturnType<typeof startHand>, hidden: boolean) {
     h, hidden, onLive: noop, onUndo: noop, canUndo: false, result: null,
     loading: false, refining: false, error: "", onAssume: null, onNextHand: noop,
     onSettings: noop, onReset: noop, onSave: noop, onHide: noop, notify: noop,
+    onQuickEntry: noop,
   }));
 }
 

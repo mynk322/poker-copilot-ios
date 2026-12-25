@@ -67,6 +67,7 @@ import type { RangeAction, RangeSpot } from "./preflop";
 import { recordRangeDecisionIntoLeakProgress } from "./range-trainer";
 import { readQuickDrillStats } from "./quick-drill";
 import { LiveTableView, SetupWizard } from "./LiveTable";
+import { QuickEntry } from "./QuickEntry";
 import { heroSeat, legal, persistLive, readLive, toTable, withAssumedRanges } from "./live";
 import type { LiveHand } from "./live";
 
@@ -78,6 +79,7 @@ type Sheet =
   | { type: "cards"; hero: boolean; index: number }
   | { type: "setup"; player?: number; context?: boolean }
   | { type: "scan" }
+  | { type: "quick" }
   | { type: "new" }
   | { type: "settings" }
   | { type: "reset" }
@@ -302,6 +304,15 @@ function Advice({
                   {table.toCall>0 ? `${result.callEV >= 0 ? '+' : '−'}${money(table,Math.abs(result.callEV))}` : 'Not applicable'}
                 </strong>
               </div>
+              {result.raiseEV !== undefined && result.foldEquity !== undefined && result.raiseTo !== undefined && (
+                <>
+                  <div>
+                    <span><button className="odds-help" onClick={onMethod}>Raise-to {money(table, result.raiseTo)} EV <CircleHelp size={13} /></button></span>
+                    <strong>{result.raiseEV >= 0 ? "+" : "−"}{money(table, Math.abs(result.raiseEV))}</strong>
+                  </div>
+                  <div><span>Estimated folds</span><strong>{percent(result.foldEquity)}</strong></div>
+                </>
+              )}
             </div>
             <p className="range-caveat">{table.toCall>0 ? 'Call estimate assumes no more betting, no rake and the entered ranges. Future action and equity realization can change the real value.' : 'There is no call to evaluate. Equity alone is not the value of a bet.'}</p>
           </>
@@ -474,6 +485,8 @@ export default function App() {
   const [page, setPageState] = useState<Page>(pageFromURL);
   const [sharedSpot, setSharedSpot] = useState(() => readSpot(location.search));
   const [sheet, setSheetState] = useState<Sheet>(null);
+  const [quickOpen, setQuickOpen] = useState(false);
+  const quickTrigger = useRef<HTMLButtonElement>(null);
   const [contextDirty,setContextDirty]=useState(false);
   const [analysisEpoch,setAnalysisEpoch]=useState(0);
   const [result, setResult] = useState<Analysis | null>(null);
@@ -504,7 +517,7 @@ export default function App() {
     const url = next === 'challenge' ? `${location.pathname}${location.search}#challenge` : `${location.pathname}#${next}`;
     if(sheet) history.replaceState({},'',url);
     else if (next!==page) history.pushState({},'',url);
-    setPageState(next);setSheetState(null);window.scrollTo({top:0});
+    setPageState(next);setSheetState(null);setQuickOpen(false);window.scrollTo({top:0});
   };
   const setSheet = (next:Sheet) => {
     if(next) {
@@ -513,6 +526,16 @@ export default function App() {
     }
     else if(history.state?.riverSheet) history.back();
     else setSheetState(null);
+  };
+  const applyQuickSpot = (spot: TableState) => {
+    setDraft(restoreSavedDraft({ table: spot }));
+    setContextDirty(false);
+    setQuickOpen(false);
+    setReviewing(true);
+    if (sheet?.type === "quick") setSheet(null);
+    else quickTrigger.current?.focus();
+    setToastUndo(false);
+    setToast("Quick spot loaded.");
   };
   useEffect(()=>{
     history.replaceState({},'',`#${pageFromURL()}`);
@@ -761,6 +784,7 @@ export default function App() {
             onAssume={!assume && /range needed|explicit ranges/i.test(analysisError) ? () => setAssume(true) : null}
             onNextHand={() => setSheet({ type: "new" })}
             onSettings={() => setSheet({ type: "settings" })}
+            onQuickEntry={() => setSheet({ type: "quick" })}
             onReset={() => setSheet({ type: "reset" })}
             onSave={save}
             hidden={hidden}
@@ -771,7 +795,7 @@ export default function App() {
           <>
             <div className="review-banner">
               <p>{live ? <><strong>Reviewing a hand.</strong> Your live table is still here.</> : <><strong>Track a real hand turn by turn.</strong> River asks what happened and suggests your move.</>}</p>
-              <button className="primary-button" onClick={() => live ? setReviewing(false) : setSheet({ type: "new" })}>
+              <button className="primary-button" onClick={() => { if (live) { setReviewing(false); setQuickOpen(false); } else setSheet({ type: "new" }); }}>
                 {live ? "Back to live table" : "Start a live hand"} <ArrowRight size={16} />
               </button>
             </div>
@@ -786,6 +810,7 @@ export default function App() {
                 </p>
               </div>
               <div className="heading-actions">
+                <button ref={quickTrigger} className="secondary-button" aria-expanded={quickOpen} onClick={() => setQuickOpen(open => !open)}><Zap size={16}/>Quick entry</button>
                 <button className="secondary-button entry-cards" onClick={()=>openCards(true,0)}><Spade size={16}/>Cards</button>
                 <button className="secondary-button new-hand-button" onClick={()=>setSheet({type:'new'})}><RotateCcw size={15}/>New hand</button>
                 <button
@@ -804,6 +829,7 @@ export default function App() {
                 </button>
               </div>
             </div>
+            {quickOpen && <QuickEntry table={table} onApply={applyQuickSpot} onClose={() => { setQuickOpen(false); quickTrigger.current?.focus(); }} />}
             <div className="mobile-advice-summary" role="status">
               <div><small>{provisional ? 'Provisional · confirm amounts' : table.example ? 'Example hand' : 'Suggested play'}</small><strong>{contextDirty ? 'Confirm edited amounts' : error ? 'Add your cards' : loading ? 'Estimating…' : result ? `${result.action}${result.amount ? ` ${money(table,result.amount)}` : ''}` : 'Review betting context'}</strong></div>
               <a href="#advice" onClick={e=>{e.preventDefault();const advice=document.querySelector<HTMLElement>('.advice-panel');advice?.focus({preventScroll:true});document.getElementById('advice')?.scrollIntoView({behavior:'smooth'});}}>See advice <ArrowRight size={16}/></a>
@@ -1086,6 +1112,11 @@ export default function App() {
           onClose={() => setSheet(null)}
         />
       )}
+      {sheet?.type === "quick" && (
+        <Modal title="Quick hand entry" onClose={() => setSheet(null)} wide>
+          <QuickEntry table={table} onApply={applyQuickSpot} />
+        </Modal>
+      )}
       {sheet?.type === "reset" && live && (
         <Modal title="Start a fresh table?" eyebrow="RESET" onClose={() => setSheet(null)}>
           <p className="muted reset-copy">
@@ -1137,6 +1168,9 @@ export default function App() {
             <h3>From equity to a decision.</h3>
             <p>
               The price to call is your extra call ÷ (contestable pot + call), after capping your all-in and removing uncalled chips. You need at least this much equity to break even at showdown. The showdown call estimate (Call EV) is equity × (contestable pot + call) − call. It assumes no further betting or rake; it is not your real profit from a call on earlier streets.
+            </p>
+            <p>
+              Postflop raise EV blends winning the pot now with a showdown against one covering caller. Estimated folds depend on the street, raise size and active opponents’ tendencies. The estimate discounts equity slightly when called and assumes no further betting.
             </p>
             <p>
               GTO means game-theory optimal: a balanced strategy designed not to be exploited. River is not a GTO solver. Bet and raise sizes use a value-oriented heuristic with legal minimums and effective stacks.
