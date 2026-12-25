@@ -107,6 +107,14 @@ struct SessionRegression {
         let start = Date(timeIntervalSince1970: 1_800_000_000)
         precondition(store.startHomeGame(presetID: UUID(), buyIn: 200, now: start) == nil)
         precondition(store.startHomeGame(presetID: preset.id, buyIn: 0, now: start) == nil)
+        store.updateTable { $0.dealerSeat = 4 }
+        let beforeRejectedStart = store.table
+        precondition(!preset.allowsHomeGameBuyIn(2) && store.startHomeGame(presetID: preset.id, buyIn: 2, now: start) == nil,
+                     "Posting the entire buy-in would leave no editable stack")
+        precondition(!preset.allowsHomeGameBuyIn(1) && store.startHomeGame(presetID: preset.id, buyIn: 1, now: start) == nil,
+                     "Quick Entry would replace a partial post with a full blind")
+        precondition(store.liveSession == nil && store.table == beforeRejectedStart)
+        store.updateTable { $0.dealerSeat = 3 }
         let session = store.startHomeGame(presetID: preset.id, buyIn: 200, now: start)!
         precondition(session.isLive && session.homeGame?.presetID == preset.id && session.title == preset.name)
         precondition(session.bigBlind == 2 && store.table.bigBlind == 2)
@@ -158,7 +166,7 @@ struct SessionRegression {
                      "Weight total big blinds won by total elapsed time, not by number of sessions")
 
         let blindCases: [(players: Int, dealer: Int, buyIn: Decimal, behind: Double, posted: Double)] = [
-            (6, 4, 200, 198, 2), (6, 4, 1, 0, 1), (2, 0, 200, 199.25, 0.75)
+            (6, 4, 200, 198, 2), (6, 4, Decimal(string: "2.01")!, 0.01, 2), (2, 0, 200, 199.25, 0.75)
         ]
         for scenario in blindCases {
             let stakes = TablePreset(name: "Blinds", smallBlind: 0.75, bigBlind: 2, currency: "USD",
@@ -168,7 +176,7 @@ struct SessionRegression {
             let gameSession = restored.startHomeGame(presetID: stakes.id, buyIn: scenario.buyIn, now: end)!
             restored.updateTable { $0.hero = TableState().hero }
             let game = restored.table.engineState!
-            precondition(game.heroStack == scenario.behind && game.heroCommitted == scenario.posted,
+            precondition(abs(game.heroStack - scenario.behind) < 0.000_001 && game.heroCommitted == scenario.posted,
                          "Posted blinds are part of the buy-in, not chips added on top")
             precondition(restored.cashOutHomeGame(sessionID: gameSession.id, amount: 0, now: end))
         }

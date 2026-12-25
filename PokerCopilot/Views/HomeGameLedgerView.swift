@@ -10,7 +10,10 @@ struct StartHomeGameView: View {
     @FocusState private var enteringAmount: Bool
 
     private var preset: TablePreset? { store.tablePresets.first { $0.id == presetID } }
-    private var amount: Decimal? { MoneyEntry.parse(buyIn).flatMap { $0 > 0 ? $0 : nil } }
+    private var amount: Decimal? {
+        guard let preset, let value = MoneyEntry.parse(buyIn), preset.allowsHomeGameBuyIn(value) else { return nil }
+        return value
+    }
 
     var body: some View {
         NavigationStack {
@@ -36,7 +39,12 @@ struct StartHomeGameView: View {
                             }
                         }
                     } footer: {
-                        Text("Starting loads this preset on the Live Table and starts a fresh hand. Hands you save in this currency while playing will be linked to the session.")
+                        VStack(alignment: .leading, spacing: 6) {
+                            if let preset {
+                                Text("Enter more than \(preset.bigBlind.formatted(.currency(code: preset.currency))) to cover the big blind.")
+                            }
+                            Text("Starting loads this preset on the Live Table and starts a fresh hand. Hands you save in this currency while playing will be linked to the session.")
+                        }
                     }
                 }
             }

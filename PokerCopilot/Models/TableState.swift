@@ -401,6 +401,7 @@ final class TableStore: ObservableObject {
     func startHomeGame(presetID: UUID, buyIn: Decimal, now: Date = Date()) -> PokerSession? {
         guard liveSession == nil,
               let preset = tablePresets.first(where: { $0.id == presetID && $0.isValid }),
+              preset.allowsHomeGameBuyIn(buyIn),
               let smallBlind = Decimal(string: String(preset.smallBlind), locale: Locale(identifier: "en_US_POSIX")),
               let bigBlind = Decimal(string: String(preset.bigBlind), locale: Locale(identifier: "en_US_POSIX")) else { return nil }
         let small = smallBlind.formatted(.number.precision(.fractionLength(0...6)))

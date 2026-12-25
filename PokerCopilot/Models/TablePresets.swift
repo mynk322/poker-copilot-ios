@@ -73,6 +73,10 @@ struct TablePreset: Codable, Identifiable, Hashable {
         return count == 1 ? "1 regular" : "\(count) regulars"
     }
 
+    func allowsHomeGameBuyIn(_ amount: Decimal) -> Bool {
+        !amount.isNaN && amount <= MoneyEntry.maximum && NSDecimalNumber(decimal: amount).doubleValue > bigBlind
+    }
+
     var isValid: Bool {
         !name.isEmpty && (2...9).contains(playerCount) && TableState.supportedCurrencies.contains(currency) &&
             smallBlind <= bigBlind && [smallBlind, bigBlind, defaultStack].allSatisfy { $0 > 0 && $0 <= 1_000_000_000 }

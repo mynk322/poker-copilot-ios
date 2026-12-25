@@ -18,7 +18,7 @@ extension TableState {
     mutating func setStartingHeroStack(_ buyIn: Double) {
         let count = participatingSeats.count
         let position = Position.position(seatsAfterButton: seatsAfterButton(0) ?? 0, players: count)
-        let posted = min(buyIn, blind(for: position, playerCount: count))
+        let posted = blind(for: position, playerCount: count)
         heroCommitted = posted > 0 ? posted : nil
         heroStack = buyIn - posted
     }
