@@ -28,6 +28,7 @@ Shared challenges link to `https://river.mynk322.in/`. Vercel hosts the Vite app
 ## Features
 
 - Responsive 2–10-seat table, dealer position, folded players, and seven opponent-style presets.
+- Browser-local saved table presets (currency, blinds, buy-in, seats, starting stacks), loaded from table setup, and a regulars roster (name, tendency preset, note) assignable from any seat editor. Loading a preset starts a fresh game.
 - Transactional card editor that prevents duplicates, retains existing cards on cancel, and handles streets explicitly.
 - Quick per-hand pot/call/stack entry, configurable blinds, full legal minimum raise-to, opponent stacks (0 = all-in), committed chips, action history and currency. Advice is provisional until betting context is confirmed.
 - Exact five-to-seven-card hand ranking with a 4,500-deal Monte Carlo equity estimate in a cancellable Web Worker. Style priors bias starting ranges; recommendations and value sizing are explicitly heuristics, not GTO solutions.
