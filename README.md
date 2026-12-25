@@ -37,7 +37,7 @@ At 6-Max, UTG maps to the engine’s lojack; at 9-Max it maps to UTG. Unavailabl
 
 **Exploitative shift.** Toggle an **Opponent tendency** (Unknown, Nit, TAG, LAG, Station, Maniac) and the grid is recomputed with the advisor’s reads. Hands whose play differs from the same spot against unknown players are dotted, with the change in Raise/Call/Fold share above the grid. Some reads change only sizing, or nothing, in a given spot, and the chart says so.
 
-**Preflop range for this seat** on the Table screen opens the grid live: your seat, the recorded preflop action, sizes, stacks and seat reads (**Table reads**). Past preflop it shows the closest study chart. Tap a hand, then **Load Combo into Live Table**: a live chart swaps only your cards (and applies a chosen tendency to players still in); a study chart replaces the Table hand with that 100 BB spot, keeping stakes, currency and names.
+**Preflop range for this seat** on the Table screen opens the grid live: your seat, the recorded preflop action, sizes, stacks and seat reads (**Table reads**). Past preflop it shows the closest study chart. Tap a hand, then **Load Combo into Live Table**: a live chart swaps only your cards (and applies a chosen tendency to players still in); a study chart replaces the Table hand with that 100 BB spot, keeping stakes, currency and names (seats the spot doesn’t need sit out).
 
 ### Daily spot trainer
 

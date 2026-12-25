@@ -99,13 +99,14 @@ extension TableState {
     /// A study chart's 100 BB spot set up on the table with `hand`, keeping stakes, currency and names.
     func loading(_ hand: HandClass, from chart: PreflopChart.Configuration, style: PlayerStyle) -> TableState {
         var table = self
-        table.setPlayerCount(chart.table.rawValue)
+        let count = chart.table.rawValue
+        table.setPlayerCount(max(count, players.count + 1))
+        // Extra seats sit out, so their names and notes survive a smaller spot.
+        for index in table.players.indices { table.players[index].stack = index < count - 1 ? 100 * bigBlind : 0 }
         table.resetHand()
         table.setHero(hand)
-        let count = chart.table.rawValue
         let offset = (0..<count).first { Position.position(seatsAfterButton: $0, players: count) == chart.position }!
         for index in table.players.indices {
-            table.players[index].stack = 100 * bigBlind
             table.players[index].isInHand = true
         }
         table.dealerSeat = (count - offset) % count
@@ -114,7 +115,7 @@ extension TableState {
         }
         let opponents = chart.state(for: hand).opponents
         var pot = blind(chart.position)
-        for index in table.players.indices {
+        for index in 0..<(count - 1) {
             let position = Position.position(seatsAfterButton: table.seatsAfterButton(index + 1)!, players: count)
             let opens = position == chart.opener
             let committed = opens ? 2.5 * bigBlind : blind(position)

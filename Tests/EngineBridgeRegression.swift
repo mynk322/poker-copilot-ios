@@ -239,6 +239,13 @@ struct EngineBridgeRegression {
                 }
             }
         }
+        var full = table
+        full.setPlayerCount(9)
+        full.players[7].name = "Sam"
+        full.players[7].note = "Overfolds rivers"
+        let shrunk = full.loading(kings, from: .init(table: .headsUp, seat: .button, scenario: .openRaise), style: .unknown)
+        precondition(shrunk.players.map(\.name) == full.players.map(\.name) && shrunk.players[7].note == full.players[7].note)
+        precondition(shrunk.participatingSeats == [0, 1] && shrunk.engineState!.tableSize == 2, "Extra seats sit out")
         table = table.loading(kings, from: .init(seat: .bigBlind, scenario: .facingOpen), style: .nit)
         let spot = table.preflopSpot!
         let aces = table.loading(HandClass("AA")!, style: nil)
