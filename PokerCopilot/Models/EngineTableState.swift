@@ -108,7 +108,7 @@ extension TableState {
         let offset = (0..<count).first { Position.position(seatsAfterButton: $0, players: count) == chart.position }!
         table.dealerSeat = (count - offset) % count
         func blind(_ position: Position) -> Double {
-            position == .bigBlind ? bigBlind : position == .smallBlind || (count == 2 && position == .button) ? smallBlind : 0
+            position == .bigBlind ? bigBlind : position == .smallBlind || (count == 2 && position == .button) ? bigBlind / 2 : 0
         }
         let opponents = chart.state(for: hand).opponents
         var pot = blind(chart.position)

@@ -239,6 +239,19 @@ struct EngineBridgeRegression {
                 }
             }
         }
+        var stakes = table
+        stakes.smallBlind = 2
+        stakes.bigBlind = 5
+        for (size, seat) in [(PreflopChart.TableSize.sixMax, PreflopChart.Seat.smallBlind), (.headsUp, .button), (.sixMax, .button)] {
+            for scenario in PreflopChart.Scenario.allCases where PreflopChart.Configuration.availableSeats(table: size, scenario: scenario).contains(seat) {
+                let chart = PreflopChart.Configuration(table: size, seat: seat, scenario: scenario)
+                let loaded = stakes.loading(kings, from: chart, style: .unknown)
+                let game = loaded.engineState!
+                let study = chart.state(for: kings)
+                precondition(game.toCall == study.toCall * 5 && game.pot == study.pot * 5, "\(chart) changed price")
+                precondition(loaded.smallBlind == 2 && loaded.bigBlind == 5)
+            }
+        }
         var full = table
         full.setPlayerCount(9)
         full.players[7].name = "Sam"
