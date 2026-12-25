@@ -146,4 +146,16 @@ final class PreflopChartTests: XCTestCase {
         XCTAssertFalse(entries.contains { $0.play == .fold })
         XCTAssertEqual(entries.first { $0.hand.description == "72o" }?.amount, 0)
     }
+
+    func testAllInBlindIsChartedWithRealEquity() throws {
+        let state = GameState(hero: HandClass("AA")!.combos[0], heroPosition: .button,
+                              opponents: [Opponent(position: .bigBlind, stack: 0, committed: 1)],
+                              pot: 1.5, toCall: 0.5, heroCommitted: 0.5, heroStack: 99.5, bigBlind: 1, tableSize: 2)
+        for entry in try Chart.entries(at: state) {
+            var spot = state
+            spot.hero = entry.hand.combos[0]
+            let advice = try Advisor.recommend(spot, options: Chart.equityOptions)
+            XCTAssertEqual(entry.play == .fold, advice.action == .fold, entry.hand.description)
+        }
+    }
 }

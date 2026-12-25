@@ -168,10 +168,12 @@ public enum PreflopChart {
             for index in spot.opponents.indices { spot.opponents[index].profile = PlayerProfile(style: style) }
         }
         let unraised = !spot.opponents.contains { $0.preflopAction == .raised || $0.preflopAction == .threeBet }
+        // With nobody left to call a raise, even an unraised pot is decided by equity.
+        let usesEquity = !unraised || (!spot.canRaise && spot.normalized.toCall > 0)
         return try HandClass.all.map { hand in
             try Task.checkCancellation()
             spot.hero = hand.combos[0]
-            return try entry(hand, state: spot, usesEquity: !unraised)
+            return try entry(hand, state: spot, usesEquity: usesEquity)
         }
     }
 
