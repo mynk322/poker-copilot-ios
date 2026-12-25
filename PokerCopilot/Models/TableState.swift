@@ -270,8 +270,16 @@ final class TableStore: ObservableObject {
     }
     func upsertRegular(_ regular: RegularPlayer) {
         guard !regular.name.isEmpty else { return }
-        if let index = regulars.firstIndex(where: { $0.id == regular.id }) { regulars[index] = regular }
-        else { regulars.append(regular) }
+        guard let index = regulars.firstIndex(where: { $0.id == regular.id }) else {
+            regulars.append(regular)
+            return
+        }
+        regulars[index] = regular
+        updateTable { draft in
+            for seat in draft.players.indices where draft.players[seat].regularID == regular.id {
+                regular.assign(to: &draft.players[seat])
+            }
+        }
     }
     func deleteRegular(id: UUID) { regulars.removeAll { $0.id == id } }
     func assignRegular(_ regular: RegularPlayer, toSeat index: Int) {

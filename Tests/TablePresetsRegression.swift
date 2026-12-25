@@ -71,13 +71,20 @@ struct TablePresetsRegression {
         let reopened = TableStore(defaults: defaults)
         precondition(reopened.tablePresets == [preset, emptyPreset] && reopened.regulars == [regular])
 
-        let updated = RegularPlayer(id: regular.id, name: "Ada Updated", style: .callingStation, note: "New read")
-        reopened.upsertRegular(updated)
-        precondition(TableStore(defaults: defaults).regulars == [updated])
+        reopened.assignRegular(regular, toSeat: 3)
         reopened.table.players[0].preflopAction = "raised"
         reopened.table.players[0].streetAction = "called"
         reopened.table.players[0].committed = 50
+        reopened.table.players[0].stack = 150
         reopened.table.players[0].isInHand = false
+        var expectedSeats = reopened.table.players
+        let updated = RegularPlayer(id: regular.id, name: "Ada Updated", style: .callingStation, note: "New read")
+        updated.assign(to: &expectedSeats[0])
+        updated.assign(to: &expectedSeats[3])
+        reopened.upsertRegular(updated)
+        precondition(reopened.table.players == expectedSeats, "Roster edits must refresh all linked profiles without changing their hand state")
+        let synced = TableStore(defaults: defaults)
+        precondition(synced.regulars == [updated] && synced.table.players == expectedSeats)
         reopened.table.heroCommitted = 45
         reopened.table.heroWasPreflopAggressor = true
         let draft = reopened.tableApplyingPreset(preset, to: reopened.table)
