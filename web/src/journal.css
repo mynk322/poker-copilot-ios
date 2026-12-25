@@ -527,10 +527,24 @@
 .session-card .journal-section-heading {
   align-items: flex-start;
 }
+.session-card .journal-section-heading > div {
+  min-width: 0;
+}
 .session-stakes {
   margin: 8px 0 0;
   font-size: 12px;
   color: var(--text-muted);
+  overflow-wrap: anywhere;
+}
+.session-preset-badge {
+  display: inline-block;
+  max-width: 100%;
+  margin-top: 8px;
+  padding: 4px 8px;
+  border-radius: 8px;
+  background: var(--bg);
+  color: var(--accent);
+  font-size: 11px;
   overflow-wrap: anywhere;
 }
 .session-result {
@@ -600,6 +614,7 @@
   margin-top: 20px;
   padding-top: 15px;
   border-top: 1px solid var(--border);
+  flex-wrap: wrap;
 }
 .session-net-preview {
   display: flex;
@@ -610,17 +625,41 @@
   padding: 18px;
   border-radius: 12px;
   margin: 20px 0;
+  flex-wrap: wrap;
+  overflow-wrap: anywhere;
 }
 .session-net-preview span {
   font-size: 13px;
+}
+.session-net-preview small {
+  display: block;
+  color: var(--text-muted);
+  margin-top: 4px;
 }
 .session-net-preview strong {
   font-size: 24px;
   font-weight: 500;
 }
 .journal-form input,
-.journal-form select {
+.journal-form select,
+.journal-form .field {
   min-width: 0;
+}
+.session-preset-field,
+.session-rebuys {
+  grid-column: 1 / -1;
+}
+.session-rebuys {
+  display: flex;
+  align-items: flex-end;
+  gap: 8px;
+}
+.session-rebuys .field {
+  flex: 1;
+}
+.session-rebuys button {
+  flex: none;
+  min-height: 44px;
 }
 .hand-link-picker {
   border: 1px solid var(--border);

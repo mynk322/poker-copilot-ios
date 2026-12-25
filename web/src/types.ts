@@ -134,8 +134,11 @@ export interface PokerSession {
   currency: string;
   // Integer minor units keep decimal journal arithmetic exact.
   buyInCents: number;
+  rebuysCents?: number;
   cashOutCents: number;
   handIDs: string[];
+  presetId?: string;
+  presetName?: string;
   durationMinutes?: number;
   handsPlayed?: number;
   bigBlindCents?: number;

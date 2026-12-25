@@ -5,7 +5,7 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { BankrollTrend } from "./BankrollTrend";
 import { SessionRecapContent, SessionRecapPreview } from "./SessionRecap";
 import { bankrollPlot, summarizeBankroll, weeklyProgress } from "./bankroll";
-import { sessionDuration } from "./journal";
+import { sessionBBPerHour, sessionDuration, sessionNet, sessionPresetDraft, sessionTotalBuyIn } from "./journal";
 import { readSpot } from "./spots";
 import { recapWithoutLink, summarizeRecap } from "./session-recap";
 import { migrateHand, validSession } from "./storage";
@@ -41,6 +41,48 @@ test("bankroll orders sessions, stays in one currency and uses only timed result
   const flat = summarizeBankroll([session("even", 20000)], [], "USD");
   assert.equal(flat.hourlyRate, undefined);
   assert.equal(bankrollPlot(flat.points, 320, 150).coordinates[0].y, 75);
+});
+
+test("session results subtract rebuys, and BB/hr needs a positive duration and big blind", () => {
+  const legacy = session("legacy", 32500);
+  const logged = { ...legacy, rebuysCents: 10000, durationMinutes: 60, bigBlindCents: 200 };
+  assert.equal(sessionTotalBuyIn(legacy), 20000);
+  assert.equal(sessionNet(legacy), 12500);
+  assert.equal(sessionTotalBuyIn(logged), 30000);
+  assert.equal(sessionNet(logged), 2500);
+  assert.equal(sessionBBPerHour(logged), 12.5);
+  assert.equal(sessionBBPerHour({ ...logged, cashOutCents: 30000 }), 0);
+  assert.equal(sessionBBPerHour(legacy), undefined);
+  assert.equal(sessionBBPerHour({ ...logged, durationMinutes: 0 }), undefined);
+  assert.equal(sessionBBPerHour({ ...logged, bigBlindCents: -1 }), undefined);
+});
+
+test("BB/hr sums net big blinds and weights by eligible minutes in the selected currency", () => {
+  const summary = summarizeBankroll([
+    session("a", 27000, { durationMinutes: 30, bigBlindCents: 200, rebuysCents: 1000 }),
+    session("b", 19000, { durationMinutes: 90, bigBlindCents: 100 }),
+    session("no blind", 30000, { durationMinutes: 180 }),
+    session("no duration", 30000, { bigBlindCents: 200 }),
+    session("other currency", 100000, { currency: "EUR", durationMinutes: 60, bigBlindCents: 200 }),
+  ], [], "USD");
+  assert.equal(summary.bbPerHour, 10);
+  assert.equal(summary.points[0].net, 6000);
+  assert.equal(summary.totalNet, 25000);
+  assert.equal(summarizeBankroll([], [], "USD").bbPerHour, undefined);
+});
+
+test("linking a preset to an existing session does not change BB/hr or invent it when no blind was recorded", () => {
+  const preset = {
+    id: "home", name: "Home game",
+    config: { currency: "USD", smallBlind: 2, bigBlind: 5, buyIn: 500, players: 6 },
+    stacks: Array(6).fill(500),
+  };
+  for (const [bigBlindCents, expected] of [[undefined, undefined], [200, 12.5]] as const) {
+    const historical = session("historical", 22500, { durationMinutes: 60, bigBlindCents });
+    const linked = sessionPresetDraft(historical, preset, { editing: true, cashEdited: false });
+    assert.equal(linked.bigBlind, undefined);
+    assert.equal(summarizeBankroll([linked.draft], [], "USD").bbPerHour, expected);
+  }
 });
 
 test("advice trend uses comparable hands, review time, and the largest drop by recommended action", () => {
@@ -83,6 +125,19 @@ test("optional duration and review timestamps preserve legacy session and hand r
   const date = "2026-05-13T17:00:00Z";
   assert.equal(migrateHand(hand("reviewed", { reviewedAt: date }))?.reviewedAt, date);
   assert.equal(migrateHand(hand("legacy", { reviewedAt: "invalid" }))?.reviewedAt, undefined);
+});
+
+test("optional rebuys and preset data validate independently of legacy sessions", () => {
+  const legacy = session("legacy", 20000);
+  assert.ok(validSession(legacy));
+  assert.ok(validSession({ ...legacy, rebuysCents: 0 }));
+  assert.ok(validSession({ ...legacy, presetId: "friday" }));
+  assert.ok(validSession({ ...legacy, rebuysCents: 100_000_000_000, presetId: "friday", presetName: "x".repeat(40) }));
+  for (const patch of [
+    { rebuysCents: -1 }, { rebuysCents: 1.5 }, { rebuysCents: 100_000_000_001 }, { rebuysCents: "100" },
+    { presetId: "" }, { presetId: " " }, { presetId: 1 },
+    { presetName: "x".repeat(41) }, { presetName: null },
+  ]) assert.equal(validSession({ ...legacy, ...patch }), false);
 });
 
 test("recap links the largest playable same-currency hand and excludes journal data from the URL", () => {
@@ -159,6 +214,7 @@ test("bankroll and recap components render the key labels, chart and signed amou
   assert.match(trend, /role="slider"/);
   assert.match(trend, /-\$50\.00\/hr/);
   assert.match(trend, /Biggest leak improved/);
+  assert.match(trend, /Log duration and big blind/);
   const preview = renderToStaticMarkup(createElement(SessionRecapPreview, { recap: summarizeRecap(s, []) }));
   assert.match(preview, /\$1\/\$2 NLH/);
   assert.match(preview, /class="negative">-\$25\.00/);
@@ -167,6 +223,24 @@ test("bankroll and recap components render the key labels, chart and signed amou
   assert.match(preview, /River accuracy/);
   assert.match(preview, /Top leak patched/);
   assert.match(preview, /https:\/\/river\.mynk322\.in/);
+  assert.doesNotMatch(preview, /Rebuys|BB\/hr|Table preset/);
+});
+
+test("bankroll trend and recap show BB/hr, rebuys and the saved table name", () => {
+  const s = session("Friday", 32500, {
+    durationMinutes: 60, bigBlindCents: 200, rebuysCents: 10000,
+    presetId: "friday", presetName: "Friday home game",
+  });
+  const trend = renderToStaticMarkup(createElement(BankrollTrend, {
+    hands: [], sessions: [s], currency: "USD", drillDays: new Set<string>(), leakProgress: {},
+  }));
+  assert.match(trend, /BB\/hr<\/dt><dd>\+12\.5 BB\/hr/);
+  assert.match(trend, /Timed sessions with big blind/);
+  const preview = renderToStaticMarkup(createElement(SessionRecapPreview, { recap: recapWithoutLink(s, []) }));
+  assert.match(preview, /Rebuys<\/dt><dd>\$100\.00/);
+  assert.match(preview, /\+12\.5 BB\/hr/);
+  assert.match(preview, /Table preset<\/dt><dd>Friday home game/);
+  assert.match(preview, /href="https:\/\/river\.mynk322\.in"/);
 });
 
 test("bankroll shows advice alignment and leak improvement before any sessions are logged", () => {

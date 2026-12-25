@@ -1,6 +1,7 @@
-import { BOARD_COUNT, STREETS, cardName, position } from "./types";
+import { BOARD_COUNT, STREETS, cardName, formatAmount, position } from "./types";
 import type { PokerSession, ReviewAction, SavedHand } from "./types";
 import { handName } from "./evaluator";
+import type { TablePreset } from "./presets";
 import { visibleHandCards } from "./table-street";
 
 export const QUICK_TAGS = ["3-Bet Pot", "Bluff", "Value", "Cooler", "Mistake"];
@@ -216,7 +217,40 @@ export function parseMoney(text: string): number | undefined {
     ? cents
     : undefined;
 }
-export const sessionNet = (s: PokerSession) => s.cashOutCents - s.buyInCents;
+export function sessionPresetDraft(
+  draft: PokerSession,
+  preset: TablePreset,
+  fields: { editing: boolean; buy?: number; cash?: number; cashEdited: boolean },
+) {
+  const { currency, smallBlind, bigBlind, buyIn, players } = preset.config;
+  const presetName = preset.name.trim().slice(0, 40);
+  const linked = {
+    ...draft,
+    presetId: preset.id,
+    presetName,
+    name: !draft.name.trim() || (!fields.editing && draft.name === draft.presetName) ? presetName : draft.name,
+  };
+  if (fields.editing) return { draft: linked };
+  const presetBuyIn = String(Math.round(buyIn * 100) / 100);
+  return {
+    draft: {
+      ...linked,
+      stakes: `${formatAmount(currency, smallBlind)}/${formatAmount(currency, bigBlind)} · ${players}-max`,
+      currency,
+      handIDs: draft.currency === currency ? draft.handIDs : [],
+    },
+    bigBlind: String(Math.round(bigBlind * 100) / 100),
+    buyIn: presetBuyIn,
+    cashOut: !fields.cashEdited && fields.buy !== undefined && fields.cash === fields.buy ? presetBuyIn : undefined,
+  };
+}
+export const sessionTotalBuyIn = (s: PokerSession) => s.buyInCents + (s.rebuysCents ?? 0);
+export const sessionNet = (s: PokerSession) => s.cashOutCents - sessionTotalBuyIn(s);
+export const sessionBBPerHour = (s: PokerSession) =>
+  s.durationMinutes && s.durationMinutes > 0 && s.bigBlindCents && s.bigBlindCents > 0
+    ? (sessionNet(s) / s.bigBlindCents) * 60 / s.durationMinutes
+    : undefined;
+export const bbFormat = new Intl.NumberFormat(undefined, { maximumFractionDigits: 2, signDisplay: "exceptZero" });
 export function sessionDuration(minutes?: number) {
   if (!minutes) return undefined;
   const h = Math.floor(minutes / 60), m = minutes % 60;
