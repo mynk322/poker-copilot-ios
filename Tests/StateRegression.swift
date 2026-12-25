@@ -161,13 +161,6 @@ struct StateRegression {
         let flop = try table.applying(QuickSpot.parse("AsKd BTN flop Kc8c8h pot 24 call 8", bigBlind: big))
         precondition(flop.activeOpponents > 1 && flop.players.filter { $0.committed == 8 && $0.streetAction == "bet" }.count == 1)
         precondition(flop.engineState?.pot == 24)
-        for line in ["AsKd BB call 4", "AsKd BTN call 6 vs CO"] {
-            var next = try table.applying(QuickSpot.parse(line, bigBlind: big))
-            let inferred = next.engineState!.pot
-            precondition(next.pot == inferred, "An inferred pot is stored")
-            next.setBoard(flop.board)
-            precondition(next.street == .flop && next.engineState?.pot == inferred, "The inferred pot carries to the flop")
-        }
 
         do {
             _ = try table.applying(QuickSpot.parse("AsKd BB vs BB nit"))

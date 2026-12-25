@@ -89,8 +89,6 @@ extension TableState {
             guard table.toCall + posted > bigBlind else { return table }
             table.players[villain].preflopAction = "raised"
             table.players[villain].committed = table.toCall + posted
-            // Changing street clears these bets, so an inferred pot is stored like a typed one.
-            if spot.pot == nil { table.pot = table.engineState?.pot ?? 0 }
         } else {
             table.players[villain].streetAction = "bet"
             table.players[villain].committed = table.toCall
