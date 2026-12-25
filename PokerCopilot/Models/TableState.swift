@@ -365,7 +365,14 @@ final class TableStore: ObservableObject {
         earlierStreets = []
         defaults.removeObject(forKey: "river.table.streets.v1")
     }
-    func saveHand() { saved.insert(SavedHand(table: table, earlierStreets: earlierStreets), at: 0) }
+    func saveHand() {
+        let hand = SavedHand(table: table, earlierStreets: earlierStreets)
+        saved.insert(hand, at: 0)
+        if var session = liveSession, session.currency == hand.table.currency {
+            session.handIDs.append(hand.id)
+            saveSession(session)
+        }
+    }
     func updateHand(_ hand: SavedHand, now: Date = Date()) {
         guard let index = saved.firstIndex(where: { $0.id == hand.id }) else { return }
         var hand = hand
@@ -389,12 +396,47 @@ final class TableStore: ObservableObject {
         let ids = Set(offsets.map { saved[$0].id })
         deleteHands(ids: ids)
     }
-    func saveSession(_ session: PokerSession) {
-        guard session.isValid else { return }
+    var liveSession: PokerSession? { sessions.first(where: \.isLive) }
+
+    func startHomeGame(presetID: UUID, buyIn: Decimal, now: Date = Date()) -> PokerSession? {
+        guard liveSession == nil,
+              let preset = tablePresets.first(where: { $0.id == presetID && $0.isValid }),
+              let smallBlind = Decimal(string: String(preset.smallBlind), locale: Locale(identifier: "en_US_POSIX")),
+              let bigBlind = Decimal(string: String(preset.bigBlind), locale: Locale(identifier: "en_US_POSIX")) else { return nil }
+        let small = smallBlind.formatted(.number.precision(.fractionLength(0...6)))
+        let big = bigBlind.formatted(.number.precision(.fractionLength(0...6)))
+        let session = PokerSession(date: now, name: preset.name, stakes: "\(small) / \(big)", currency: preset.currency,
+                                   buyIn: buyIn, cashOut: 0, bigBlind: bigBlind,
+                                   homeGame: HomeGameLedger(presetID: preset.id))
+        guard saveSession(session) else { return nil }
+        applyTablePreset(preset)
+        return session
+    }
+
+    @discardableResult
+    func recordRebuy(sessionID: UUID, amount: Decimal, now: Date = Date()) -> Bool {
+        guard var session = liveSession, session.id == sessionID else { return false }
+        session.homeGame?.rebuys.append(.init(id: UUID(), amount: amount, date: now))
+        return saveSession(session)
+    }
+
+    @discardableResult
+    func cashOutHomeGame(sessionID: UUID, amount: Decimal, now: Date = Date()) -> Bool {
+        guard var session = liveSession, session.id == sessionID else { return false }
+        session.cashOut = amount
+        session.homeGame?.endedAt = max(now, session.date)
+        return saveSession(session)
+    }
+
+    @discardableResult
+    func saveSession(_ session: PokerSession) -> Bool {
+        guard session.isValid else { return false }
+        if session.isLive, let active = liveSession, active.id != session.id { return false }
         var session = session
         let existing = Set(saved.filter { $0.table.currency == session.currency }.map(\.id))
         session.handIDs = Array(Set(session.handIDs).intersection(existing))
         if let index = sessions.firstIndex(where: { $0.id == session.id }) { sessions[index] = session }
         else { sessions.insert(session, at: 0) }
+        return true
     }
 }

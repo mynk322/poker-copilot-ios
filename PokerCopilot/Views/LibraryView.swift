@@ -19,7 +19,7 @@ struct LibraryView: View {
                 } else {
                     handsLibrary
                 }
-            }.background(Palette.canvas).navigationTitle("Saved hands")
+            }.background(Palette.canvas).navigationTitle(showingSessions ? "Sessions" : "Saved hands")
                 .toolbar {
                     ToolbarItem(placement: .topBarTrailing) {
                         Button { newSession = PokerSession(currency: store.table.currency); showingSessions = true } label: {

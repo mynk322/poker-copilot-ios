@@ -79,9 +79,15 @@ struct BankrollTrendCard: View {
                 }
                 Divider()
                 Grid(alignment: .topLeading, horizontalSpacing: 12, verticalSpacing: 14) {
+                    if let rate = summary.bbPerHour {
+                        GridRow {
+                            metric("Win rate · BB/hr", formattedBBPerHour(rate), "Timed sessions with a big blind")
+                            metric("Sessions logged", summary.sessionCount.formatted())
+                        }
+                    }
                     GridRow {
                         metric(summary.hourlyRate == nil && summary.bbPerHundred == nil ? "Avg. session P&L" : "Win rate", rate, rateContext)
-                        metric("Sessions logged", summary.sessionCount.formatted())
+                        if summary.bbPerHour == nil { metric("Sessions logged", summary.sessionCount.formatted()) }
                     }
                     GridRow {
                         metric("Advice alignment", summary.adviceAlignmentRate.map(percent) ?? "—", alignmentContext)

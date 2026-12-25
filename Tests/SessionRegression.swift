@@ -89,8 +89,63 @@ struct SessionRegression {
         try bankrollAndRecap()
         try postSessionLeakAnalysis()
         try untimedWinRate()
+        homeGameLedger()
         weeklyProgress(defaults: defaults)
         print("Bankroll regressions passed: duration migration, currency-safe curve and win rates, advice and leak trends, weekly study, and recap spot selection")
+    }
+
+    @MainActor private static func homeGameLedger() {
+        let suite = "River.HomeGameRegression.\(UUID().uuidString)"
+        let defaults = UserDefaults(suiteName: suite)!
+        defer { defaults.removePersistentDomain(forName: suite) }
+        let store = TableStore(defaults: defaults)
+        let preset = TablePreset(name: "Friday home game", smallBlind: 1, bigBlind: 2, currency: "USD",
+                                 playerCount: 6, defaultStack: 200)
+        store.upsertTablePreset(preset)
+        let start = Date(timeIntervalSince1970: 1_800_000_000)
+        precondition(store.startHomeGame(presetID: UUID(), buyIn: 200, now: start) == nil)
+        precondition(store.startHomeGame(presetID: preset.id, buyIn: 0, now: start) == nil)
+        let session = store.startHomeGame(presetID: preset.id, buyIn: 200, now: start)!
+        precondition(session.isLive && session.homeGame?.presetID == preset.id && session.title == preset.name)
+        precondition(session.bigBlind == 2 && store.table.bigBlind == 2)
+        precondition(session.settledNet == nil && session.bbPerHour == nil && session.durationLabel == nil)
+        precondition(session.elapsed(at: start.addingTimeInterval(90)) == 90)
+        precondition(session.elapsed(at: start.addingTimeInterval(-1)) == 0)
+        precondition(store.startHomeGame(presetID: preset.id, buyIn: 200, now: start) == nil)
+        precondition(!store.recordRebuy(sessionID: session.id, amount: 0, now: start))
+        precondition(!store.recordRebuy(sessionID: session.id, amount: .nan, now: start))
+        precondition(!store.recordRebuy(sessionID: session.id, amount: MoneyEntry.maximum, now: start))
+        precondition(store.recordRebuy(sessionID: session.id, amount: Decimal(string: "50.25")!, now: start))
+        precondition(store.recordRebuy(sessionID: session.id, amount: Decimal(string: "25.75")!, now: start))
+        store.saveHand()
+        store.deleteTablePreset(id: preset.id)
+        let restored = TableStore(defaults: defaults)
+        let live = restored.liveSession!
+        precondition(live.id == session.id && live.title == preset.name && live.totalBuyIn == 276 && live.homeGame?.rebuys.count == 2)
+        precondition(live.handIDs == [restored.saved[0].id])
+        var recap = SessionRecapSummary(session: live, hands: restored.saved)
+        precondition(recap.biggestPotHand?.id == restored.saved[0].id && recap.shareURL.host == "river.mynk322.in")
+        precondition(BankrollAnalytics.summarize(sessions: restored.sessions, hands: [], currency: "USD").points.isEmpty)
+        precondition(CurrencyPerformance.totals(restored.sessions).isEmpty)
+        let end = start.addingTimeInterval(1_800)
+        precondition(!restored.cashOutHomeGame(sessionID: session.id, amount: -1, now: end))
+        precondition(restored.cashOutHomeGame(sessionID: session.id, amount: 200, now: end))
+        precondition(!restored.recordRebuy(sessionID: session.id, amount: 25, now: end))
+        precondition(!restored.cashOutHomeGame(sessionID: session.id, amount: 250, now: end))
+        let finished = TableStore(defaults: defaults).sessions[0]
+        precondition(!finished.isLive && finished.settledNet == -76 && finished.bbPerHour == -76)
+        precondition(finished.settledDurationSeconds == 1_800 && finished.durationLabel == "30m 0s")
+        recap = SessionRecapSummary(session: finished, hands: restored.saved)
+        precondition(recap.biggestPotHand?.id == restored.saved[0].id && recap.shareURL.host == "river.mynk322.in")
+        var instant = finished
+        instant.homeGame?.endedAt = start
+        precondition(instant.bbPerHour == nil && instant.settledDurationSeconds == 0)
+        let other = PokerSession(date: end, currency: "USD", buyIn: 100, cashOut: 160, durationMinutes: 60, bigBlind: 1)
+        let summary = BankrollAnalytics.summarize(sessions: [other, finished], hands: [], currency: "USD")
+        precondition(summary.points.map(\.cumulativeNet) == [-76, -16])
+        precondition(summary.bbPerHour! > Decimal(14) && summary.bbPerHour! < Decimal(15),
+                     "Weight total big blinds won by total elapsed time, not by number of sessions")
+        print("Home-game ledger regressions passed: presets, persistence, rebuys, linked hands, cash-out, duration, cumulative P&L, and BB/hr")
     }
 
     static func bankrollAndRecap() throws {
