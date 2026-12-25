@@ -75,6 +75,16 @@ final class FoldEquityTests: XCTestCase {
         XCTAssertEqual(FoldEquity.spot(s, raiseTo: 26).opponentChips, 18 + 26)
     }
 
+    func testShortStackYetToCallCanStillFold() {
+        var s = state()
+        s.opponents.append(Opponent(stack: 4))
+        let spot = FoldEquity.spot(s, raiseTo: 26)
+        XCTAssertEqual(spot.opponentChips, 18 + 4)
+        XCTAssertEqual(spot.foldProbabilities[1], folds(.unknown, .flop, 4.0 / 32), accuracy: 1e-12)
+        s.opponents[1].stack = 0
+        XCTAssertEqual(FoldEquity.spot(s, raiseTo: 26).foldProbabilities[1], 0)
+    }
+
     func testCallersContinueWithStrongerHands() throws {
         let s = state(.rock, hero: "QsJd")
         let ranges = [HandRange.any]

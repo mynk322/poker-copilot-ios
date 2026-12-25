@@ -56,8 +56,8 @@ public enum FoldEquity {
             opponentChips += matched
             let level = min(target, committed + matched)
             matchedTarget = max(matchedTarget, level)
-            // All-in players, and players who can't cover more than the current bet, never fold to the raise.
-            let faced = level - bet
+            // All-in players never fold. One who can't cover the current bet and hasn't matched it can still fold.
+            let faced = level > bet + gap ? level - bet : level - committed
             folds.append(opponent.isAllIn || faced <= gap || potAfterCall <= 0 ? 0
                 : foldProbability(profile: opponent.profile, street: s.street ?? .preflop, sizing: faced / potAfterCall))
         }
