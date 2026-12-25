@@ -114,6 +114,18 @@ final class FoldEquityTests: XCTestCase {
         XCTAssertNil(advice.foldEquity)
     }
 
+    func testFoldChanceGrowsSmoothlyAsAnUncalledStackCrossesTheBet() {
+        var s = state()
+        s.opponents.append(Opponent(stack: 200))
+        let folds = [7.9, 8.0, 8.1].map { stack -> Double in
+            s.opponents[1].stack = stack
+            return FoldEquity.spot(s, raiseTo: 26).foldProbabilities[1]
+        }
+        XCTAssertLessThan(folds[0], folds[1])
+        XCTAssertLessThan(folds[1], folds[2])
+        XCTAssertEqual(folds[2], folds[1], accuracy: 0.01)
+    }
+
     func testCallersContinueWithStrongerHands() throws {
         let s = state(.rock, hero: "QsJd")
         let ranges = [HandRange.any]
