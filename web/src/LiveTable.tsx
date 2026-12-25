@@ -581,7 +581,7 @@ function Felt({ h, money, onSeat, hidden }: { h: LiveHand; money: (n: number) =>
             <button
               type="button"
               className={`lseat ${i === heroSeat ? "hero" : ""} ${acting ? "acting" : ""} ${s.folded ? "folded" : ""} ${winner ? "winner" : ""}`}
-              style={{ left: `${50 + x * 46}%`, top: `${50 + y * 43}%` }}
+              style={{ "--seat-x": `${50 + x * 46}%`, top: `${50 + y * 43}%` } as CSSProperties}
               onClick={() => onSeat(i)}
               aria-label={`${i === heroSeat ? "You" : s.name}, ${pos}, stack ${money(s.stack)}${s.style !== "Unknown" ? `, ${s.style}` : ""}${s.note ? ", has note" : ""}${s.folded ? ", folded" : ""}${acting ? ", to act" : ""}. Edit seat`}
             >
@@ -607,7 +607,7 @@ function Felt({ h, money, onSeat, hidden }: { h: LiveHand; money: (n: number) =>
               {winner && <span className="lseat-tag t-win"><Crown size={10} /> +{money(h.payouts![i])}</span>}
             </button>
             {s.committed > 0 && h.stage !== "over" && (
-              <span className="lbet" key={`${h.street}-${s.committed}`} style={{ left: `${50 + x * 27}%`, top: `${50 + y * 25}%` }}>
+              <span className="lbet" key={`${h.street}-${s.committed}`} style={{ "--bet-x": `${50 + x * 27}%`, "--bet-y": `${50 + y * 25}%` } as CSSProperties}>
                 <ChipStack amount={s.committed} bb={h.config.bigBlind} size={16} />
                 {money(s.committed)}
               </span>
