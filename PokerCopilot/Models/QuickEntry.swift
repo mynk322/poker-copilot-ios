@@ -2,12 +2,13 @@ import Foundation
 import PokerEngine
 
 enum QuickEntryError: LocalizedError {
-    case noSeat(String, Int), sameSeat
+    case noSeat(String, Int), sameSeat, noOpponent
 
     var errorDescription: String? {
         switch self {
         case let .noSeat(seat, players): "\(seat) isn’t a seat at this \(players)-player table."
         case .sameSeat: "You and your opponent can’t share a seat."
+        case .noOpponent: "No opponent has chips. Add a stack in Table setup."
         }
     }
 }
@@ -33,11 +34,7 @@ extension TableState {
             table.players[index].streetAction = nil
             table.players[index].committed = nil
         }
-        // With nobody funded, the first seat still needs to play.
-        if !table.players.contains(where: \.isInHand) {
-            table.players[0].stack = table.heroStack
-            table.players[0].isInHand = true
-        }
+        guard table.players.contains(where: \.isInHand) else { throw QuickEntryError.noOpponent }
         table.dealerSeat = table.effectiveDealerSeat
         let count = table.participatingSeats.count
 

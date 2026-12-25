@@ -159,6 +159,12 @@ struct StateRegression {
             _ = try table.applying(QuickSpot.parse("AsKd BB vs BB nit"))
             preconditionFailure("Hero and villain cannot share a seat")
         } catch QuickEntryError.sameSeat {}
+        var busted = table
+        for index in busted.players.indices { busted.players[index].stack = 0 }
+        do {
+            _ = try busted.applying(QuickSpot.parse("AsKd"))
+            preconditionFailure("A busted opponent must not be given chips")
+        } catch QuickEntryError.noOpponent {}
         var headsUp = TableState()
         headsUp.setPlayerCount(2)
         let button = try headsUp.applying(QuickSpot.parse("AsKd SB"))
