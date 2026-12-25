@@ -46,6 +46,12 @@ export function SettlementEditor({ host, onHost, players, onPlayers, currency, s
   const addPlayer = (playerName: string, id: string = localId()) => {
     onPlayers([...players, { name: playerName.trim().slice(0, 30), id, buyIn: "", rebuys: "", cashOut: "" }]);
   };
+  const canAddGuest = !taken.has(name.trim().toLowerCase());
+  const addGuest = () => {
+    if (!canAddGuest) return;
+    addPlayer(name);
+    setName("");
+  };
   return (
     <fieldset className="settlement-editor">
       <legend>Home-game group settlement</legend>
@@ -64,10 +70,15 @@ export function SettlementEditor({ host, onHost, players, onPlayers, currency, s
         <div className="settlement-add-name">
           <label className="field">
             <span>Guest name</span>
-            <input value={name} maxLength={30} onChange={(event) => setName(event.target.value)} />
+            <input value={name} maxLength={30} onChange={(event) => setName(event.target.value)}
+              onKeyDown={(event) => {
+                if (event.key !== "Enter" || event.nativeEvent.isComposing) return;
+                event.preventDefault();
+                addGuest();
+              }}
+            />
           </label>
-          <button type="button" className="secondary-button" disabled={taken.has(name.trim().toLowerCase())}
-            onClick={() => { addPlayer(name); setName(""); }}>
+          <button type="button" className="secondary-button" disabled={!canAddGuest} onClick={addGuest}>
             <Plus size={16} /> Add guest
           </button>
         </div>
