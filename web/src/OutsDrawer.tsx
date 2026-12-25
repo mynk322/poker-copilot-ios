@@ -4,12 +4,11 @@ import { Term } from "./glossary";
 import type { Analysis } from "./engine";
 import { heroSeat, toTable } from "./live";
 import type { LiveHand } from "./live";
-import { SWING, hitChance, runouts } from "./outs";
+import { SWING, describeOdds, describeRunout, hitChance, percent, runouts } from "./outs";
 import type { Runout } from "./outs";
 import { RANKS, SUITS, SYMBOLS, cardName } from "./types";
 import type { Card } from "./types";
 
-const percent = (x: number) => `${(x * 100).toFixed(1)}%`;
 const face = (card: Card) => `${card[0] === "T" ? "10" : card[0]}${SYMBOLS[card[1]]}`;
 
 /** The advisor gives no advice once Hero is all-in, but the runout still has odds. */
@@ -26,13 +25,6 @@ function useAllInEquity(h: LiveHand, needed: boolean) {
     return () => worker.terminate();
   }, [h, needed]);
   return state;
-}
-
-function describeRunout(x: Runout) {
-  const parts = [x.equity === undefined ? "win chance not available" : `you win ${percent(x.equity)}`];
-  if (x.out) parts.push(x.kind ? `${x.kind} out` : "out");
-  if (x.flips) parts.push(x.tone === "best" ? "puts you ahead" : "flips you behind");
-  return parts.join(" · ");
 }
 
 export function OutsDrawer({ h, result: advised, loading, refining: advisedRefining, error: advisedError, hidden, onShow, onAssume }: {
@@ -81,7 +73,7 @@ export function OutsDrawer({ h, result: advised, loading, refining: advisedRefin
         <p className="outs-method" role="status">
           {result ? (
             <>
-              You win <b>{percent(result.equity)}</b> now ·{" "}
+              <b>{describeOdds(result.win, result.tie).replace(/^./, (c) => c.toUpperCase())}</b> now ·{" "}
               {result.breakdown.method === "exact" ? "exact count" : refining ? "quick estimate, refining…" : "simulated estimate (too many hands to count)"}
             </>
           ) : error ? (
@@ -125,7 +117,7 @@ export function OutsDrawer({ h, result: advised, loading, refining: advisedRefin
         ))}
         <p className="outs-note">
           <Term k="outs">Outs</Term> improve your hand beyond what they give the board.
-          {result && " Clean: you win at least half the time after it. Dirty: it improves you, but you still usually lose."}
+          {result && " Clean: you win at least half the time after it. Dirty: it improves you, but you usually lose or can only split."}
           {flop && " River assumes the turn missed; by river counts today’s outs on either card."}
         </p>
         <p className="outs-h">{nextName} card heatmap</p>

@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { potClampNote, updateQuickAmounts } from "./betting";
 import { analyze } from "./engine";
-import { hitChance, runouts } from "./outs";
+import { describeRunout, hitChance, runouts } from "./outs";
 import { parseQuickHand } from "./quick-entry";
 import { exampleTable, newPlayer } from "./types";
 
@@ -55,6 +55,21 @@ test("cards that put a trailing Hero ahead are best cards, using the engine's ne
   const nuts = cards.find((x) => x.card === "Ks")!;
   assert.deepEqual([nuts.tone, nuts.flips, nuts.kind], ["best", true, "clean"]);
   assert.equal(nuts.equity, result.breakdown.next.find((x) => x.card === "Ks")!.equity);
+});
+
+test("a runout that guarantees a split is not reported as a win", () => {
+  const { result, cards } = exact(["2h", "3d"], ["Ts", "Js", "Qs", "Ks"], "99");
+  assert.ok(result.equity < 0.5);
+  const royal = cards.find((x) => x.card === "As")!;
+  assert.deepEqual([royal.equity, royal.win, royal.tie, royal.split, royal.flips], [0.5, 0, 1, true, false]);
+  assert.equal(describeRunout(royal), "split pot");
+});
+
+test("partial ties are reported apart from wins", () => {
+  const { cards } = exact(["Ah", "Kd"], ["Qs", "Jc", "2d", "3s"], "AK,QQ");
+  const brick = cards.find((x) => x.card === "4h")!;
+  assert.ok(brick.tie! > 0 && brick.tie! < 1);
+  assert.match(describeRunout(brick), /^you win [\d.]+% · split [\d.]+%/);
 });
 
 test("without engine results outs are listed but not classified", () => {
