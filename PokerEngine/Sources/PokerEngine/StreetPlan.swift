@@ -1,0 +1,83 @@
+import Foundation
+
+public struct StreetPlan: Sendable, Equatable {
+    public enum Commitment: Sendable, Equatable {
+        case low, medium, high
+    }
+
+    public enum SizingStatus: Sendable, Equatable {
+        case available, noPot, noMoreBetting
+    }
+
+    public struct Bet: Sendable, Equatable {
+        public let street: Street
+        public let amount: Double
+        public let potFraction: Double
+    }
+
+    public struct RunoutPlan: Sendable, Equatable {
+        public let clean: [RunoutCard]
+        public let scary: [RunoutCard]
+    }
+
+    public let street: Street
+    public let spr: Double?
+    public let commitment: Commitment?
+    public let effectiveStack: Double
+    public let sizingStatus: SizingStatus
+    public let isFacingBet: Bool
+    public let bets: [Bet]
+
+    /// An equal pot-fraction betting line, assuming one caller on each street and no raises.
+    public init?(_ game: GameState) {
+        let state = game.normalized
+        guard let street = state.street, street != .preflop, !state.opponents.isEmpty else { return nil }
+        self.street = street
+        let stack = state.effectiveStack
+        effectiveStack = stack
+        isFacingBet = state.toCall > 0
+
+        let ratio = state.pot.isFinite && state.pot > 0 ? stack / state.pot : .nan
+        spr = ratio.isFinite ? ratio : nil
+        commitment = spr.map { $0 <= 2 ? .low : $0 <= 6 ? .medium : .high }
+
+        guard let spr else {
+            sizingStatus = .noPot
+            bets = []
+            return
+        }
+        guard state.canRaise else {
+            sizingStatus = .noMoreBetting
+            bets = []
+            return
+        }
+        sizingStatus = .available
+        let streets: [Street] = switch street {
+        case .flop: [.flop, .turn, .river]
+        case .turn: [.turn, .river]
+        case .river: [.river]
+        case .preflop: []
+        }
+        let fraction = streets.count == 1 ? spr : expm1(log1p(2 * spr) / Double(streets.count)) / 2
+        var pot = state.pot
+        var remaining = stack
+        bets = streets.enumerated().map { index, street in
+            let amount = index == streets.count - 1 ? remaining : min(remaining, fraction * pot)
+            let bet = Bet(street: street, amount: amount, potFraction: fraction)
+            remaining -= amount
+            pot += 2 * amount
+            return bet
+        }
+    }
+
+    /// Route Round 9 classifications to the corresponding barrel or caution line.
+    public func runoutPlan(from analysis: RunoutAnalysis) -> RunoutPlan? {
+        guard sizingStatus == .available, analysis.street == street, street != .river else { return nil }
+        let dirty = Set(analysis.dirtyOuts.map(\.card))
+        let clean = analysis.cleanOuts + analysis.bestRunouts.filter {
+            !$0.isCleanOut && !dirty.contains($0.card) && ($0.impact == .best || $0.impact == .favorable)
+        }
+        let scary = analysis.scareRunouts + analysis.dirtyOuts.filter { $0.impact != .scare }
+        return RunoutPlan(clean: clean, scary: scary)
+    }
+}
