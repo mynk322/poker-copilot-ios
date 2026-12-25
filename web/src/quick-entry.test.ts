@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
+import { callPrice, normalizedTable } from "./betting";
 import { analyze } from "./engine";
 import { parseQuickHand } from "./quick-entry";
 import { STYLES, exampleTable, seatPosition, tableError } from "./types";
@@ -20,12 +21,19 @@ test("quick entry builds a confirmed, analyzable flop spot with one bettor", () 
   assert.equal(table.example, false);
   assert.equal(tableError(table), "");
   const [bettor] = table.players.filter(p => p.active);
-  assert.deepEqual([bettor.style, bettor.committed, bettor.action], ["Calling Station", 8, "bet"]);
+  assert.deepEqual([bettor.style, bettor.committed, bettor.action], ["Calling Station", undefined, "bet"]);
   assert.ok(summary.includes("vs Calling Station"));
   const result = analyze(table, 150);
   assert.equal(result.opponents, 1);
   assert.equal(result.required, 0.25);
   assert.ok(Number.isFinite(result.equity));
+});
+
+test("a parsed call can be corrected downward without an explicit bettor commitment", () => {
+  const { table } = spot("AsKd BTN, flop Kc8c8h, pot 24, call 8, vs calling station");
+  const corrected = normalizedTable({ ...table, toCall: 4 });
+  assert.equal(corrected.toCall, 4);
+  assert.deepEqual(callPrice(corrected), { call: 4, pot: 24, required: 4 / 28 });
 });
 
 test("quick entry reads compact or spaced cards, unicode suits, decimal amounts and street keywords", () => {
