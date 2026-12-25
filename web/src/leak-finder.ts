@@ -42,7 +42,7 @@ function assessMistake(hand: SavedHand, actual: ReviewAction, advised: ReviewAct
     const evaluation = evaluateLeakDrillSpot(spot, { trials: 2500 });
     const advisedChoice = recommendedChoice(table, { action: advised, amount: hand.advice?.amount ?? 0 });
     const choice = recommendedChoice(table, { action: actual, amount: hand.actualAmount ?? 0 });
-    if (evaluation.best !== advisedChoice || acceptsLeakDrillAction(evaluation, choice)) return {};
+    if (evaluation.best !== advisedChoice) return {};
     const amount = hand.actualAmount;
     const normalized = normalizedTable(table);
     const matchesWager = choice !== "Raise" || amount === undefined || Math.abs(drillRaiseTo(table) -
@@ -50,7 +50,10 @@ function assessMistake(hand: SavedHand, actual: ReviewAction, advised: ReviewAct
     const canPriceAction = evaluation.values.some((row) => row.action === choice)
       && (actual === "All-in" ? amount !== undefined : drillActionTitle(table, choice) === actual)
       && matchesWager;
-    return { spot, loss: canPriceAction ? Math.max(0, -evDeltaBB(evaluation, choice)) : undefined };
+    return {
+      spot: acceptsLeakDrillAction(evaluation, choice) ? undefined : spot,
+      loss: canPriceAction ? Math.max(0, -evDeltaBB(evaluation, choice)) : undefined,
+    };
   } catch {
     return {};
   }

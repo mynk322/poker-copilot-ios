@@ -95,6 +95,23 @@ test("does not replay a saved decision if the drill would reward the mistake or 
   }
 });
 
+test("retains modeled loss for a near-optimal mistake without offering it as an exact replay", () => {
+  const base = spots.find((spot) => spot.id === "sprint:rv-bluff-catch")!;
+  const table = { ...base.table, players: base.table.players.map((p) =>
+    p.active ? { ...p, range: "KdQd:0.99,AdKh" } : p) };
+  const evaluation = evaluateQuickDrillSpot({ ...base, table });
+  const loss = -evDeltaBB(evaluation, "Raise");
+  assert.equal(evaluation.best, "Call");
+  assert.ok(loss > 0 && loss <= 0.1);
+  const [leak] = findSessionLeaks([hand("near", {
+    table, actualAction: "Raise", actualAmount: drillRaiseTo(table),
+    advice: { action: "Call", amount: table.toCall, reason: "" },
+  })]);
+  assert.equal(leak.spot, undefined);
+  assert.equal(leak.fallbackCount, 0);
+  assert.equal(leak.estimatedBB, loss);
+});
+
 test("uses modeled EV only when a recorded raise or shove matches the drill size", () => {
   const price = drillRaiseTo(river.table);
   const raised = (actualAmount: number) => findSessionLeaks([
