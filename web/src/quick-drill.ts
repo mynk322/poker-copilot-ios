@@ -348,6 +348,7 @@ const TARGET_PRACTICE = [
   ["tn-underpair-overbet", "tn-cheap-draw", "tn-top-two"],
   ["rv-busted-draw", "rv-bluff-catch", "rv-nut-flush"],
 ] as const;
+const TARGET_CALL_RANGES = ["77-JJ,AT-AK", undefined, undefined, "KdQd,AdKh,AsQs"] as const;
 
 function targetPracticeSpot(target: LeakTarget): LeakDrillSpot {
   const free = target.advised === "Check" || target.advised === "Bet";
@@ -355,6 +356,14 @@ function targetPracticeSpot(target: LeakTarget): LeakDrillSpot {
     : target.advised === "Call" ? 1 : 2;
   const key = TARGET_PRACTICE[target.street][idea];
   const base = buildSpotFromSpec(SPRINT_SPECS.find((spec) => spec.key === key)!, 0);
+  const range = target.advised === "Call" ? TARGET_CALL_RANGES[target.street] : undefined;
+  if (range) {
+    return {
+      ...base, table: {
+        ...base.table, players: base.table.players.map((p) => p.active ? { ...p, range } : p),
+      },
+    };
+  }
   if (!free) return base;
   return {
     ...base, table: {
