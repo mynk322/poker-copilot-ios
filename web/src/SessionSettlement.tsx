@@ -46,10 +46,11 @@ export function SettlementEditor({ host, onHost, players, onPlayers, currency, s
   const addPlayer = (playerName: string, id: string = localId()) => {
     onPlayers([...players, { name: playerName.trim().slice(0, 30), id, buyIn: "", rebuys: "", cashOut: "" }]);
   };
-  const canAddGuest = !taken.has(name.trim().toLowerCase());
+  const guestName = name.trim();
+  const canAddGuest = guestName.length > 0 && !taken.has(guestName.toLowerCase());
   const addGuest = () => {
     if (!canAddGuest) return;
-    addPlayer(name);
+    addPlayer(guestName);
     setName("");
   };
   return (
