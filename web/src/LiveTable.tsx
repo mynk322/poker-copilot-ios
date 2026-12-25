@@ -1375,7 +1375,7 @@ function SeatEditor({
           name={name}
           style={style}
           note={note}
-          onAssign={(regular) => onSave({ ...regularPatch(regular), stack: Math.max(0, Number(stack) || 0) })}
+          onAssign={(regular) => onSave(regularPatch(regular))}
         >
           <label className="wlabel">
             <span>Name</span>
