@@ -53,6 +53,14 @@ struct QuickEntryBar: View {
             Text("\((spot.hero.cards.map(\.prettyDescription)).joined(separator: " ")) · \(table.heroPosition) · \(table.street.title) \(spot.board.map(\.prettyDescription).joined(separator: " "))")
                 .font(.system(size: 14, weight: .semibold)).foregroundStyle(Palette.ink)
             Text("Pot \(table.money(game?.pot ?? table.pot)) · To call \(table.money(game?.toCall ?? table.toCall)) · Stack \(table.money(table.heroStack))")
+            if let note = table.clampedPotNote(for: spot) {
+                Label(note, systemImage: "info.circle")
+                    .fontWeight(.semibold)
+                    .foregroundStyle(Palette.ink)
+                    .padding(8)
+                    .background(Palette.gold.opacity(0.22), in: RoundedRectangle(cornerRadius: 8))
+                    .accessibilityIdentifier("quick-entry-pot-clamp-note")
+            }
             Text(opponents.count == 1 ? "vs \(opponents[0].name) · \(opponents[0].style.rawValue)" : "vs \(opponents.count) opponents")
             if opponents.count > 1, let bettor = opponents.first(where: { $0.committed != nil }) {
                 Text("No “vs” given, so \(bettor.name) is taken to have bet.")

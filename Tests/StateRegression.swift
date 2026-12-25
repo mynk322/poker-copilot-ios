@@ -141,6 +141,20 @@ struct StateRegression {
         store.saveHand()
         precondition(store.saved.first!.earlierStreets.isEmpty, "A typed hand must not inherit the previous hand's streets")
         precondition(table.engineState?.pot == 24 && table.engineState?.toCall == 8 && table.engineState?.heroPosition == .button)
+        precondition(draft.clampedPotNote(for: spot) == nil, "A legal pot does not show a clamp note")
+
+        let shortPot = try QuickSpot.parse("AsKd BTN pot 6 call 6", bigBlind: table.bigBlind)
+        let clamped = try table.applying(shortPot)
+        let legalMinimum = 6 + table.smallBlind
+        precondition(clamped.pot == 6 && clamped.engineState?.pot == legalMinimum, "The preview uses the legal minimum without changing the entered amount")
+        precondition(clamped.clampedPotNote(for: shortPot) == "Pot raised from \(table.money(6)) to \(table.money(legalMinimum)), the legal minimum.")
+
+        let minimumPot = try QuickSpot.parse("AsKd BTN flop Kc8c8h pot 8 call 8", bigBlind: table.bigBlind)
+        let atMinimum = try table.applying(minimumPot)
+        precondition(atMinimum.clampedPotNote(for: minimumPot) == nil, "The legal minimum is not a clamp")
+        let omittedPot = try QuickSpot.parse("AsKd BB call 4", bigBlind: table.bigBlind)
+        let withoutPot = try table.applying(omittedPot)
+        precondition(withoutPot.clampedPotNote(for: omittedPot) == nil, "No entered pot means no clamp note")
 
         let preflop = try table.applying(QuickSpot.parse("QhQs BB call 4 stack 90 vs CO nit", bigBlind: table.bigBlind))
         let raiser = preflop.players.first(where: \.isInHand)!

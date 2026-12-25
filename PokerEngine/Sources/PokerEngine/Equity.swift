@@ -61,7 +61,18 @@ public enum EquityCalculator {
         dead: [Card] = [],
         options: EquityOptions = .default
     ) throws -> EquityResult {
-        try Task.checkCancellation()
+        try withUnsafeCurrentTask { task in
+            // GCD workers don't inherit the Swift task; all workers join before this scope ends.
+            try equity(hero: hero, board: board, opponents: opponents, dead: dead, options: options,
+                       isCancelled: { task?.isCancelled ?? false })
+        }
+    }
+
+    static func equity(
+        hero: HoleCards, board: [Card], opponents: [HandRange], dead: [Card], options: EquityOptions,
+        isCancelled: @escaping () -> Bool
+    ) throws -> EquityResult {
+        if isCancelled() { throw CancellationError() }
         guard !opponents.isEmpty else { throw EquityError.noOpponents }
         guard [0, 3, 4, 5].contains(board.count) else { throw EquityError.invalidBoard }
         let known = hero.cards + board + dead
@@ -85,14 +96,10 @@ public enum EquityCalculator {
         let assignments = ranges.reduce(1.0) { $0 * Double($1.count) }
         let liveCards = 52 - known.count - 2 * opponents.count
         let runouts = binomial(liveCards, setup.missing)
-        return try withUnsafeCurrentTask { task in
-            // GCD workers don't inherit the Swift task; all workers join before this scope ends.
-            let isCancelled = { task?.isCancelled ?? false }
-            if assignments * runouts <= Double(options.maxExactTrials) {
-                if let result = try exact(setup, parallel: options.parallel, isCancelled: isCancelled) { return result }
-            }
-            return try monteCarlo(setup, options: options, isCancelled: isCancelled)
+        if assignments * runouts <= Double(options.maxExactTrials) {
+            if let result = try exact(setup, parallel: options.parallel, isCancelled: isCancelled) { return result }
         }
+        return try monteCarlo(setup, options: options, isCancelled: isCancelled)
     }
 
     /// Convenience for known hands: "AsAh" vs ["KsKh"].
