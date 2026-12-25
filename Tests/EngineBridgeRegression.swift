@@ -21,6 +21,15 @@ struct EngineBridgeRegression {
         precondition(game.opponents[0].preflopAction == .raised && game.opponents[0].streetAction == .bet)
         precondition(game.heroCommitted == 4 && game.heroIsPreflopAggressor)
         precondition(game.pot == 24 && game.toCall == 8 && game.heroStack == 200)
+        let streetPlan = StreetPlan(game)!
+        precondition(streetPlan.street == .flop && streetPlan.bets.map(\.street) == [.flop, .turn, .river],
+                     "Street Plan must use the live street, not the stored future cards")
+        precondition(streetPlan.isFacingBet && abs((streetPlan.spr ?? 0) - 200.0 / 24) < 1e-9)
+        var turn = table
+        turn.setStreet(.turn)
+        let turnPlan = StreetPlan(turn.engineState!)!
+        precondition(!turnPlan.isFacingBet && turnPlan.bets.map(\.street) == [.turn, .river],
+                     "Advancing the live street drops the flop bet and clears the old action")
         let advice = try await Advisor.recommendAsync(game, options: EquityOptions(maxExactTrials: 0, iterations: 500))
         precondition(advice.equity.equity.isFinite && (0...1).contains(advice.equity.equity))
         precondition(advice.amount <= game.heroStack)
