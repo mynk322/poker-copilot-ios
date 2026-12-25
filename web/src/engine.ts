@@ -5,6 +5,7 @@ import { callPrice, complexReraisers, normalizedTable } from "./betting";
 
 import { encode, evaluate, handName } from "./evaluator";
 export { encode, evaluate, handName } from "./evaluator";
+export { estimateFoldEquity, postflopRaiseEV } from "./fold-equity";
 const rankOf = (card: number) => Math.floor(card / 4) + 2;
 
 export interface Analysis {
@@ -15,6 +16,9 @@ export interface Analysis {
   hand: string;
   required: number;
   callEV: number;
+  foldEquity?: number;
+  raiseEV?: number;
+  raiseTo?: number;
   action: "Fold" | "Check" | "Call" | "Bet" | "Raise" | "All-in";
   amount: number;
   reason: string;

@@ -20,6 +20,7 @@ import {
   Sparkles,
   StickyNote,
   Undo2,
+  Zap,
 } from "lucide-react";
 import { Modal, PlayingCard } from "./components";
 import { luckLine, luckTable, summarise, winnersFromCards } from "./luck";
@@ -758,6 +759,7 @@ export function LiveTableView({
   onAssume,
   onNextHand,
   onSettings,
+  onQuickEntry,
   onReset,
   onSave,
   hidden,
@@ -775,6 +777,7 @@ export function LiveTableView({
   onAssume: (() => void) | null;
   onNextHand: () => void;
   onSettings: () => void;
+  onQuickEntry: () => void;
   onReset: () => void;
   onSave: () => void;
   hidden: boolean;
@@ -1063,6 +1066,9 @@ export function LiveTableView({
           </button>
           <button type="button" className="tool" onClick={onReset} aria-label="Reset to a new table">
             <ListRestart size={17} /> <span>Reset</span>
+          </button>
+          <button type="button" className="tool" onClick={onQuickEntry} aria-label="Quick spot" title="Quick spot">
+            <Zap size={17} /> <span>Quick spot</span>
           </button>
           <button type="button" className="tool strong" onClick={onNextHand}>
             <RotateCcw size={16} /> <span>New hand</span>

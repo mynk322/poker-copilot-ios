@@ -40,7 +40,7 @@ import {
 import type { Card, PokerSession, SavedHand, TableState } from "./types";
 import { handName } from "./evaluator";
 import type { Analysis } from "./engine";
-import { normalizedTable } from "./betting";
+import { normalizedTable, updateQuickAmounts } from "./betting";
 import { EditorBoundary, Modal, ModalOpener, PlayingCard } from "./components";
 import { HandRankingsGuide } from "./HandRankings";
 import { PreflopChart } from "./PreflopChart";
@@ -69,6 +69,7 @@ import type { RangeAction, RangeSpot } from "./preflop";
 import { recordRangeDecisionIntoLeakProgress } from "./range-trainer";
 import { readQuickDrillStats } from "./quick-drill";
 import { LiveTableView, SetupWizard } from "./LiveTable";
+import { QuickEntry } from "./QuickEntry";
 import { heroSeat, legal, persistLive, readLive, toTable, withAssumedRanges } from "./live";
 import type { LiveHand } from "./live";
 
@@ -80,6 +81,7 @@ type Sheet =
   | { type: "cards"; hero: boolean; index: number }
   | { type: "setup"; player?: number; context?: boolean }
   | { type: "scan" }
+  | { type: "quick" }
   | { type: "new" }
   | { type: "settings" }
   | { type: "reset" }
@@ -185,14 +187,15 @@ function PokerTable({
   );
 }
 
-function QuickContext({table,onApply,onActions,onDirty,dirty}:{table:TableState;onApply:(t:TableState,submitted:boolean)=>void;onActions:()=>void;onDirty:(dirty:boolean)=>void;dirty:boolean}) {
-  const [values,setValues]=useState({pot:String(table.pot),toCall:String(table.toCall),stack:String(table.stack)});
-  useEffect(()=>{setValues({pot:String(table.pot),toCall:String(table.toCall),stack:String(table.stack)});onDirty(false);},[table,onDirty]);
-  const applyAmounts=(confirmed:boolean)=>onApply(normalizedTable({...table,pot:Number(values.pot),toCall:Number(values.toCall),stack:Number(values.stack),bettingConfirmed:confirmed,example:false}),confirmed);
-  return <form className="quick-context" aria-label="Quick hand amounts" onSubmit={e=>{e.preventDefault();applyAmounts(true);onDirty(false);}}>
-    <div className="quick-fields">{([['Pot, including bets','pot'],['Extra to call','toCall'],['Your stack behind','stack']] as const).map(([label,key])=><label className="field" key={key}><span>{label}</span><input type="number" inputMode="decimal" min="0" max="1000000000" step="0.01" required value={values[key]} onChange={e=>{setValues({...values,[key]:e.target.value});onDirty(true);}} /></label>)}</div>
+type QuickAmounts = Record<"pot" | "toCall" | "stack", string>;
+
+function QuickContext({table,edits,onApply,onActions,onEdit}:{table:TableState;edits:QuickAmounts | null;onApply:(t:TableState,submitted:boolean)=>void;onActions:()=>void;onEdit:(values:QuickAmounts)=>void}) {
+  const values = edits ?? {pot:String(table.pot),toCall:String(table.toCall),stack:String(table.stack)};
+  const applyAmounts=(confirmed:boolean)=>onApply(updateQuickAmounts(table,{pot:Number(values.pot),toCall:Number(values.toCall),stack:Number(values.stack),bettingConfirmed:confirmed}),confirmed);
+  return <form className="quick-context" aria-label="Quick hand amounts" onSubmit={e=>{e.preventDefault();applyAmounts(true);}}>
+    <div className="quick-fields">{([['Pot, including bets','pot'],['Extra to call','toCall'],['Your stack behind','stack']] as const).map(([label,key])=><label className="field" key={key}><span>{label}</span><input type="number" inputMode="decimal" min="0" max="1000000000" step="0.01" required value={values[key]} onChange={e=>onEdit({...values,[key]:e.target.value})} /></label>)}</div>
     <div className="quick-actions"><button className="primary-button" type="submit">Confirm amounts <Check size={15}/></button><button className="text-button" type="button" onClick={e=>{if(e.currentTarget.form?.reportValidity()){applyAmounts(false);onActions();}}}>Player actions & ranges <ArrowUpRight size={15}/></button></div>
-    <p className="help-text" role="status">{dirty ? 'Changes not applied. Confirm amounts to update your advice.' : table.bettingConfirmed ? 'Amounts confirmed. Review player actions when the betting changes.' : 'Provisional until amounts and player actions match the hand.'}</p>
+    <p className="help-text" role="status">{edits ? 'Changes not applied. Confirm amounts to update your advice.' : table.bettingConfirmed ? 'Amounts confirmed. Review player actions when the betting changes.' : 'Provisional until amounts and player actions match the hand.'}</p>
   </form>;
 }
 
@@ -309,6 +312,15 @@ function Advice({
                   {table.toCall>0 ? `${result.callEV >= 0 ? '+' : '−'}${money(table,Math.abs(result.callEV))}` : 'Not applicable'}
                 </strong>
               </div>
+              {result.raiseEV !== undefined && result.foldEquity !== undefined && result.raiseTo !== undefined && (
+                <>
+                  <div>
+                    <span><button className="odds-help" onClick={onMethod}>Raise-to {money(table, result.raiseTo)} EV <CircleHelp size={13} /></button></span>
+                    <strong>{result.raiseEV >= 0 ? "+" : "−"}{money(table, Math.abs(result.raiseEV))}</strong>
+                  </div>
+                  <div><span>Estimated folds</span><strong>{percent(result.foldEquity)}</strong></div>
+                </>
+              )}
             </div>
             <p className="range-caveat">{table.toCall>0 ? 'Call estimate assumes no more betting, no rake and the entered ranges. Future action and equity realization can change the real value.' : 'There is no call to evaluate. Equity alone is not the value of a bet.'}</p>
           </>
@@ -483,14 +495,15 @@ export default function App() {
   const [sharedPack, setSharedPack] = useState(() => readPack(location.search));
   const [openRematch, setOpenRematch] = useState(false);
   const [sheet, setSheetState] = useState<Sheet>(null);
-  const [contextDirty,setContextDirty]=useState(false);
+  const [quickOpen, setQuickOpen] = useState(false);
+  const quickTrigger = useRef<HTMLButtonElement>(null);
+  const [amountEdits, setAmountEdits] = useState<{ table: TableState; values: QuickAmounts } | null>(null);
   const [analysisEpoch,setAnalysisEpoch]=useState(0);
   const [result, setResult] = useState<Analysis | null>(null);
   const [loading, setLoading] = useState(false);
   const [refining, setRefining] = useState(false);
   const [analysisError, setAnalysisError] = useState("");
-  const [toast, setToast] = useState("");
-  const [toastUndo, setToastUndo] = useState(false);
+  const [toast, setToastNotice] = useState<{ message: string; undo?: "live" | (() => void) } | null>(null);
   const [storageError, setStorageError] = useState(false);
   const [live, setLive] = useState<LiveHand | null>(readLive);
   const [undoStack, setUndoStack] = useState<LiveHand[]>([]);
@@ -501,6 +514,8 @@ export default function App() {
   const liveMode = !!live && !reviewing;
   const raiseAllowed = !liveMode || legal(live, heroSeat).canRaise;
   const table = useMemo(() => live && !reviewing ? normalizedTable(toTable(live)) : draft.table, [live, reviewing, draft.table]);
+  const pendingAmounts = amountEdits?.table === table ? amountEdits.values : null;
+  const contextDirty = pendingAmounts !== null;
   const confirmHand=sheet?.type==='restore' ? sheet.hand : null;
   const deleteHand=sheet?.type==='delete' ? sheet.id : null;
   const setConfirmHand=(hand:SavedHand|null)=>setSheet(hand ? {type:'restore',hand} : null);
@@ -509,12 +524,13 @@ export default function App() {
   const sheetOpener = useRef<HTMLElement | null>(null);
   const error = tableError(table);
   const provisional = !table.bettingConfirmed || contextDirty;
+  const setToast = (message: string, undo?: "live" | (() => void)) => setToastNotice(message ? { message, undo } : null);
   const setPage = (next:Page, rematch = false) => {
     const search = next === 'challenge' || next === 'pack' ? location.search : '';
     const url = `${location.pathname}${search}#${next}`;
     if(sheet) history.replaceState({},'',url);
     else if (next!==page) history.pushState({},'',url);
-    setPageState(next);setOpenRematch(rematch);setSheetState(null);window.scrollTo({top:0});
+    setPageState(next);setOpenRematch(rematch);setSheetState(null);setQuickOpen(false);window.scrollTo({top:0});
   };
   const setSheet = (next:Sheet) => {
     if(next) {
@@ -523,6 +539,20 @@ export default function App() {
     }
     else if(history.state?.riverSheet) history.back();
     else setSheetState(null);
+  };
+  const applyQuickSpot = (spot: TableState) => {
+    setDraft(restoreSavedDraft({ table: spot }));
+    setAmountEdits(null);
+    setQuickOpen(false);
+    setReviewing(true);
+    if (sheet?.type === "quick") setSheet(null);
+    else quickTrigger.current?.focus();
+    setToast("Quick spot loaded.", liveMode ? undefined : () => {
+      setDraft(draft);
+      setAmountEdits(pendingAmounts ? { table: draft.table, values: pendingAmounts } : null);
+      setReviewing(reviewing);
+      setToast("Previous review restored.");
+    });
   };
   useEffect(()=>{
     history.replaceState({},'',`#${pageFromURL()}`);
@@ -598,8 +628,8 @@ export default function App() {
     return true;
   };
   useEffect(() => {
-    if (!toast) { setToastUndo(false); return; }
-    const id = setTimeout(() => setToast(""), 3500);
+    if (!toast) return;
+    const id = setTimeout(() => setToastNotice(null), 3500);
     return () => clearTimeout(id);
   }, [toast]);
   useEffect(() => {
@@ -639,7 +669,7 @@ export default function App() {
     if (!live || next.handNo !== live.handNo) hide(true);
     setLive(next);
     if (!persistLive(next)) setStorageError(true);
-    setContextDirty(false);
+    setAmountEdits(null);
     setReviewing(false);
   };
   const undo = () => {
@@ -771,17 +801,18 @@ export default function App() {
             onAssume={!assume && /range needed|explicit ranges/i.test(analysisError) ? () => setAssume(true) : null}
             onNextHand={() => setSheet({ type: "new" })}
             onSettings={() => setSheet({ type: "settings" })}
+            onQuickEntry={() => setSheet({ type: "quick" })}
             onReset={() => setSheet({ type: "reset" })}
             onSave={save}
             hidden={hidden}
             onHide={hide}
-            notify={(text, withUndo = false) => { setToast(text); setToastUndo(withUndo); }}
+            notify={(text, withUndo = false) => setToast(text, withUndo ? "live" : undefined)}
           />
         ) : page === "table" ? (
           <>
             <div className="review-banner">
               <p>{live ? <><strong>Reviewing a hand.</strong> Your live table is still here.</> : <><strong>Track a real hand turn by turn.</strong> River asks what happened and suggests your move.</>}</p>
-              <button className="primary-button" onClick={() => live ? setReviewing(false) : setSheet({ type: "new" })}>
+              <button className="primary-button" onClick={() => { if (live) { setReviewing(false); setQuickOpen(false); } else setSheet({ type: "new" }); }}>
                 {live ? "Back to live table" : "Start a live hand"} <ArrowRight size={16} />
               </button>
             </div>
@@ -796,6 +827,7 @@ export default function App() {
                 </p>
               </div>
               <div className="heading-actions">
+                <button ref={quickTrigger} className="secondary-button" aria-expanded={quickOpen} onClick={() => setQuickOpen(open => !open)}><Zap size={16}/>Quick entry</button>
                 <button className="secondary-button entry-cards" onClick={()=>openCards(true,0)}><Spade size={16}/>Cards</button>
                 <button className="secondary-button new-hand-button" onClick={()=>setSheet({type:'new'})}><RotateCcw size={15}/>New hand</button>
                 <button
@@ -814,12 +846,16 @@ export default function App() {
                 </button>
               </div>
             </div>
+            {quickOpen && <QuickEntry table={table} onApply={applyQuickSpot} onClose={() => { setQuickOpen(false); quickTrigger.current?.focus(); }} />}
             <div className="mobile-advice-summary" role="status">
               <div><small>{provisional ? 'Provisional · confirm amounts' : table.example ? 'Example hand' : 'Suggested play'}</small><strong>{contextDirty ? 'Confirm edited amounts' : error ? 'Add your cards' : loading ? 'Estimating…' : result ? `${result.action}${result.amount ? ` ${money(table,result.amount)}` : ''}` : 'Review betting context'}</strong></div>
               <a href="#advice" onClick={e=>{e.preventDefault();const advice=document.querySelector<HTMLElement>('.advice-panel');advice?.focus({preventScroll:true});document.getElementById('advice')?.scrollIntoView({behavior:'smooth'});}}>See advice <ArrowRight size={16}/></a>
               <button onClick={()=>setSheet({type:'new'})}>New hand</button>
             </div>
-            <QuickContext table={table} onApply={(t, submitted) => update(t, submitted ? "confirm" : "open-actions")} onActions={()=>setSheet({type:'setup',context:true})} onDirty={setContextDirty} dirty={contextDirty}/>
+            <QuickContext table={table} edits={pendingAmounts} onApply={(t, submitted) => {
+              update(t, submitted ? "confirm" : "open-actions");
+              if (submitted) setAmountEdits(null);
+            }} onActions={()=>setSheet({type:'setup',context:true})} onEdit={values => setAmountEdits({ table, values })}/>
             <div className="workspace">
               <section
                 className="table-column"
@@ -1060,8 +1096,12 @@ export default function App() {
       {toast && (
         <div className="toast" role="status">
           <CheckCheck size={18} />
-          {toast}
-          {toastUndo && <button className="toast-undo" onClick={() => { setToastUndo(false); undo(); }}>Undo</button>}
+          {toast.message}
+          {toast.undo && <button className="toast-undo" onClick={() => {
+            setToast("");
+            if (toast.undo === "live") undo();
+            else toast.undo?.();
+          }}>Undo</button>}
           <button
             onClick={() => setToast("")}
             aria-label="Dismiss notification"
@@ -1099,6 +1139,11 @@ export default function App() {
           onClose={() => setSheet(null)}
         />
       )}
+      {sheet?.type === "quick" && (
+        <Modal title="Quick hand entry" onClose={() => setSheet(null)} wide>
+          <QuickEntry table={table} onApply={applyQuickSpot} />
+        </Modal>
+      )}
       {sheet?.type === "reset" && live && (
         <Modal title="Start a fresh table?" eyebrow="RESET" onClose={() => setSheet(null)}>
           <p className="muted reset-copy">
@@ -1123,7 +1168,7 @@ export default function App() {
             const fresh = sheet.type === "fresh";
             changeLive(h);
             setPage("table");
-            if (fresh) { setToast("Fresh table. Everyone starts with a new stack."); setToastUndo(true); }
+            if (fresh) setToast("Fresh table. Everyone starts with a new stack.", "live");
             else setToast(h.handNo === 1 ? "Table set. Shuffle up and deal." : `Hand #${h.handNo}. The button moved one seat.`);
           }}
         />
@@ -1150,6 +1195,9 @@ export default function App() {
             <h3>From equity to a decision.</h3>
             <p>
               The price to call is your extra call ÷ (contestable pot + call), after capping your all-in and removing uncalled chips. You need at least this much equity to break even at showdown. The showdown call estimate (Call EV) is equity × (contestable pot + call) − call. It assumes no further betting or rake; it is not your real profit from a call on earlier streets.
+            </p>
+            <p>
+              Postflop raise EV blends winning the pot now if everyone folds with a showdown if all active opponents continue. Estimated folds depend on the street, raise size and active opponents’ tendencies. The estimate discounts equity slightly when called and assumes no further betting.
             </p>
             <p>
               GTO means game-theory optimal: a balanced strategy designed not to be exploited. River is not a GTO solver. Bet and raise sizes use a value-oriented heuristic with legal minimums and effective stacks.
@@ -1206,7 +1254,7 @@ export default function App() {
       {sheet?.type === 'spot' && <Modal title="Open this spot at the table?" onClose={() => setSheet(null)}>
         <p className="muted">This replaces your current table. Save any hand you want to keep before continuing. Your saved library is unchanged.</p>
         <div className="modal-actions"><button className="secondary-button" onClick={() => setSheet(null)}>Keep current table</button><button className="primary-button" onClick={() => {
-          setDraft(restoreSavedDraft({ table: clone(sheet.table) })); setContextDirty(false); setReviewing(true); setPage('table');
+          setDraft(restoreSavedDraft({ table: clone(sheet.table) })); setAmountEdits(null); setReviewing(true); setPage('table');
           setToast('Shared spot loaded. Review the opponent assumptions in betting context.');
         }}>Open spot <ArrowUpRight size={16}/></button></div>
       </Modal>}
