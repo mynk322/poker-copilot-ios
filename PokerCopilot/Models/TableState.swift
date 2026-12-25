@@ -409,7 +409,9 @@ final class TableStore: ObservableObject {
                                    buyIn: buyIn, cashOut: 0, bigBlind: bigBlind,
                                    homeGame: HomeGameLedger(presetID: preset.id))
         guard saveSession(session) else { return nil }
-        applyTablePreset(preset)
+        var draft = tableApplyingPreset(preset, to: table)
+        draft.heroStack = NSDecimalNumber(decimal: buyIn).doubleValue
+        saveTableSetup(draft, startsNewHand: true)
         return session
     }
 

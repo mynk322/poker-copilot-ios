@@ -100,7 +100,7 @@ struct SessionRegression {
         defer { defaults.removePersistentDomain(forName: suite) }
         let store = TableStore(defaults: defaults)
         let preset = TablePreset(name: "Friday home game", smallBlind: 1, bigBlind: 2, currency: "USD",
-                                 playerCount: 6, defaultStack: 200)
+                                 playerCount: 6, defaultStack: 300)
         store.upsertTablePreset(preset)
         let start = Date(timeIntervalSince1970: 1_800_000_000)
         precondition(store.startHomeGame(presetID: UUID(), buyIn: 200, now: start) == nil)
@@ -108,6 +108,9 @@ struct SessionRegression {
         let session = store.startHomeGame(presetID: preset.id, buyIn: 200, now: start)!
         precondition(session.isLive && session.homeGame?.presetID == preset.id && session.title == preset.name)
         precondition(session.bigBlind == 2 && store.table.bigBlind == 2)
+        store.updateTable { $0.hero = TableState().hero }
+        precondition(store.table.engineState?.heroStack == 200, "Hero stack must match the actual buy-in")
+        precondition(store.table.players.allSatisfy { $0.stack == 300 }, "The preset still supplies opponent stacks")
         precondition(session.settledNet == nil && session.bbPerHour == nil && session.durationLabel == nil)
         precondition(session.elapsed(at: start.addingTimeInterval(90)) == 90)
         precondition(session.elapsed(at: start.addingTimeInterval(-1)) == 0)
