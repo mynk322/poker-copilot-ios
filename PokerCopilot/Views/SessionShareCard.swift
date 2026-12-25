@@ -5,10 +5,10 @@ struct SessionSharePayload: Identifiable {
     let id = UUID()
     let image: UIImage?
     let text: String
-    let url: URL?
+    let url: URL
 
-    @MainActor static func make(session: PokerSession, hands: [SavedHand]) -> SessionSharePayload {
-        let recap = SessionRecapSummary(session: session, hands: hands)
+    @MainActor static func make(session: PokerSession, hands: [SavedHand], topLeakPatched: String?) -> SessionSharePayload {
+        let recap = SessionRecapSummary(session: session, hands: hands, topLeakPatched: topLeakPatched)
         let renderer = ImageRenderer(content: SessionShareCard(recap: recap)
             .environment(\.colorScheme, .light).environment(\.dynamicTypeSize, .large))
         renderer.scale = 3
@@ -18,10 +18,22 @@ struct SessionSharePayload: Identifiable {
             "\(session.money(session.net, signed: true)) net P&L"
         ]
         if let duration = session.durationLabel { lines.append(duration) }
-        if let match = recap.adviceMatchPercent { lines.append("\(match)% advice match") }
-        if recap.replayURL != nil { lines.append("Play the key hand with River.") }
-        return .init(image: renderer.uiImage, text: lines.joined(separator: " · "), url: recap.replayURL)
+        lines.append("River accuracy: \(recap.accuracyLabel)")
+        if let hand = recap.biggestPotHand {
+            let cards = hand.table.hero.compactMap { $0 }.map { $0.rank + $0.symbol }.joined(separator: " ")
+            let pot = hand.table.money(hand.table.pot)
+            lines.append("Biggest pot: \(pot)\(cards.isEmpty ? "" : " (\(cards))")")
+        } else {
+            lines.append("Biggest pot: Not logged")
+        }
+        lines.append("Top leak patched: \(recap.topLeakPatched ?? "None yet")")
+        return .init(image: renderer.uiImage, text: lines.joined(separator: " · ") + "\n" + recap.shareURL.absoluteString,
+                     url: recap.shareURL)
     }
+}
+
+private extension SessionRecapSummary {
+    var accuracyLabel: String { adviceMatchPercent.map { "\($0)%" } ?? "Not reviewed" }
 }
 
 struct SessionActivitySheet: UIViewControllerRepresentable {
@@ -30,7 +42,7 @@ struct SessionActivitySheet: UIViewControllerRepresentable {
     func makeUIViewController(context: Context) -> UIActivityViewController {
         var items: [Any] = [payload.text]
         if let image = payload.image { items.append(image) }
-        if let url = payload.url { items.append(url) }
+        items.append(payload.url)
         return UIActivityViewController(activityItems: items, applicationActivities: nil)
     }
 
@@ -71,7 +83,7 @@ private struct SessionShareCard: View {
                     }
                     GridRow {
                         stat("Duration", session.durationLabel ?? "Not logged")
-                        stat("Advice match", recap.adviceMatchPercent.map { "\($0)%" } ?? "Not reviewed")
+                        stat("River accuracy", recap.accuracyLabel)
                     }
                 }
             }.padding(18).frame(maxWidth: .infinity, alignment: .leading)
@@ -85,7 +97,7 @@ private struct SessionShareCard: View {
                         }
                         Spacer()
                         VStack(alignment: .trailing, spacing: 5) {
-                            Text(recap.replayURL == nil ? "BIGGEST POT" : "KEY HAND · POT")
+                            Text("BIGGEST POT")
                                 .font(.system(size: 8, weight: .bold)).tracking(1.4).foregroundStyle(Palette.gold)
                             Text(hand.table.money(hand.table.pot)).font(.system(.title2, design: .rounded))
                         }
@@ -98,7 +110,17 @@ private struct SessionShareCard: View {
                 }.foregroundStyle(.white).padding(18)
                     .background(LinearGradient(colors: [Palette.felt, Palette.green], startPoint: .topLeading, endPoint: .bottomTrailing),
                                 in: RoundedRectangle(cornerRadius: 20))
+            } else {
+                stat("Biggest pot", "Not logged")
             }
+            VStack(alignment: .leading, spacing: 6) {
+                Eyebrow(text: "Top leak patched")
+                Label(recap.topLeakPatched ?? "None yet", systemImage: recap.topLeakPatched == nil ? "scope" : "checkmark.seal.fill")
+                    .font(.system(.title3, design: .serif)).foregroundStyle(Palette.green)
+            }
+            Divider()
+            Label("river.mynk322.in", systemImage: "link")
+                .font(.subheadline.weight(.semibold)).foregroundStyle(Palette.green)
         }.padding(28).frame(width: 390).background(Palette.canvas)
     }
 

@@ -87,6 +87,7 @@ struct SessionRegression {
         precondition(TableStore(defaults: defaults).sessions[0].handIDs.isEmpty)
         print("Session regressions passed: v1 migration, money validation, decimal P&L, session editing, currency-safe links, leak focus, replay privacy, persistence, and deletion")
         try bankrollAndRecap()
+        try postSessionLeakAnalysis()
         try untimedWinRate()
         weeklyProgress(defaults: defaults)
         print("Bankroll regressions passed: duration migration, currency-safe curve and win rates, advice and leak trends, weekly study, and recap spot selection")
@@ -134,8 +135,11 @@ struct SessionRegression {
 
         let recap = SessionRecapSummary(session: second, hands: hands)
         precondition(recap.reviewedCount == 2 && recap.adviceMatchPercent == 50)
+        let patchedRecap = SessionRecapSummary(session: second, hands: hands, topLeakPatched: "Flop call decisions")
+        precondition(patchedRecap.topLeakPatched == "Flop call decisions")
         precondition(recap.biggestPotHand?.id == high.id, "Use the highest playable linked pot, not a larger incomplete or unlinked hand")
         let url = recap.replayURL!
+        precondition(recap.shareURL == url && recap.shareURL.host == "river.mynk322.in")
         precondition(url.absoluteString.hasPrefix("https://river.mynk322.in/?"))
         precondition(url.query?.hasPrefix("spot=1&") == true)
         precondition(URLComponents(url: url, resolvingAgainstBaseURL: false)?.queryItems?.first { $0.name == "pot" }?.value == "80.0")
@@ -172,6 +176,60 @@ struct SessionRegression {
         precondition(noReplay.biggestPotHand?.id == unplayable.id && noReplay.replayURL == nil && noReplay.adviceMatchPercent == nil)
         let noHands = SessionRecapSummary(session: second, hands: [])
         precondition(noHands.reviewedCount == 0 && noHands.biggestPotHand == nil && noHands.replayURL == nil)
+        precondition(noReplay.shareURL.absoluteString == "https://river.mynk322.in" && noHands.shareURL == noReplay.shareURL)
+        precondition(noReplay.topLeakPatched == nil && noHands.topLeakPatched == nil)
+    }
+
+    static func postSessionLeakAnalysis() throws {
+        var table = TableState()
+        table.setPlayerCount(2)
+        table.street = .river
+        table.board[3] = PlayingCard(rank: "9", suit: "d")
+        table.board[4] = PlayingCard(rank: "3", suit: "c")
+        table.players[0].committed = 8
+        table.players[0].streetAction = "bet"
+        func reviewed(_ advice: ReviewAction, _ actual: ReviewAction) -> SavedHand {
+            var hand = SavedHand(table: table)
+            hand.advice = HandAdvice(action: advice, amount: 8, reason: "Review")
+            hand.actualAction = actual
+            return hand
+        }
+        let missed = reviewed(.call, .fold)
+        let repeatMiss = reviewed(.call, .fold)
+        let matched = reviewed(.call, .call)
+        let unreviewed = SavedHand(table: table)
+        var invalid = reviewed(.call, .fold)
+        invalid.table.hero[0] = nil
+        let analysis = PostSessionLeakAnalysis.analyze([missed, unreviewed, matched, repeatMiss, invalid])
+        precondition(analysis.reviewedCount == 4 && analysis.matchedCount == 1 && analysis.riverAccuracyPercent == 25)
+        precondition(analysis.leaks.count == 1 && analysis.leaks[0].handCount == 2)
+        let leak = analysis.leaks[0]
+        precondition(leak.street == .river && leak.heroPosition == table.heroPosition && leak.advisedAction == .call)
+        precondition(Set(leak.hands.map(\.id)) == [missed.id, repeatMiss.id])
+        let expectedLoss = try [missed, repeatMiss].reduce(0.0) { sum, hand in
+            let ev = try LeakDrillSpot.saved(hand, category: "", reason: "")!.evaluate()
+            return sum + ev.value(for: ev.best) - ev.value(for: .fold)
+        }
+        precondition(expectedLoss > 0 && abs(analysis.totalEstimatedEVSavedBB - expectedLoss) < 1e-9)
+
+        let more = [missed, repeatMiss, reviewed(.bet, .fold), reviewed(.raise, .fold), reviewed(.allIn, .fold)]
+        let top = PostSessionLeakAnalysis.analyze(more)
+        precondition(top.leaks.count == 3 && top.leaks.first?.id == leak.id)
+        precondition(top.leaks.map(\.id) == PostSessionLeakAnalysis.analyze(more.reversed()).leaks.map(\.id))
+        let empty = PostSessionLeakAnalysis.analyze([unreviewed])
+        precondition(empty.reviewedCount == 0 && empty.riverAccuracyPercent == nil && empty.leaks.isEmpty)
+        precondition(PostSessionLeakAnalysis.analyze([invalid]).leaks.isEmpty)
+        precondition(PostSessionLeakAnalysis.analyze([matched]).leaks.isEmpty)
+        var allInCall = reviewed(.fold, .allIn)
+        allInCall.table.heroStack = 2
+        let allInEV = try LeakDrillSpot.saved(allInCall, category: "", reason: "")!.evaluate()
+        precondition(PostSessionLeakAnalysis.analyze([allInCall]).totalEstimatedEVSavedBB ==
+                     allInEV.value(for: allInEV.best) - allInEV.value(for: .call))
+        var unavailableRaise = allInCall
+        unavailableRaise.actualAction = .raise
+        precondition(PostSessionLeakAnalysis.analyze([unavailableRaise]).totalEstimatedEVSavedBB ==
+                     allInEV.value(for: allInEV.best) - allInEV.value(for: .call))
+        print("Post-session leak analysis regressions passed: review accuracy, grouped EV, top three, and unavailable actions")
     }
 
     static func untimedWinRate() throws {

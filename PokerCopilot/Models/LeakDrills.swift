@@ -71,6 +71,99 @@ struct LeakDrillSpot: Identifiable, Sendable {
     }
 
     private func bigBlinds(_ chips: Double) -> String { "\(TrainerSpot.bb(chips / state.bigBlind)) BB" }
+
+    static func saved(_ hand: SavedHand, category: String, reason: String) -> Self? {
+        guard let state = hand.table.engineState, state.isDrillDecision else { return nil }
+        let id = "saved:\(hand.id.uuidString)"
+        return Self(id: id, category: category, reason: reason,
+                    spot: TrainerSpot(title: "Replay your \(hand.table.street.title.lowercased()) decision",
+                                      state: state, seed: seed(for: id)),
+                    originalAction: hand.actualAction, advisedAction: hand.advice?.action, sourceTags: hand.tags)
+    }
+
+    static func seed(for id: String) -> UInt64 {
+        id.utf8.reduce(UInt64(14695981039346656037)) { ($0 ^ UInt64($1)) &* 1099511628211 }
+    }
+}
+
+struct SessionLeak: Identifiable, Sendable {
+    let id: String
+    let title: String
+    let spotSummary: String
+    let detail: String
+    let handCount: Int
+    let estimatedEVSavedBB: Double
+    let street: Street
+    let heroPosition: String
+    let advisedAction: ReviewAction
+    let representativeHand: SavedHand
+    let hands: [SavedHand]
+}
+
+struct PostSessionLeakAnalysis: Sendable {
+    let reviewedCount: Int
+    let matchedCount: Int
+    let riverAccuracyPercent: Int?
+    let leaks: [SessionLeak]
+    var totalEstimatedEVSavedBB: Double { leaks.reduce(0) { $0 + $1.estimatedEVSavedBB } }
+
+    private struct Bucket: Hashable {
+        let street: Street
+        let heroPosition: String
+        let action: ReviewAction
+
+        var id: String { "session-leak:\(street.rawValue):\(heroPosition):\(action.rawValue)" }
+        var spotSummary: String { "\(street.title) · \(heroPosition) · River advised \(action.title.lowercased())" }
+    }
+
+    static func analyze(_ hands: [SavedHand]) -> Self {
+        var reviewed = 0
+        var matched = 0
+        var buckets: [Bucket: [(hand: SavedHand, loss: Double)]] = [:]
+        for hand in hands {
+            if Task.isCancelled { break }
+            guard let advice = hand.advice, let actual = hand.actualAction else { continue }
+            reviewed += 1
+            if actual == advice.action {
+                matched += 1
+                continue
+            }
+            let bucket = Bucket(street: hand.table.street, heroPosition: hand.table.heroPosition, action: advice.action)
+            guard let drill = LeakDrillSpot.saved(hand, category: bucket.spotSummary, reason: ""),
+                  let evaluation = try? drill.evaluate() else { continue }
+            let state = drill.spot.state
+            let action: TrainerAction
+            switch actual {
+            case .fold: action = .fold
+            case .check, .call: action = .call
+            case .bet, .raise: action = .raise
+            case .allIn: action = state.heroStack <= state.toCall ? .call : .raise
+            }
+            let availableAction: TrainerAction = drill.isAvailable(action) ? action : .call
+            let loss = max(0, evaluation.value(for: evaluation.best) - evaluation.value(for: availableAction))
+            buckets[bucket, default: []].append((hand, loss))
+        }
+        let ranked = buckets.compactMap { bucket, entries -> SessionLeak? in
+            let sorted = entries.sorted {
+                if $0.loss != $1.loss { return $0.loss > $1.loss }
+                return $0.hand.id.uuidString < $1.hand.id.uuidString
+            }
+            guard let representative = sorted.first?.hand else { return nil }
+            return SessionLeak(id: bucket.id, title: "\(bucket.street.title) \(bucket.action.title.lowercased()) decisions",
+                               spotSummary: bucket.spotSummary,
+                               detail: "\(entries.count) reviewed hand\(entries.count == 1 ? "" : "s") differed from River’s advice.",
+                               handCount: entries.count, estimatedEVSavedBB: sorted.reduce(0) { $0 + $1.loss },
+                               street: bucket.street, heroPosition: bucket.heroPosition, advisedAction: bucket.action,
+                               representativeHand: representative, hands: sorted.map(\.hand))
+        }.sorted {
+            if $0.estimatedEVSavedBB != $1.estimatedEVSavedBB { return $0.estimatedEVSavedBB > $1.estimatedEVSavedBB }
+            if $0.handCount != $1.handCount { return $0.handCount > $1.handCount }
+            return $0.id < $1.id
+        }
+        return Self(reviewedCount: reviewed, matchedCount: matched,
+                    riverAccuracyPercent: reviewed == 0 ? nil : Int((100 * Double(matched) / Double(reviewed)).rounded()),
+                    leaks: Array(ranked.prefix(3)))
+    }
 }
 
 struct LeakDrillDeck {
@@ -92,16 +185,11 @@ struct LeakDrillDeck {
 
         let spots = Array(ranked.lazy.compactMap { item -> LeakDrillSpot? in
             let hand = item.hand
-            guard let state = hand.table.engineState, state.isDrillDecision else { return nil }
-            let id = "saved:\(hand.id.uuidString)"
             let focus = item.priority == 2 ? "Action differed" : "Tagged mistake"
-            return LeakDrillSpot(id: id, category: "\(hand.table.street.title) · \(hand.table.heroPosition) · \(focus)",
+            return LeakDrillSpot.saved(hand, category: "\(hand.table.street.title) · \(hand.table.heroPosition) · \(focus)",
                                  reason: item.priority == 0 ? "Tagged Mistake, and your recorded action differed from the saved advice."
                                      : item.priority == 1 ? "You tagged this hand Mistake."
-                                     : "Your recorded action differed from the saved advice.",
-                                 spot: TrainerSpot(title: "Replay your \(hand.table.street.title.lowercased()) decision",
-                                                   state: state, seed: seed(for: id)),
-                                 originalAction: hand.actualAction, advisedAction: hand.advice?.action, sourceTags: hand.tags)
+                                     : "Your recorded action differed from the saved advice.")
         }.prefix(5))
         return LeakDrillDeck(spots: spots.isEmpty ? starterSpots : spots)
     }
@@ -126,16 +214,13 @@ struct LeakDrillDeck {
                               heroPosition: preflop ? .bigBlind : .button, opponents: [villain], pot: pot,
                               toCall: bet - posted, heroCommitted: posted, heroStack: 100, bigBlind: 1, tableSize: 6)
         return LeakDrillSpot(id: id, category: category, reason: "A common decision from the Starter Leak Pack.",
-                             spot: TrainerSpot(title: title, state: state, seed: seed(for: id)),
+                             spot: TrainerSpot(title: title, state: state, seed: LeakDrillSpot.seed(for: id)),
                              originalAction: nil, advisedAction: nil, sourceTags: [])
     }
 
-    private static func seed(for id: String) -> UInt64 {
-        id.utf8.reduce(UInt64(14695981039346656037)) { ($0 ^ UInt64($1)) &* 1099511628211 }
-    }
 }
 
-private extension GameState {
+extension GameState {
     var isDrillDecision: Bool {
         let known = hero.cards + board + deadCards
         let amounts = [pot, toCall, heroStack, heroCommitted, bigBlind, smallBlind, currentBet] +
@@ -166,6 +251,17 @@ private struct PlaybookPracticeArchive: Codable {
     var progress: [String: LeakSpotProgress] = [:]
     var days: Set<String> = []
     var completedSprints: Set<UUID> = []
+    var patchedLeakIDs: Set<String> = []
+
+    init() {}
+
+    init(from decoder: Decoder) throws {
+        let values = try decoder.container(keyedBy: CodingKeys.self)
+        progress = try values.decode([String: LeakSpotProgress].self, forKey: .progress)
+        days = try values.decode(Set<String>.self, forKey: .days)
+        completedSprints = try values.decode(Set<UUID>.self, forKey: .completedSprints)
+        patchedLeakIDs = try values.decodeIfPresent(Set<String>.self, forKey: .patchedLeakIDs) ?? []
+    }
 }
 
 @MainActor
@@ -212,6 +308,14 @@ final class LeakDrillStore: ObservableObject {
         savePractice(updated, now: now)
     }
 
+    func isLeakPatched(_ leakID: String) -> Bool { practice.patchedLeakIDs.contains(leakID) }
+
+    func markLeakPatched(_ leakID: String) {
+        var updated = practice
+        guard updated.patchedLeakIDs.insert(leakID).inserted else { return }
+        savePractice(updated)
+    }
+
     func recordRangeAnswer(_ answer: RangeQuiz.Answer, configuration: PreflopChart.Configuration, now: Date = Date()) {
         let spotID = "range:\(configuration.table.rawValue):\(configuration.seat.rawValue):\(configuration.scenario.rawValue):\(answer.entry.hand)"
         var updated = practice
@@ -223,6 +327,10 @@ final class LeakDrillStore: ObservableObject {
     private func savePractice(_ updated: PlaybookPracticeArchive, now: Date) {
         var updated = updated
         updated.days.insert(DailyTrainerStore.dayKey(now, calendar: calendar))
+        savePractice(updated)
+    }
+
+    private func savePractice(_ updated: PlaybookPracticeArchive) {
         guard let data = try? JSONEncoder().encode(updated) else { return }
         defaults.set(data, forKey: Self.practiceKey)
         practice = updated

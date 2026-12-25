@@ -215,15 +215,20 @@ struct SessionEditorView: View {
 
 struct SessionDetailView: View {
     @EnvironmentObject private var store: TableStore
+    @EnvironmentObject private var leakDrills: LeakDrillStore
     @Environment(\.dismiss) private var dismiss
     let sessionID: UUID
     @State private var editing: PokerSession?
     @State private var deleting = false
     @State private var sharing: SessionSharePayload?
+    @State private var leakResult: (hands: [SavedHand], analysis: PostSessionLeakAnalysis)?
+
     var body: some View {
         Group {
             if let session = store.sessions.first(where: { $0.id == sessionID }) {
                 let hands = store.saved.filter { session.handIDs.contains($0.id) }
+                let reviewHands = hands.filter { $0.table.currency == session.currency }
+                let analysis = leakResult?.hands == reviewHands ? leakResult?.analysis : nil
                 let takeaway = LeakTakeaway.summarize(hands)
                 ScrollView {
                     VStack(alignment: .leading, spacing: 22) {
@@ -242,8 +247,9 @@ struct SessionDetailView: View {
                             }.padding(.top, 8)
                         }
                         PrimaryButton(title: "Share recap", icon: "square.and.arrow.up") {
-                            sharing = .make(session: session, hands: hands)
-                        }
+                            shareRecap(session, hands: hands, analysis: analysis)
+                        }.disabled(!reviewHands.isEmpty && analysis == nil)
+                        leakFinder(analysis: analysis, hasHands: !reviewHands.isEmpty)
                         ToughestPackLink(hands: hands)
                         VStack(alignment: .leading, spacing: 12) {
                             Label("TOP STUDY FOCUS", systemImage: "sparkle").font(.system(size: 10, weight: .bold)).tracking(1.5).foregroundStyle(Palette.gold)
@@ -267,10 +273,12 @@ struct SessionDetailView: View {
                         }
                     }.padding(22).padding(.bottom, 100)
                 }.background(Palette.canvas).navigationTitle(session.title).navigationBarTitleDisplayMode(.inline)
+                    .task(id: reviewHands) { await analyzeLeaks(in: reviewHands) }
                     .toolbar {
                         Button {
-                            sharing = .make(session: session, hands: hands)
+                            shareRecap(session, hands: hands, analysis: analysis)
                         } label: { Label("Share recap", systemImage: "square.and.arrow.up") }
+                            .disabled(!reviewHands.isEmpty && analysis == nil)
                         Menu {
                             Button("Edit session", systemImage: "pencil") { editing = session }
                             Button("Delete session", systemImage: "trash", role: .destructive) { deleting = true }
@@ -284,6 +292,73 @@ struct SessionDetailView: View {
         }.sheet(item: $editing) { SessionEditorView(session: $0, isNew: false) }
             .sheet(item: $sharing) { SessionActivitySheet(payload: $0) }
     }
+
+    private func analyzeLeaks(in hands: [SavedHand]) async {
+        let worker = Task.detached(priority: .userInitiated) { PostSessionLeakAnalysis.analyze(hands) }
+        let analysis = await withTaskCancellationHandler { await worker.value } onCancel: { worker.cancel() }
+        guard !Task.isCancelled else { return }
+        leakResult = (hands, analysis)
+    }
+
+    private func shareRecap(_ session: PokerSession, hands: [SavedHand], analysis: PostSessionLeakAnalysis?) {
+        let patched = analysis?.leaks.first { leakDrills.isLeakPatched($0.id) }
+        sharing = .make(session: session, hands: hands, topLeakPatched: patched?.title)
+    }
+
+    private func leakFinder(analysis: PostSessionLeakAnalysis?, hasHands: Bool) -> some View {
+        VStack(alignment: .leading, spacing: 12) {
+            Text("Post-Session Leak Finder").font(.system(.title2, design: .serif))
+                .foregroundStyle(Palette.green).accessibilityAddTraits(.isHeader)
+            if !hasHands {
+                Text("Link saved hands in this session’s currency to find spots to practice.")
+                    .font(.subheadline).foregroundStyle(Palette.muted)
+            } else if let analysis {
+                HStack(alignment: .top) {
+                    resultAmount("River accuracy", analysis.riverAccuracyPercent.map { "\($0)%" } ?? "Not reviewed")
+                    Spacer()
+                    resultAmount("Est. EV saved", evLabel(analysis.totalEstimatedEVSavedBB))
+                }
+                if analysis.leaks.isEmpty {
+                    Text(analysis.reviewedCount == 0 ? "Review your linked hands to find spots to practice." :
+                            "No drillable leaks found in your reviewed hands.")
+                        .font(.subheadline).foregroundStyle(Palette.muted)
+                } else {
+                    ForEach(Array(analysis.leaks.enumerated()), id: \.element.id) { index, leak in
+                        PaperPanel {
+                            VStack(alignment: .leading, spacing: 8) {
+                                HStack(alignment: .firstTextBaseline) {
+                                    Text(leak.title).font(.headline)
+                                    Spacer()
+                                    if leakDrills.isLeakPatched(leak.id) {
+                                        Label("Patched", systemImage: "checkmark.seal.fill").font(.caption.weight(.semibold))
+                                            .foregroundStyle(Palette.green)
+                                    }
+                                }
+                                Text(leak.spotSummary).font(.subheadline).foregroundStyle(Palette.muted)
+                                Text("\(evLabel(leak.estimatedEVSavedBB)) est. EV saved")
+                                    .font(.subheadline.weight(.semibold)).foregroundStyle(Palette.green)
+                                NavigationLink {
+                                    QuickSprintView(targetedLeak: leak)
+                                } label: {
+                                    Label("Drill This Leak Now", systemImage: "bolt.fill")
+                                        .font(.subheadline.weight(.semibold))
+                                }.accessibilityIdentifier("drill-leak-now-\(index)")
+                            }.frame(maxWidth: .infinity, alignment: .leading)
+                        }
+                    }
+                    Text("Estimates compare modeled choices, not money recovered or guaranteed future results.")
+                        .font(.footnote).foregroundStyle(Palette.muted)
+                }
+            } else {
+                ProgressView("Analyzing reviewed hands…").font(.subheadline)
+            }
+        }
+    }
+
+    private func evLabel(_ value: Double) -> String {
+        "+\(value.formatted(.number.precision(.fractionLength(1)))) BB"
+    }
+
     private func resultAmount(_ label: String, _ value: String) -> some View {
         VStack(alignment: .leading, spacing: 6) { Eyebrow(text: label); Text(value).font(.system(.title3, design: .rounded)).foregroundStyle(Palette.ink) }
     }

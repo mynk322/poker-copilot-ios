@@ -136,9 +136,66 @@ struct LeakDrillsRegression {
         defaults.set(Data([0xff]), forKey: "river.leak-drills.v1")
         precondition(LeakDrillStore(defaults: defaults).progress.isEmpty, "Corrupt progress should recover as empty")
         print("Leak drill deck, legal EV choices, and persisted mastery regression checks passed")
+        try targetedPractice()
 
         try playbookPractice(defaults: defaults)
         print("Playbook practice regressions passed: sprint EV, timer, multipliers, active-range quiz, streak and mastery persistence")
+    }
+
+    @MainActor static func targetedPractice() throws {
+        var table = TableState()
+        table.setPlayerCount(2)
+        table.street = .river
+        table.board[3] = PlayingCard(rank: "9", suit: "d")
+        table.board[4] = PlayingCard(rank: "3", suit: "c")
+        table.players[0].style = .maniac
+        table.players[0].committed = 8
+        var missed = SavedHand(table: table)
+        missed.advice = HandAdvice(action: .call, amount: 8, reason: "Review")
+        missed.actualAction = .fold
+        var second = SavedHand(table: table)
+        second.advice = missed.advice
+        second.actualAction = missed.actualAction
+        second.table.hero[1] = PlayingCard(rank: "J", suit: "s")
+        let leak = PostSessionLeakAnalysis.analyze([missed, second]).leaks[0]
+        let prepared = try QuickSprint.prepareTargeted(leak: leak)
+        let repeated = try QuickSprint.prepareTargeted(leak: leak)
+        let base = leak.representativeHand.table.engineState!
+        precondition(prepared.count == QuickSprint.handCount && prepared.map(\.drill.id) == repeated.map(\.drill.id))
+        precondition(Set(prepared.prefix(2).map(\.drill.id)) == ["saved:\(missed.id)", "saved:\(second.id)"])
+        precondition(Set(prepared.map(\.drill.id)).count == QuickSprint.handCount)
+        precondition(Set(prepared.dropFirst(2).map(\.drill.spot.state.pot)).count == 3)
+        precondition(prepared.allSatisfy {
+            let state = $0.drill.spot.state
+            return state.isDrillDecision && state.street == base.street && state.heroPosition == base.heroPosition &&
+                state.opponents == base.opponents && state.toCall == base.toCall &&
+                $0.evaluation.values.allSatisfy { $0.value.isFinite }
+        })
+
+        var invalid = missed
+        invalid.table.hero[0] = nil
+        let invalidLeak = SessionLeak(id: leak.id, title: leak.title, spotSummary: leak.spotSummary, detail: leak.detail,
+                                      handCount: 0, estimatedEVSavedBB: 0, street: leak.street, heroPosition: leak.heroPosition,
+                                      advisedAction: leak.advisedAction, representativeHand: invalid, hands: [])
+        do {
+            _ = try QuickSprint.prepareTargeted(leak: invalidLeak)
+            preconditionFailure("An invalid targeted spot must not fall back to a generic sprint")
+        } catch QuickSprint.PreparationError.notEnoughTargetedHands {}
+
+        let suite = "targeted-practice-regression-\(UUID().uuidString)"
+        let defaults = UserDefaults(suiteName: suite)!
+        defer { defaults.removePersistentDomain(forName: suite) }
+        let legacy = ["progress": ["legacy": ["attempts": 2, "correct": 2, "streak": 2]],
+                      "days": ["2025-05-01"], "completedSprints": []] as [String: Any]
+        defaults.set(try JSONSerialization.data(withJSONObject: legacy), forKey: "river.playbook-practice.v1")
+        let store = LeakDrillStore(defaults: defaults)
+        precondition(store.practiceMastered == 1 && !store.isLeakPatched(leak.id))
+        store.markLeakPatched(leak.id)
+        store.markLeakPatched(leak.id)
+        let restored = LeakDrillStore(defaults: defaults)
+        precondition(restored.isLeakPatched(leak.id) && !restored.isLeakPatched("another leak"))
+        precondition(restored.practiceMastered == 1 && restored.practiceDays == ["2025-05-01"])
+        print("Targeted Quick Drill regressions passed: five same-spot decisions, invalid input, and archive migration")
     }
 
     @MainActor private static func playbookPractice(defaults: UserDefaults) throws {

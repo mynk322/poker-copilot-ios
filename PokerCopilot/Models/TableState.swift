@@ -1,7 +1,7 @@
 import Foundation
 import SwiftUI
 
-struct PlayingCard: Codable, Hashable, Identifiable {
+struct PlayingCard: Codable, Hashable, Identifiable, Sendable {
     let rank: String
     let suit: String
     var id: String { rank + suit }
@@ -15,7 +15,7 @@ struct PlayingCard: Codable, Hashable, Identifiable {
     static let ranks = ["A", "K", "Q", "J", "T", "9", "8", "7", "6", "5", "4", "3", "2"]
 }
 
-enum PlayerStyle: String, Codable, CaseIterable, Identifiable {
+enum PlayerStyle: String, Codable, CaseIterable, Identifiable, Sendable {
     case unknown = "Unknown", nit = "Nit", tag = "TAG", lag = "LAG", callingStation = "Calling Station", maniac = "Maniac"
 
     var id: String { rawValue }
@@ -52,7 +52,7 @@ enum PlayerStyle: String, Codable, CaseIterable, Identifiable {
     }
 }
 
-struct TablePlayer: Codable, Identifiable, Hashable {
+struct TablePlayer: Codable, Identifiable, Hashable, Sendable {
     var id = UUID()
     var name: String
     var style: PlayerStyle = .unknown
@@ -65,14 +65,14 @@ struct TablePlayer: Codable, Identifiable, Hashable {
     var regularID: UUID? = nil
 }
 
-enum Street: Int, Codable, CaseIterable, Identifiable {
+enum Street: Int, Codable, CaseIterable, Identifiable, Sendable {
     case preflop, flop, turn, river
     var id: Int { rawValue }
     var title: String { ["Preflop", "Flop", "Turn", "River"][rawValue] }
     var cardCount: Int { [0, 3, 4, 5][rawValue] }
 }
 
-struct TableState: Codable, Hashable {
+struct TableState: Codable, Hashable, Sendable {
     static let supportedCurrencies = ["USD", "INR", "EUR", "GBP", "CAD", "AUD"]
     var hero: [PlayingCard?] = [PlayingCard(rank: "A", suit: "s"), PlayingCard(rank: "Q", suit: "s")]
     var board: [PlayingCard?] = [PlayingCard(rank: "Q", suit: "h"), PlayingCard(rank: "8", suit: "c"), PlayingCard(rank: "2", suit: "s"), nil, nil]
@@ -178,7 +178,7 @@ struct TableState: Codable, Hashable {
     }
 }
 
-struct SavedHand: Codable, Identifiable {
+struct SavedHand: Codable, Identifiable, Equatable, Sendable {
     var id = UUID()
     var date = Date()
     var table: TableState

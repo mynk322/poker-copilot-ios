@@ -1,13 +1,13 @@
 import Foundation
 
-enum ReviewAction: String, CaseIterable, Codable, Identifiable {
+enum ReviewAction: String, CaseIterable, Codable, Identifiable, Sendable {
     case fold, check, call, bet, raise, allIn
     var id: String { rawValue }
     var title: String { self == .allIn ? "All-in" : rawValue.capitalized }
     var hasAmount: Bool { self != .fold && self != .check }
 }
 
-struct HandAdvice: Codable {
+struct HandAdvice: Codable, Equatable, Sendable {
     var action: ReviewAction
     /// A raise is a total (raise-to), other amounts are incremental.
     var amount: Double
