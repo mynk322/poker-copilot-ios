@@ -27,6 +27,7 @@ import { loadPreset, regularPatch } from "./presets";
 import type { TablePreset } from "./presets";
 import { SavedTables, SeatRegulars } from "./SavedTables";
 import { OutsDrawer } from "./OutsDrawer";
+import { StreetPlanDrawer } from "./StreetPlanDrawer";
 import { luckLine, luckTable, summarise, winnersFromCards } from "./luck";
 import type { LuckRow } from "./luck";
 import { Chip, ChipStack, DealerButton, HowCalculated, Sprites, Tips, tipsFor } from "./Insights";
@@ -848,6 +849,7 @@ export function LiveTableView({
   const rules = h.stage === "betting" && h.toAct !== null ? legal(h) : null;
   const heroCardsKnown = h.hero.every(Boolean);
   const visibleBoard = h.board.slice(0, [0, 3, 4, 5][h.street]).filter((c): c is Card => !!c);
+  const canPlanStreet = h.street >= 1 && h.street <= 3 && (h.stage === "betting" || h.stage === "deal") && heroCardsKnown && !me.folded && visibleBoard.length === h.street + 2;
   const made = heroCardsKnown ? describeHand(h.hero as Card[], visibleBoard) : "";
   const record = (kind: "fold" | "check" | "call" | "raise", to?: number) => {
     const next = act(h, kind, to);
@@ -1103,8 +1105,11 @@ export function LiveTableView({
           <div className="dock-card" key={turnKey}>
             {dock}
           </div>
-          {(h.street === 1 || h.street === 2) && (h.stage === "betting" || h.stage === "deal") && heroCardsKnown && !me.folded && visibleBoard.length === h.street + 2 && (
+          {canPlanStreet && h.street < 3 && (
             <OutsDrawer h={h} result={result} loading={loading} refining={refining} error={error} hidden={hidden} onShow={() => onHide(false)} onAssume={onAssume} />
+          )}
+          {canPlanStreet && (
+            <StreetPlanDrawer h={h} result={result} loading={loading} refining={refining} error={error} hidden={hidden} onShow={() => onHide(false)} onAssume={onAssume} money={money} />
           )}
         </aside>
         <section className="live-hero" aria-label="Your hand">
