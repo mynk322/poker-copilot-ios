@@ -180,6 +180,8 @@ extension SavedHand {
             .init(name: "opponents", value: json)
         ]
         if let committed = table.heroCommitted { components.queryItems?.append(.init(name: "committed", value: String(committed))) }
+        // The web app's default minimum raise can exceed the native one.
+        if let game = table.engineState { components.queryItems?.append(.init(name: "minRaise", value: String(game.minimumRaiseTo))) }
         if challenge {
             components.queryItems?.append(.init(name: "challenge", value: "1"))
             if let play = sharedPlay {
