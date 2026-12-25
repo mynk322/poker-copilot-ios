@@ -1,10 +1,11 @@
 import Combine
 import Foundation
+import PokerEngine
 
 // Run with the macOS Swift compiler; no test runner or third-party dependencies.
 @main
 struct StateRegression {
-    @MainActor static func main() {
+    @MainActor static func main() throws {
         let suite = "River.StateRegression.\(UUID().uuidString)"
         let defaults = UserDefaults(suiteName: suite)!
         defer { defaults.removePersistentDomain(forName: suite) }
@@ -117,6 +118,67 @@ struct StateRegression {
         store.table.players[0].stack = 0
         store.newHand()
         precondition(!store.table.players[0].isInHand, "Busted seats must sit out the next hand until their stack is replenished")
-        print("State regressions passed: non-destructive streets, street retention, post-fold save readiness, 101-hand retention, persistence, player count, and new hand")
+        try quickEntry(defaults: defaults)
+        print("State regressions passed: non-destructive streets, street retention, post-fold save readiness, 101-hand retention, persistence, player count, new hand, and quick entry")
+    }
+
+    @MainActor static func quickEntry(defaults: UserDefaults) throws {
+        let store = TableStore(defaults: defaults)
+        store.table = TableState()
+        store.setPlayerCount(6)
+        store.table.players[0].stack = 0
+        store.table.hero = [PlayingCard(rank: "2", suit: "c"), PlayingCard(rank: "3", suit: "c")]
+        let line = "AsKd BTN, flop Kc8c8h, pot 24, call 8, vs calling station"
+        let spot = try QuickSpot.parse(line, bigBlind: store.table.bigBlind)
+        let draft = try store.table.applying(spot)
+        store.apply(draft)
+        let table = store.table
+        precondition(table.hero.compactMap { $0?.id } == ["As", "Kd"] && table.board.compactMap { $0 }.count == 3)
+        precondition(table.street == .flop && table.pot == 24 && table.toCall == 8 && table.heroPosition == "BTN")
+        precondition(table.isReady && !table.isExample && table.activeOpponents == 1)
+        let villain = table.players.first(where: \.isInHand)!
+        precondition(villain.style == .callingStation && villain.streetAction == "bet" && villain.committed == 8)
+        store.saveHand()
+        precondition(store.saved.first!.earlierStreets.isEmpty, "A typed hand must not inherit the previous hand's streets")
+        precondition(table.engineState?.pot == 24 && table.engineState?.toCall == 8 && table.engineState?.heroPosition == .button)
+
+        let preflop = try table.applying(QuickSpot.parse("QhQs BB call 4 stack 90 vs CO nit", bigBlind: table.bigBlind))
+        let raiser = preflop.players.first(where: \.isInHand)!
+        precondition(preflop.heroPosition == "BB" && preflop.heroStack == 90 && raiser.style == .nit)
+        precondition(raiser.preflopAction == "raised" && raiser.committed == 4 + preflop.bigBlind && preflop.board.allSatisfy { $0 == nil })
+        precondition(preflop.engineState?.opponents.first?.position == .cutoff && preflop.engineState?.toCall == 4)
+
+        let open = try table.applying(QuickSpot.parse("7s2d", bigBlind: table.bigBlind))
+        precondition(open.activeOpponents == 4 && !open.players[0].isInHand && open.toCall == 0 && open.pot == 0)
+
+        let unnamed = try table.applying(QuickSpot.parse("AsKd BB call 4", bigBlind: table.bigBlind))
+        let big = unnamed.bigBlind, small = unnamed.smallBlind
+        func recordedRaiser(_ table: TableState) -> Opponent? { table.engineState?.opponents.first { $0.preflopAction == .raised } }
+        precondition(unnamed.activeOpponents > 1 && recordedRaiser(unnamed)?.position == .smallBlind, "An unnamed raise is still recorded")
+        precondition(unnamed.engineState?.pot == big + (big + 4), "The raising blind's post is counted once")
+        let onButton = try table.applying(QuickSpot.parse("AsKd BTN call 6", bigBlind: big))
+        precondition(recordedRaiser(onButton)?.position == .bigBlind && onButton.engineState?.pot == small + 6)
+        let flop = try table.applying(QuickSpot.parse("AsKd BTN flop Kc8c8h pot 24 call 8", bigBlind: big))
+        precondition(flop.activeOpponents > 1 && flop.players.filter { $0.committed == 8 && $0.streetAction == "bet" }.count == 1)
+        precondition(flop.engineState?.pot == 24)
+
+        do {
+            _ = try table.applying(QuickSpot.parse("AsKd BB vs BB nit"))
+            preconditionFailure("Hero and villain cannot share a seat")
+        } catch QuickEntryError.sameSeat {}
+        var busted = table
+        for index in busted.players.indices { busted.players[index].stack = 0 }
+        do {
+            _ = try busted.applying(QuickSpot.parse("AsKd"))
+            preconditionFailure("A busted opponent must not be given chips")
+        } catch QuickEntryError.noOpponent {}
+        var headsUp = TableState()
+        headsUp.setPlayerCount(2)
+        let button = try headsUp.applying(QuickSpot.parse("AsKd SB"))
+        precondition(button.heroPosition == "BTN / SB")
+        do {
+            _ = try headsUp.applying(QuickSpot.parse("AsKd CO"))
+            preconditionFailure("A two-player table has no cutoff")
+        } catch QuickEntryError.noSeat {}
     }
 }

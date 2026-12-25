@@ -93,15 +93,27 @@ struct LeakDrillsRegression {
         let multi = LeakDrillDeck.build(from: [multiway]).spots[0]
         let multiEV = try multi.evaluate()
         let target = multi.spot.raiseTo
-        let expectedRaise = multiEV.equity * (24 + target - 8 + 5) / 2 - (1 - multiEV.equity) * target / 2
-        precondition(multi.spot.state.opponents.count == 2 && abs(multiEV.value(for: .raise) - expectedRaise) < 1e-9)
+        let multiRaise = FoldEquity.spot(multi.spot.state, raiseTo: target)
+        precondition(multiRaise.cost == target && multiRaise.opponentChips == target - 8 + 5 && multiRaise.foldProbabilities.count == 2)
+        let multiOptions = EquityOptions(maxExactTrials: 50_000, iterations: 12_000, seed: multi.spot.seed, parallel: false)
+        let multiRanges = try Advisor.recommend(multi.spot.state, options: multiOptions).opponentRanges
+        let multiCalled = try FoldEquity.equityWhenCalled(multi.spot.state, spot: multiRaise, ranges: multiRanges,
+                                                          equity: multiEV.equity, options: multiOptions)
+        precondition(multi.spot.state.opponents.count == 2 && multiRaise.foldEquity > 0
+                     && abs(multiEV.value(for: .raise) - multiRaise.ev(equityWhenCalled: multiCalled) / 2) < 1e-9)
 
         var shortOpponent = hand(13, tags: ["Mistake"])
         shortOpponent.table.players[0].stack = 2
         let shortRaise = LeakDrillDeck.build(from: [shortOpponent]).spots[0]
         precondition(shortRaise.isAvailable(.raise) && shortRaise.spot.raiseTo == 16)
         let shortRaiseEV = try shortRaise.evaluate()
-        let coveredRaiseEV = shortRaiseEV.equity * 13 - (1 - shortRaiseEV.equity) * 5
+        let coveredRaise = FoldEquity.spot(shortRaise.spot.state, raiseTo: 16)
+        precondition(coveredRaise.cost == 10 && coveredRaise.opponentChips == 2)
+        let shortOptions = EquityOptions(maxExactTrials: 50_000, iterations: 12_000, seed: shortRaise.spot.seed, parallel: false)
+        let shortRanges = try Advisor.recommend(shortRaise.spot.state, options: shortOptions).opponentRanges
+        let shortCalled = try FoldEquity.equityWhenCalled(shortRaise.spot.state, spot: coveredRaise, ranges: shortRanges,
+                                                          equity: shortRaiseEV.equity, options: shortOptions)
+        let coveredRaiseEV = coveredRaise.ev(equityWhenCalled: shortCalled) / (shortRaise.spot.state.bigBlind)
         precondition(abs(shortRaiseEV.value(for: .raise) - coveredRaiseEV) < 1e-9,
                      "Only 10 chips are matched when the opponent has 8 committed and 2 behind")
 

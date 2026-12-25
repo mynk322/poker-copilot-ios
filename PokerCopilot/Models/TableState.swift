@@ -274,6 +274,11 @@ final class TableStore: ObservableObject {
         updateTable { $0.resetHand() }
         clearEarlierStreets()
     }
+    /// Replaces the table with a different hand, so the previous hand's earlier streets no longer apply.
+    func apply(_ draft: TableState) {
+        table = draft
+        clearEarlierStreets()
+    }
     func upsertRegular(_ regular: RegularPlayer) {
         guard !regular.name.isEmpty else { return }
         guard let index = regulars.firstIndex(where: { $0.id == regular.id }) else {

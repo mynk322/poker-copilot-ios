@@ -217,7 +217,7 @@ struct LeakDrillsView: View {
                         .font(.subheadline.weight(.medium)).accessibilityIdentifier("leak-drill-original")
                 }
                 Text(drill.reason).font(.caption).foregroundStyle(Palette.muted)
-                Text("Estimates assume a showdown, a called raise against the same ranges, no future bets or rake, and one shared pot rather than separate side pots.")
+                Text("Estimates assume a showdown, called raises preflop, an estimated fold rate for postflop bets and raises with stronger hands continuing, no future bets or rake, and one shared pot rather than separate side pots.")
                     .font(.caption2).foregroundStyle(Palette.muted)
             }
         }.accessibilityIdentifier("leak-drill-feedback")

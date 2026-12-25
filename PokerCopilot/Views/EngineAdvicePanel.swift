@@ -96,6 +96,7 @@ struct EngineAdvicePanel: View {
                 VStack(alignment: .leading, spacing: 11) {
                     ForEach(Array(advice.reasons.enumerated()), id: \.offset) { _, reason in Text(reason).font(.system(size: 13)).lineSpacing(3) }
                     if let ev = advice.callEV { Text("Call EV: \(store.table.money(ev)). Excludes future betting and rake.").font(.system(size: 11)) }
+                    if let ev = advice.raiseEV, let folds = advice.foldEquity { Text("\(advice.action == .bet ? "Bet" : "Raise") EV: \(store.table.money(ev)), assuming everyone folds \(folds.formatted(.percent.precision(.fractionLength(0)))) of the time. A rough estimate by street, size and player type.").font(.system(size: 11)) }
                     Text("Equity is your share of the pot at showdown against estimated ranges, not a prediction of this hand’s result.").font(.system(size: 11))
                     if store.table.street == .preflop { Text("Required blinds are inferred for players with chips behind. Enter each all-in investment or confirm the total pot.").font(.system(size: 11)) }
                     if !advice.equity.isExact { Text("\(advice.equity.trials.formatted()) samples · sampling error about ±\((advice.equity.standardError * 2).formatted(.percent.precision(.fractionLength(1)))) at 95% confidence. Range uncertainty is additional.").font(.system(size: 11)) }

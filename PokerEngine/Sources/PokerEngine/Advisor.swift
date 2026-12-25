@@ -249,6 +249,10 @@ public struct Recommendation: Sendable {
     public let requiredEquity: Double?
     /// Expected chips won by calling right now, ignoring future betting (nil when nothing to call).
     public let callEV: Double?
+    /// Chance every opponent folds to the recommended postflop bet or raise (nil otherwise).
+    public internal(set) var foldEquity: Double? = nil
+    /// Expected chips won by that bet or raise, counting folds and a showdown against the hands that continue.
+    public internal(set) var raiseEV: Double? = nil
     public let hand: HandAnalysis
     /// 0...1, how clear-cut the decision is.
     public let confidence: Double
@@ -299,7 +303,17 @@ public enum Advisor {
         )
         var context = Context(state: state, street: street, hand: hand, equity: equity, ranges: ranges)
         let decision = street == .preflop ? preflop(&context) : postflop(&context)
-        return context.finish(decision)
+        var result = context.finish(decision)
+        if street != .preflop && [.bet, .raise, .allIn].contains(result.action) && result.amount > state.toCall {
+            let spot = FoldEquity.spot(state, raiseTo: state.heroCommitted + result.amount)
+            // Narrow calling ranges can need the same cards; the advice then stands without a raise EV.
+            do {
+                let called = try FoldEquity.equityWhenCalled(state, spot: spot, ranges: ranges, equity: equity.equity, options: options)
+                result.foldEquity = spot.foldEquity
+                result.raiseEV = spot.ev(equityWhenCalled: called)
+            } catch is EquityError {}
+        }
+        return result
     }
 
     /// Runs `recommend` off the main thread.

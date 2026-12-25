@@ -161,7 +161,7 @@ struct DailyTrainerView: View {
                     VStack(spacing: 9) { actionButtons(spot, expectedDay: trainer.dayID, expectedIndex: day.index) }
                 }
             }
-            Text("Raise assumes a call, with no fold equity. All amounts are in big blinds (BB).")
+            Text(spot.state.board.isEmpty ? "Raise assumes a call, with no fold equity. All amounts are in big blinds (BB)." : "Raise counts an estimated chance they fold. All amounts are in big blinds (BB).")
                 .font(.caption).foregroundStyle(Palette.muted).lineSpacing(3)
         }
     }
@@ -192,6 +192,10 @@ struct DailyTrainerView: View {
                 Text("You chose \(answer.action.title.lowercased()) · Best estimate: \(answer.evaluation.best.title.lowercased())")
                     .font(.caption.weight(.medium)).foregroundStyle(Palette.muted)
                 evRows(answer.evaluation, chosen: answer.action)
+                if let folds = answer.evaluation.foldEquity {
+                    Text("Raise EV assumes they fold about \(folds.formatted(.percent.precision(.fractionLength(0)))) of the time.")
+                        .font(.caption.weight(.medium)).foregroundStyle(Palette.green)
+                }
                 Text("EV = average profit from this decision, in BB. Fold is 0; chips already in the pot are not counted as a new cost.")
                     .font(.caption).foregroundStyle(Palette.muted).lineSpacing(3)
                 Divider()
@@ -271,7 +275,7 @@ struct DailyTrainerView: View {
     }
 
     private var modelNote: some View {
-        Text("Practice, not a solver. PokerEngine estimates equity against the opponent’s range. This simplified EV model assumes a called raise against that same range, a showdown with no future bets, and no rake. Accuracy measures these estimates, not guaranteed poker outcomes.")
+        Text("Practice, not a solver. PokerEngine estimates equity against the opponent’s range. This simplified EV model assumes preflop raises are called. Postflop raises can take the pot with an estimated fold rate (by street, size and player type); called raises face the stronger hands that continue. It assumes a showdown with no future bets, and no rake. Accuracy measures these estimates, not guaranteed poker outcomes.")
             .font(.caption2).foregroundStyle(Palette.muted).lineSpacing(3)
     }
 

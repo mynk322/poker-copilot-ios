@@ -87,7 +87,7 @@ private struct QuickSprintView: View {
                     Text("Preparing your five hands…").font(.subheadline).foregroundStyle(Palette.muted)
                 }
             }
-            Text("Study EV in big blinds (BB), using estimated showdown equity and assuming a raise is always called.")
+            Text("Study EV in big blinds (BB), using estimated showdown equity. Postflop raises count an estimated chance of a fold.")
                 .font(.footnote).foregroundStyle(Palette.muted)
         }
     }
