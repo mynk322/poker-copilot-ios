@@ -109,7 +109,7 @@ button:not(:disabled):active { transform: scale(0.97); }
 @keyframes bump { 40% { transform: scale(1.12); color: var(--gold); } }
 
 .lseat {
-  position: absolute; transform: translate(-50%, -50%);
+  position: absolute; left: var(--seat-x); transform: translate(-50%, -50%);
   display: flex; flex-direction: column; align-items: center; gap: 3px;
   width: 112px; padding: 0; z-index: 2;
   transition: opacity var(--mid), filter var(--mid);
@@ -419,6 +419,12 @@ button:not(:disabled):active { transform: scale(0.97); }
   .lseat-meta .chip-sprite { display: none; }
   .lseat-tag { font-size: 10px; }
   .seats-9 .lseat-meta, .seats-10 .lseat-meta { display: none; }
+  .seats-9 .lseat { left: clamp(26px, var(--seat-x), calc(100% - 26px)); }
+  .seats-9:has(> .hero-mini) { margin-bottom: 28px; }
+  .seats-9 .hero-mini { left: 50%; top: 81.5%; }
+  .seats-9 .hero-mini .playing-card, .seats-9 .hero-mini .card-back { width: 34px; height: 46px; }
+  .seats-9:has(> .hero-mini) .lseat.hero { margin-top: 22px; }
+  .seats-9:has(> .hero-mini) .lseat.hero + .lbet { margin-top: -24px; }
   .lbet { font-size: 13px; padding: 2px 8px 2px 4px; gap: 4px; }
   .hero-cards .playing-card, .card-back { width: 64px; height: 90px; }
   .hero-cards .card-corner { font-size: 30px; }

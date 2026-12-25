@@ -581,7 +581,7 @@ function Felt({ h, money, onSeat, hidden }: { h: LiveHand; money: (n: number) =>
             <button
               type="button"
               className={`lseat ${i === heroSeat ? "hero" : ""} ${acting ? "acting" : ""} ${s.folded ? "folded" : ""} ${winner ? "winner" : ""}`}
-              style={{ left: `${50 + x * 46}%`, top: `${50 + y * 43}%` }}
+              style={{ "--seat-x": `${50 + x * 46}%`, top: `${50 + y * 43}%` } as CSSProperties}
               onClick={() => onSeat(i)}
               aria-label={`${i === heroSeat ? "You" : s.name}, ${pos}, stack ${money(s.stack)}${s.style !== "Unknown" ? `, ${s.style}` : ""}${s.note ? ", has note" : ""}${s.folded ? ", folded" : ""}${acting ? ", to act" : ""}. Edit seat`}
             >
