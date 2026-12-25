@@ -160,7 +160,7 @@ struct CurrencyPerformance: Identifiable {
     var formatted: String { (net > 0 ? "+" : "") + net.formatted(.currency(code: currency)) }
 
     static func totals(_ sessions: [PokerSession]) -> [CurrencyPerformance] {
-        Dictionary(grouping: sessions, by: \.currency).map { currency, sessions in
+        Dictionary(grouping: sessions.filter { !$0.isLive }, by: \.currency).map { currency, sessions in
             .init(currency: currency, sessionCount: sessions.count, net: sessions.reduce(Decimal.zero) { $0 + $1.net })
         }.sorted { $0.currency < $1.currency }
     }

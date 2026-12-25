@@ -25,6 +25,8 @@ struct SavedHandRow: View {
 }
 
 struct SessionLibraryView: View {
+    @State private var startingHomeGame = false
+    @State private var liveDestination: UUID?
     @EnvironmentObject private var store: TableStore
     @EnvironmentObject private var trainer: DailyTrainerStore
     @EnvironmentObject private var leakDrills: LeakDrillStore
@@ -34,7 +36,7 @@ struct SessionLibraryView: View {
     private var currency: Binding<String> {
         Binding {
             if let selectedCurrency, currencies.contains(selectedCurrency) { return selectedCurrency }
-            return currencies.first ?? store.table.currency
+            return BankrollAnalytics.defaultCurrency(sessions: store.sessions, fallback: store.table.currency)
         } set: { selectedCurrency = $0 }
     }
 
@@ -56,17 +58,36 @@ struct SessionLibraryView: View {
                             .font(.subheadline).foregroundStyle(Palette.muted)
                             .fixedSize(horizontal: false, vertical: true)
                     }
-                    PrimaryButton(title: "Log a session", icon: "plus", action: onNew)
+                    if let live = store.liveSession {
+                        Button { liveDestination = live.id } label: {
+                            HStack(spacing: 12) {
+                                Image(systemName: "circle.fill").font(.caption2).foregroundStyle(Palette.gold)
+                                VStack(alignment: .leading, spacing: 4) {
+                                    Text("LIVE HOME GAME").font(.caption2.bold()).tracking(1.1).foregroundStyle(Palette.gold)
+                                    Text(live.title).font(.headline).foregroundStyle(.white)
+                                    Text("\(live.stakes) · \(live.currency) · \(live.money(live.totalBuyIn)) invested")
+                                        .font(.caption).foregroundStyle(.white.opacity(0.85))
+                                }
+                                Spacer()
+                                Image(systemName: "chevron.right").font(.caption.weight(.semibold)).foregroundStyle(.white)
+                            }.padding(16).frame(maxWidth: .infinity, alignment: .leading)
+                                .background(Palette.green, in: RoundedRectangle(cornerRadius: 16))
+                        }.buttonStyle(.plain)
+                    } else {
+                        PrimaryButton(title: "Start home game", icon: "play.fill") { startingHomeGame = true }
+                    }
+                    Button(action: onNew) { Label("Log a past session", systemImage: "plus").font(.subheadline.weight(.semibold)) }
+                        .buttonStyle(.borderless).tint(Palette.green)
                 }.padding(.vertical, 8)
                 BankrollTrendCard(summary: summary, currencies: currencies, currency: currency)
                 WeeklyProgressStrip(digest: digest)
             }.listRowBackground(Color.clear).listRowSeparator(.hidden)
             Section("Session journal") {
-                if store.sessions.isEmpty {
+                if !store.sessions.contains(where: { !$0.isLive }) {
                     Label("Your next session starts a story.", systemImage: "chart.xyaxis.line")
                         .font(.subheadline).foregroundStyle(Palette.muted).padding(.vertical, 14)
                 }
-                ForEach(store.sessions.sorted { $0.date > $1.date }) { session in
+                ForEach(store.sessions.filter { !$0.isLive }.sorted { $0.date > $1.date }) { session in
                     NavigationLink { SessionDetailView(sessionID: session.id) } label: {
                         VStack(alignment: .leading, spacing: 10) {
                             HStack(alignment: .firstTextBaseline) {
@@ -84,6 +105,8 @@ struct SessionLibraryView: View {
                 }
             }
         }.scrollContentBackground(.hidden).contentMargins(.bottom, 100, for: .scrollContent)
+            .sheet(isPresented: $startingHomeGame) { StartHomeGameView() }
+            .navigationDestination(item: $liveDestination) { SessionDetailView(sessionID: $0) }
     }
 }
 
@@ -108,7 +131,8 @@ struct SessionEditorView: View {
         self.isNew = isNew
     }
     private var valid: Bool {
-        guard let buy = MoneyEntry.parse(buyIn), buy > 0, MoneyEntry.parse(cashOut) != nil else { return false }
+        guard let buy = MoneyEntry.parse(buyIn), buy > 0, buy + draft.rebuysTotal <= MoneyEntry.maximum,
+              MoneyEntry.parse(cashOut) != nil else { return false }
         return !draft.stakes.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty &&
             (duration.isEmpty || durationMinutes != nil) && (handsPlayed.isEmpty || handCount != nil) &&
             (bigBlind.isEmpty || blindAmount != nil)
@@ -132,33 +156,45 @@ struct SessionEditorView: View {
         NavigationStack {
             Form {
                 Section("At the table") {
-                    TextField("Session name (optional)", text: $draft.name)
-                    DatePicker("Date", selection: $draft.date, in: ...Date(), displayedComponents: .date)
-                    TextField("Stakes, e.g. 1 / 2 NLH", text: $draft.stakes)
-                    TextField("Duration in minutes (optional)", text: $duration).keyboardType(.numberPad)
-                    Picker("Currency", selection: $draft.currency) {
-                        ForEach(Array(Set(TableState.supportedCurrencies + [draft.currency])).sorted(), id: \.self) { Text($0).tag($0) }
+                    if draft.homeGame != nil {
+                        LabeledContent("Preset", value: draft.title)
+                        LabeledContent("Stakes", value: "\(draft.stakes) · \(draft.currency)")
+                        if let duration = draft.durationLabel { LabeledContent("Duration", value: duration) }
+                    } else {
+                        TextField("Session name (optional)", text: $draft.name)
+                        DatePicker("Date", selection: $draft.date, in: ...Date(), displayedComponents: .date)
+                        TextField("Stakes, e.g. 1 / 2 NLH", text: $draft.stakes)
+                        TextField("Duration in minutes (optional)", text: $duration).keyboardType(.numberPad)
+                        Picker("Currency", selection: $draft.currency) {
+                            ForEach(Array(Set(TableState.supportedCurrencies + [draft.currency])).sorted(), id: \.self) { Text($0).tag($0) }
+                        }
                     }
                 }
                 Section {
                     TextField("Hands played (optional)", text: $handsPlayed).keyboardType(.numberPad)
-                    TextField("Big blind (\(draft.currency), optional)", text: $bigBlind).keyboardType(.decimalPad)
+                    if draft.homeGame == nil {
+                        TextField("Big blind (\(draft.currency), optional)", text: $bigBlind).keyboardType(.decimalPad)
+                    }
                 } header: { Text("Win rate") } footer: {
-                    Text("Enter all hands played and the big blind for sessions at one blind level.")
+                    Text(draft.homeGame == nil ? "Enter all hands played and the big blind for sessions at one blind level."
+                         : "Enter the number of hands played to include this session in BB/100 as well as BB/hr.")
                 }
                 Section {
-                    moneyField("Total buy-in", text: $buyIn)
+                    moneyField(draft.homeGame == nil ? "Total buy-in" : "Initial buy-in", text: $buyIn)
+                    if draft.homeGame != nil { LabeledContent("Rebuys", value: draft.money(draft.rebuysTotal)) }
                     moneyField("Cash-out", text: $cashOut)
                     if let buy = MoneyEntry.parse(buyIn), let cash = MoneyEntry.parse(cashOut) {
+                        let net = cash - buy - draft.rebuysTotal
                         HStack {
                             Text("Net P&L")
                             Spacer()
-                            Text(draft.money(cash - buy, signed: true)).fontWeight(.semibold)
-                                .foregroundStyle(cash < buy ? Palette.red : Palette.green)
+                            Text(draft.money(net, signed: true)).fontWeight(.semibold)
+                                .foregroundStyle(net < 0 ? Palette.red : Palette.green)
                         }
                     }
                 } header: { Text("The result · \(draft.currency)") } footer: {
-                    Text("Include all rebuys in your buy-in. Enter 0 cash-out if you lost the buy-in. Use up to two decimal places.")
+                    Text(draft.homeGame == nil ? "Include all rebuys in your buy-in. Enter 0 cash-out if you lost the buy-in. Use up to two decimal places."
+                         : "Your recorded rebuys are included automatically. Enter 0 cash-out if you busted.")
                 }
                 Section {
                     let hands = store.saved.filter { $0.table.currency == draft.currency }
@@ -178,7 +214,7 @@ struct SessionEditorView: View {
                 if !duration.isEmpty && durationMinutes == nil {
                     Text("Enter a positive whole number of minutes, or leave duration blank.")
                         .font(.caption).foregroundStyle(Palette.red)
-                } else if (!handsPlayed.isEmpty && handCount == nil) || (!bigBlind.isEmpty && blindAmount == nil) {
+                } else if (!handsPlayed.isEmpty && handCount == nil) || (draft.homeGame == nil && !bigBlind.isEmpty && blindAmount == nil) {
                     Text("Enter a positive whole number of hands and a big blind above zero, or leave either field blank.")
                         .font(.caption).foregroundStyle(Palette.red)
                 } else if !valid {
@@ -194,9 +230,8 @@ struct SessionEditorView: View {
                             draft.buyIn = buy; draft.cashOut = cash
                             draft.durationMinutes = durationMinutes
                             draft.handsPlayed = handCount
-                            draft.bigBlind = blindAmount
-                            store.saveSession(draft)
-                            dismiss()
+                            if draft.homeGame == nil { draft.bigBlind = blindAmount }
+                            if store.saveSession(draft) { dismiss() }
                         }.fontWeight(.semibold).disabled(!valid)
                     }
                     ToolbarItemGroup(placement: .keyboard) { Spacer(); Button("Done") { hideKeyboard() } }
@@ -221,11 +256,21 @@ struct SessionDetailView: View {
     @State private var editing: PokerSession?
     @State private var deleting = false
     @State private var sharing: SessionSharePayload?
+    @State private var transaction: HomeGameTransactionView.Transaction?
     @State private var leakResult: (hands: [SavedHand], analysis: PostSessionLeakAnalysis)?
 
     var body: some View {
         Group {
-            if let session = store.sessions.first(where: { $0.id == sessionID }) {
+            if let session = store.sessions.first(where: { $0.id == sessionID }), session.isLive {
+                ScrollView {
+                    VStack(alignment: .leading, spacing: 16) {
+                        Eyebrow(text: "\(session.stakes) · \(session.currency)")
+                        LiveHomeGamePanel(session: session, onRebuy: { transaction = .rebuy }, onCashOut: { transaction = .cashOut })
+                        Label("\(session.handIDs.count) linked hand\(session.handIDs.count == 1 ? "" : "s")", systemImage: "suit.spade")
+                            .font(.subheadline).foregroundStyle(Palette.muted)
+                    }.padding(22).padding(.bottom, 100)
+                }.background(Palette.canvas).navigationTitle(session.title).navigationBarTitleDisplayMode(.inline)
+            } else if let session = store.sessions.first(where: { $0.id == sessionID }) {
                 let hands = store.saved.filter { session.handIDs.contains($0.id) }
                 let reviewHands = hands.filter { $0.table.currency == session.currency }
                 let analysis = leakResult?.hands == reviewHands ? leakResult?.analysis : nil
@@ -237,18 +282,24 @@ struct SessionDetailView: View {
                             Text(session.money(session.net, signed: true)).font(.system(size: 46, weight: .medium, design: .rounded))
                                 .foregroundStyle(session.net < 0 ? Palette.red : Palette.green).minimumScaleFactor(0.5).lineLimit(1)
                             Text("Net P&L · \(session.date.formatted(date: .abbreviated, time: .omitted))").font(.subheadline).foregroundStyle(Palette.muted)
-                            if let duration = session.durationLabel {
-                                Label(duration, systemImage: "clock").font(.subheadline).foregroundStyle(Palette.muted)
+                            HStack(spacing: 16) {
+                                if let duration = session.durationLabel { Label(duration, systemImage: "clock") }
+                                if let rate = session.bbPerHour { Label(formattedBBPerHour(rate), systemImage: "chart.line.uptrend.xyaxis") }
+                            }.font(.subheadline).foregroundStyle(Palette.muted)
+                            if session.homeGame != nil {
+                                let count = session.homeGame?.rebuys.count ?? 0
+                                Text("\(session.money(session.buyIn)) initial · \(count) rebuy\(count == 1 ? "" : "s") totaling \(session.money(session.rebuysTotal))")
+                                    .font(.caption).foregroundStyle(Palette.muted)
                             }
                             HStack {
-                                resultAmount("BUY-IN", session.money(session.buyIn))
+                                resultAmount(session.homeGame == nil ? "BUY-IN" : "TOTAL INVESTED", session.money(session.totalBuyIn))
                                 Spacer()
                                 resultAmount("CASH-OUT", session.money(session.cashOut))
                             }.padding(.top, 8)
                         }
-                        PrimaryButton(title: "Share recap", icon: "square.and.arrow.up") {
+                        PrimaryButton(title: session.homeGame == nil ? "Share recap" : "Share Session Result + Top Hand", icon: "square.and.arrow.up") {
                             shareRecap(session, hands: hands, analysis: analysis)
-                        }.disabled(!reviewHands.isEmpty && analysis == nil)
+                        }.disabled(session.homeGame == nil && !reviewHands.isEmpty && analysis == nil)
                         leakFinder(analysis: analysis, hasHands: !reviewHands.isEmpty)
                         ToughestPackLink(hands: hands)
                         VStack(alignment: .leading, spacing: 12) {
@@ -278,7 +329,7 @@ struct SessionDetailView: View {
                         Button {
                             shareRecap(session, hands: hands, analysis: analysis)
                         } label: { Label("Share recap", systemImage: "square.and.arrow.up") }
-                            .disabled(!reviewHands.isEmpty && analysis == nil)
+                            .disabled(session.homeGame == nil && !reviewHands.isEmpty && analysis == nil)
                         Menu {
                             Button("Edit session", systemImage: "pencil") { editing = session }
                             Button("Delete session", systemImage: "trash", role: .destructive) { deleting = true }
@@ -291,6 +342,7 @@ struct SessionDetailView: View {
             } else { ContentUnavailableView("Session no longer available", systemImage: "chart.xyaxis.line") }
         }.sheet(item: $editing) { SessionEditorView(session: $0, isNew: false) }
             .sheet(item: $sharing) { SessionActivitySheet(payload: $0) }
+            .sheet(item: $transaction) { HomeGameTransactionView(sessionID: sessionID, transaction: $0) }
     }
 
     private func analyzeLeaks(in hands: [SavedHand]) async {

@@ -18,6 +18,8 @@ struct SessionSharePayload: Identifiable {
             "\(session.money(session.net, signed: true)) net P&L"
         ]
         if let duration = session.durationLabel { lines.append(duration) }
+        if let rate = session.bbPerHour { lines.append(formattedBBPerHour(rate)) }
+        if session.homeGame != nil { lines.append("\(session.money(session.totalBuyIn)) invested · \(session.money(session.rebuysTotal)) in rebuys") }
         lines.append("River accuracy: \(recap.accuracyLabel)")
         if let hand = recap.biggestPotHand {
             let cards = hand.table.hero.compactMap { $0 }.map { $0.rank + $0.symbol }.joined(separator: " ")
@@ -78,12 +80,18 @@ private struct SessionShareCard: View {
                 Divider()
                 Grid(alignment: .topLeading, horizontalSpacing: 20, verticalSpacing: 12) {
                     GridRow {
-                        stat("Buy-in", session.money(session.buyIn))
+                        stat(session.homeGame == nil ? "Buy-in" : "Total invested", session.money(session.totalBuyIn))
                         stat("Cash-out", session.money(session.cashOut))
                     }
                     GridRow {
                         stat("Duration", session.durationLabel ?? "Not logged")
                         stat("River accuracy", recap.accuracyLabel)
+                    }
+                    if session.homeGame != nil {
+                        GridRow {
+                            stat("Rebuys", session.money(session.rebuysTotal))
+                            stat("Win rate", session.bbPerHour.map { formattedBBPerHour($0) } ?? "—")
+                        }
                     }
                 }
             }.padding(18).frame(maxWidth: .infinity, alignment: .leading)

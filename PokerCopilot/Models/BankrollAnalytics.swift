@@ -17,6 +17,7 @@ struct BankrollSummary {
     let currency: String
     let points: [BankrollPoint]
     let hourlyRate: Decimal?
+    let bbPerHour: Decimal?
     let bbPerHundred: Decimal?
     let adviceAlignmentRate: Double?
     let adviceAlignmentDelta: Double?
@@ -37,21 +38,36 @@ struct BankrollSummary {
     }
 }
 
+func formattedBBPerHour(_ value: Decimal, locale: Locale = .autoupdatingCurrent) -> String {
+    "\(value.formatted(.number.precision(.fractionLength(0...2)).sign(strategy: .always(includingZero: false)).locale(locale))) BB/hr"
+}
+
 enum BankrollAnalytics {
+    static func defaultCurrency(sessions: [PokerSession], fallback: String) -> String {
+        sessions.lazy.filter { !$0.isLive }.map(\.currency).min() ??
+            sessions.lazy.map(\.currency).min() ?? fallback
+    }
+
     static func summarize(sessions: [PokerSession], hands: [SavedHand], currency: String) -> BankrollSummary {
-        let ordered = sessions.filter { $0.currency == currency }.sorted {
+        let ordered = sessions.filter { $0.currency == currency && !$0.isLive }.sorted {
             $0.date == $1.date ? $0.id.uuidString < $1.id.uuidString : $0.date < $1.date
         }
         var cumulative: Decimal = 0
         var timedNet: Decimal = 0
-        var totalMinutes: Decimal = 0
+        var totalSeconds: Decimal = 0
+        var timedNetInBB: Decimal = 0
+        var totalSecondsWithBlinds: Decimal = 0
         var netInBB: Decimal = 0
         var totalHandsPlayed: Decimal = 0
         let points = ordered.map { session in
             cumulative += session.net
-            if let duration = session.durationMinutes, duration > 0 {
+            if let duration = session.settledDurationSeconds, duration > 0 {
                 timedNet += session.net
-                totalMinutes += Decimal(duration)
+                totalSeconds += Decimal(duration)
+                if let blinds = session.netBigBlinds {
+                    timedNetInBB += blinds
+                    totalSecondsWithBlinds += Decimal(duration)
+                }
             }
             if let handsPlayed = session.handsPlayed, handsPlayed > 0,
                let bigBlind = session.bigBlind, !bigBlind.isNaN, bigBlind > 0 {
@@ -79,7 +95,8 @@ enum BankrollAnalytics {
         }.max { $0.differenceRateDrop < $1.differenceRateDrop }
 
         return .init(currency: currency, points: points,
-                     hourlyRate: totalMinutes > 0 ? timedNet * 60 / totalMinutes : nil,
+                     hourlyRate: totalSeconds > 0 ? timedNet * 3_600 / totalSeconds : nil,
+                     bbPerHour: totalSecondsWithBlinds > 0 ? timedNetInBB * 3_600 / totalSecondsWithBlinds : nil,
                      bbPerHundred: totalHandsPlayed > 0 ? netInBB * 100 / totalHandsPlayed : nil,
                      adviceAlignmentRate: ActionBreakdown.summary(reviewed).matchRate,
                      adviceAlignmentDelta: delta, biggestLeakImproved: improvement)

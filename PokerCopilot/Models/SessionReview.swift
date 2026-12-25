@@ -18,6 +18,18 @@ struct HandAdvice: Codable, Equatable, Sendable {
     }
 }
 
+struct HomeGameLedger: Codable {
+    struct Rebuy: Codable, Identifiable {
+        let id: UUID
+        let amount: Decimal
+        let date: Date
+    }
+
+    let presetID: UUID
+    var rebuys: [Rebuy] = []
+    var endedAt: Date?
+}
+
 struct PokerSession: Codable, Identifiable {
     var id = UUID()
     var date = Date()
@@ -30,8 +42,43 @@ struct PokerSession: Codable, Identifiable {
     var durationMinutes: Int? = nil
     var handsPlayed: Int? = nil
     var bigBlind: Decimal? = nil
-    var net: Decimal { cashOut - buyIn }
+    var homeGame: HomeGameLedger? = nil
+    var isLive: Bool { homeGame != nil && homeGame?.endedAt == nil }
+    var rebuysTotal: Decimal { homeGame?.rebuys.reduce(0) { $0 + $1.amount } ?? 0 }
+    var totalBuyIn: Decimal { buyIn + rebuysTotal }
+    var net: Decimal { cashOut - totalBuyIn }
+    var settledNet: Decimal? { isLive ? nil : net }
+    var settledDurationSeconds: TimeInterval? {
+        if let homeGame {
+            return homeGame.endedAt.map { elapsed(at: $0) }
+        }
+        return durationMinutes.map { Double($0) * 60 }
+    }
+    var netBigBlinds: Decimal? {
+        guard let settledNet, let bigBlind, !bigBlind.isNaN, bigBlind > 0 else { return nil }
+        return settledNet / bigBlind
+    }
+    var bbPerHour: Decimal? {
+        guard let netBigBlinds, let seconds = settledDurationSeconds, seconds > 0 else { return nil }
+        return netBigBlinds * 3_600 / Decimal(seconds)
+    }
+
+    func elapsed(at now: Date) -> TimeInterval { max(0, now.timeIntervalSince(date)) }
+
+    static func elapsedLabel(seconds: TimeInterval) -> String {
+        let seconds = Int(seconds.rounded(.down))
+        let hours = seconds / 3_600
+        let minutes = seconds / 60 % 60
+        let remainder = seconds % 60
+        if hours > 0 { return "\(hours)h \(minutes)m" }
+        if minutes > 0 { return "\(minutes)m \(remainder)s" }
+        return "\(remainder)s"
+    }
+
     var durationLabel: String? {
+        if homeGame != nil {
+            return settledDurationSeconds.map(Self.elapsedLabel)
+        }
         guard let durationMinutes, durationMinutes > 0 else { return nil }
         let hours = durationMinutes / 60
         let minutes = durationMinutes % 60
@@ -41,7 +88,9 @@ struct PokerSession: Codable, Identifiable {
     var title: String { name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ? "Cash game" : name }
     var isValid: Bool {
         !buyIn.isNaN && !cashOut.isNaN && buyIn > 0 && cashOut >= 0 &&
-        buyIn <= MoneyEntry.maximum && cashOut <= MoneyEntry.maximum &&
+        (homeGame?.rebuys.allSatisfy { !$0.amount.isNaN && $0.amount > 0 } ?? true) &&
+        totalBuyIn <= MoneyEntry.maximum && cashOut <= MoneyEntry.maximum &&
+        (homeGame?.endedAt.map { $0 >= date } ?? true) && (!isLive || cashOut == 0) &&
         !stakes.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty &&
         (durationMinutes.map { $0 > 0 } ?? true) &&
         (handsPlayed.map { $0 > 0 } ?? true) &&
@@ -54,11 +103,17 @@ struct PokerSession: Codable, Identifiable {
 
 enum MoneyEntry {
     static let maximum: Decimal = 1_000_000_000
+    private static let inputLocale = Locale(identifier: "en_US_POSIX")
+
+    static func prefill(_ amount: Double) -> String {
+        amount.formatted(.number.grouping(.never).precision(.fractionLength(0...2)).locale(inputLocale))
+    }
+
     /// No grouping/exponents/partial parses. Accept decimal keyboards in dot/comma locales.
     static func parse(_ text: String) -> Decimal? {
         let value = text.trimmingCharacters(in: .whitespacesAndNewlines)
         guard value.range(of: #"^[0-9]+([.,][0-9]{1,2})?$"#, options: .regularExpression) != nil,
-              let amount = Decimal(string: value.replacingOccurrences(of: ",", with: "."), locale: Locale(identifier: "en_US_POSIX")),
+              let amount = Decimal(string: value.replacingOccurrences(of: ",", with: "."), locale: inputLocale),
               amount <= maximum else { return nil }
         return amount
     }
