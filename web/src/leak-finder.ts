@@ -66,10 +66,13 @@ export function findSessionLeaks(hands: readonly SavedHand[]): SessionLeak[] {
     const opportunity = `${street}:${advised}`;
     opportunities.set(opportunity, (opportunities.get(opportunity) ?? 0) + 1);
     if (actual === advised) continue;
+    const table = normalizedTable(hand.table);
+    if (table.toCall >= table.stack && (
+      (actual === "Call" && advised === "All-in") || (actual === "All-in" && advised === "Call")
+    )) continue;
 
     const id = `${opportunity}:${actual}`;
     const { spot, loss } = assessMistake(hand, actual, advised);
-    const table = normalizedTable(hand.table);
     const potBB = table.pot / table.bigBlind;
     const estimatedBB = loss ?? (Number.isFinite(potBB) && potBB > 0 ? Math.min(1, potBB) : 1);
     const existing = leaks.get(id);

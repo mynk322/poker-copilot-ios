@@ -51,6 +51,19 @@ test("ignores matching and unreviewable hands, with an empty report and recovera
   assert.match(ui({ leaks: findSessionLeaks([hand("live")]) }), /Drill This Leak Now/);
 });
 
+test("does not flag Call and All-in as different when calling commits the whole stack", () => {
+  const table = { ...river.table, toCall: 0, stack: river.table.toCall };
+  const call = { action: "Call", amount: table.stack, reason: "" } as const;
+  const allIn = { ...call, action: "All-in" } as const;
+  const called = hand("called", { table, advice: allIn, actualAction: "Call" });
+  const shoved = hand("shoved", { table, advice: call, actualAction: "All-in" });
+  assert.deepEqual(findSessionLeaks([called, shoved]), []);
+  const [leak] = findSessionLeaks([shoved, hand("folded", { table, advice: call, actualAction: "Fold" })]);
+  assert.equal(leak.mistakes, 1);
+  assert.equal(leak.reviewed, 2);
+  assert.equal(findSessionLeaks([{ ...shoved, table: river.table }]).length, 1);
+});
+
 test("uses a bounded benchmark for unplayable or unpriceable hands and prefers a playable representative", () => {
   const missing = hand("a", { table: { ...river.table, hero: [null, null] } });
   const badRange = hand("range", { table: { ...river.table, players: river.table.players.map((p) =>
