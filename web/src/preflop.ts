@@ -149,7 +149,7 @@ function exploitAction(hand: string, spot: RangeSpot, tendency: Tendency, base: 
     }
   }
   const canCall = spot.position !== "SB";
-  const inPosition = (canCall && spot.position !== "BB") || spot.opener === "SB";
+  const inPosition = spot.size !== 2 && (canCall && spot.position !== "BB" || spot.opener === "SB");
   const early = spot.opener === "UTG" || spot.opener === "HJ";
   switch (tendency) {
     case "Nit":

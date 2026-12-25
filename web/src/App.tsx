@@ -685,9 +685,9 @@ export default function App() {
   };
   const hide = (v: boolean) => { setHidden(v); try { localStorage.setItem("river.web.hide", v ? "1" : "0"); } catch { /* private mode */ } };
   const loadComboToLiveTable = (hand: string, spot: RangeSpot, tendency: ExploitTendency) => {
-    changeLive(loadRangeHand(hand, spot, tendency));
+    changeLive(loadRangeHand(hand, spot, tendency, live?.session));
     setAssume(false);
-    hide(false);
+    if (!live) hide(false);
     setPage("table");
     setToast(`${hand} loaded into Live Table.`, live ? "live" : undefined);
   };

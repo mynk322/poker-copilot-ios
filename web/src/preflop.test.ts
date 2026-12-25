@@ -7,7 +7,7 @@ import {
 } from "./preflop";
 import type { ExploitTendency, RangeSpot, TableSize } from "./preflop";
 import { loadRangeHand } from "./preflop-live";
-import { legal, positionOf, validLive } from "./live";
+import { act, carrySession, legal, positionOf, validLive } from "./live";
 import { parseRange } from "./ranges";
 
 const opening = (position: RangeSpot['position'], size: TableSize = 6): RangeSpot => ({ size, position, scenario: "open", opener: "UTG" });
@@ -142,6 +142,11 @@ test("shift totals count real combinations and report percentage-point deltas ag
   }
 });
 
+test("the heads-up big blind is out of position and still 3-bets KJs facing a TAG open", () => {
+  assert.equal(recommendHand("KJs", facing("BB", "SB", 2), "TAG"), "Raise");
+  assert.equal(recommendHand("KJs", facing("BB", "SB"), "TAG"), "Call");
+});
+
 test("each class loads a concrete combo and invalid or empty selections are rejected", () => {
   assert.deepEqual(comboToCards("AA"), ["As", "Ah"]);
   assert.deepEqual(comboToCards("AKs"), ["As", "Ks"]);
@@ -188,4 +193,14 @@ test("loading a combo recreates first-in and facing-open decisions at every avai
   }
   assert.ok(loadRangeHand("AA", facing("BB", "SB", 2), "Balanced").seats.every((s) => s.style === "Unknown"));
   assert.throws(() => loadRangeHand("", opening("BTN"), "Balanced"), RangeError);
+});
+
+test("loading a range hand preserves prior session history in the persisted hand", () => {
+  const finished = act(loadRangeHand("AA", opening("SB", 2), "Balanced"), "fold");
+  const session = carrySession(finished);
+  assert.equal(session.length, 1);
+  const next = loadRangeHand("KJs", facing("BB", "SB", 2), "TAG", session);
+  assert.deepEqual(next.session, session);
+  assert.deepEqual(JSON.parse(JSON.stringify(next)).session, session);
+  assert.deepEqual(loadRangeHand("KJs", opening("BTN"), "Balanced").session, []);
 });
