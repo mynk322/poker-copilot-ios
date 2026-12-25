@@ -19,7 +19,7 @@ export interface Runout {
   split: boolean;
   /** The card lifts Hero's hand category by more than the board's, or to winning quads or better. */
   out: boolean;
-  /** Outs only: clean wins at least half the time, dirty improves but still trails or only splits. */
+  /** Outs only: clean wins at least half the time, dirty improves but wins less often. */
   kind?: "clean" | "dirty";
   tone: Tone;
   /** Moves Hero across 50% equity, in either direction; a guaranteed split never does. */
@@ -49,7 +49,7 @@ export function runouts(hero: Card[], board: Card[], result: Pick<Analysis, "equ
       const flips = !split && ahead !== equity >= 0.5;
       const change = equity - result.equity;
       const tone: Tone = (flips && !ahead) || change >= SWING ? "best" : flips || change <= -SWING ? "scare" : "neutral";
-      return { card, equity, win, tie, split, out, kind: out ? (equity >= 0.5 && !split ? "clean" : "dirty") : undefined, tone, flips };
+      return { card, equity, win, tie, split, out, kind: out ? (win >= 0.5 ? "clean" : "dirty") : undefined, tone, flips };
     });
 }
 

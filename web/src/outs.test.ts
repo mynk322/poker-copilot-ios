@@ -85,6 +85,14 @@ test("after calling an all-in four-bet the runout is counted with an assumed ran
   assert.ok(runouts(["Ah", "5h"], ["Kh", "9h", "2c"], result).every((x) => x.equity !== undefined));
 });
 
+test("an out that only reaches half through ties is dirty", () => {
+  const { result } = exact(["Ah", "5h"], ["Kh", "9h", "2c"], "KK");
+  const next = [{ card: "3h", equity: 0.56, win: 0.44, tie: 0.24 }];
+  const card = runouts(["Ah", "5h"], ["Kh", "9h", "2c"], { equity: result.equity, breakdown: { ...result.breakdown, next } })
+    .find((x) => x.card === "3h")!;
+  assert.deepEqual([card.out, card.kind], [true, "dirty"]);
+});
+
 test("without engine results outs are listed but not classified", () => {
   const cards = runouts(["Ah", "5h"], ["Kh", "9h", "2c"], null);
   assert.ok(cards.every((x) => x.kind === undefined && x.tone === "neutral" && !x.flips));

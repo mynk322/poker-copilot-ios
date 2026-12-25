@@ -119,7 +119,7 @@ export function OutsDrawer({ h, result: advised, loading, refining: advisedRefin
         ))}
         <p className="outs-note">
           <Term k="outs">Outs</Term> improve your hand beyond what they give the board.
-          {result && " Clean: you win at least half the time after it. Dirty: it improves you, but you usually lose or can only split."}
+          {result && " Clean: you win at least half the time after it. Dirty: it improves you, but you win less than half the time."}
           {flop && " River assumes the turn missed; by river counts today’s outs on either card."}
         </p>
         <p className="outs-h">{nextName} card heatmap</p>
