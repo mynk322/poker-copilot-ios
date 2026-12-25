@@ -43,6 +43,11 @@ func formattedBBPerHour(_ value: Decimal, locale: Locale = .autoupdatingCurrent)
 }
 
 enum BankrollAnalytics {
+    static func defaultCurrency(sessions: [PokerSession], fallback: String) -> String {
+        sessions.lazy.filter { !$0.isLive }.map(\.currency).min() ??
+            sessions.lazy.map(\.currency).min() ?? fallback
+    }
+
     static func summarize(sessions: [PokerSession], hands: [SavedHand], currency: String) -> BankrollSummary {
         let ordered = sessions.filter { $0.currency == currency && !$0.isLive }.sorted {
             $0.date == $1.date ? $0.id.uuidString < $1.id.uuidString : $0.date < $1.date

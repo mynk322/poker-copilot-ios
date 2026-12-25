@@ -146,6 +146,12 @@ struct SessionRegression {
         instant.homeGame?.endedAt = start
         precondition(instant.bbPerHour == nil && instant.settledDurationSeconds == 0)
         let other = PokerSession(date: end, currency: "USD", buyIn: 100, cashOut: 160, durationMinutes: 60, bigBlind: 1)
+        var openCanadianGame = live
+        openCanadianGame.currency = "CAD"
+        precondition(BankrollAnalytics.defaultCurrency(sessions: [openCanadianGame, other], fallback: "CAD") == "USD",
+                     "An open game must not hide completed bankroll history")
+        precondition(BankrollAnalytics.defaultCurrency(sessions: [openCanadianGame], fallback: "USD") == "CAD")
+        precondition(BankrollAnalytics.defaultCurrency(sessions: [], fallback: "USD") == "USD")
         let summary = BankrollAnalytics.summarize(sessions: [other, finished], hands: [], currency: "USD")
         precondition(summary.points.map(\.cumulativeNet) == [-76, -16])
         precondition(summary.bbPerHour! > Decimal(14) && summary.bbPerHour! < Decimal(15),

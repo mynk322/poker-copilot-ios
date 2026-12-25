@@ -36,7 +36,7 @@ struct SessionLibraryView: View {
     private var currency: Binding<String> {
         Binding {
             if let selectedCurrency, currencies.contains(selectedCurrency) { return selectedCurrency }
-            return currencies.first ?? store.table.currency
+            return BankrollAnalytics.defaultCurrency(sessions: store.sessions, fallback: store.table.currency)
         } set: { selectedCurrency = $0 }
     }
 
