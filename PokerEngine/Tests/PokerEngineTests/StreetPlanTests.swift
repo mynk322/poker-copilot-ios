@@ -79,6 +79,20 @@ final class StreetPlanTests: XCTestCase {
         }
     }
 
+    func testShortStackUsesFewerStreetsToAvoidUnderbets() throws {
+        let game = try state(stack: 6)
+        let plan = try XCTUnwrap(StreetPlan(game))
+        XCTAssertEqual(plan.bets.map(\.street), [.flop, .turn])
+        XCTAssertGreaterThanOrEqual(plan.bets[0].amount, game.bigBlind)
+        XCTAssertEqual(plan.bets.reduce(0) { $0 + $1.amount }, 6, accuracy: 1e-12)
+
+        for stack in [3.0, 1] {
+            let shove = try XCTUnwrap(StreetPlan(state(stack: stack)))
+            XCTAssertEqual(shove.bets.map(\.street), [.flop])
+            XCTAssertEqual(shove.bets.first?.amount, stack)
+        }
+    }
+
     func testRunoutPlanUsesRoundNineClassifications() throws {
         let game = try state()
         let analysis = try RunoutAnalyzer.analyze(game, opponentRanges: [

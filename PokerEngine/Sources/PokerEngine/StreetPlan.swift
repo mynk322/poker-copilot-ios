@@ -62,12 +62,19 @@ public struct StreetPlan: Sendable, Equatable {
         case .river: [.river]
         case .preflop: []
         }
-        let fraction = streets.count == 1 ? spr : expm1(log1p(2 * spr) / Double(streets.count)) / 2
+        func fraction(for count: Int) -> Double {
+            count == 1 ? spr : expm1(log1p(2 * spr) / Double(count)) / 2
+        }
+        var streetCount = streets.count
+        while streetCount > 1 && fraction(for: streetCount) * calledPot < state.bigBlind {
+            streetCount -= 1
+        }
+        let potFraction = fraction(for: streetCount)
         var pot = calledPot
         var remaining = stack
-        bets = streets.enumerated().map { index, street in
-            let amount = index == streets.count - 1 ? remaining : min(remaining, fraction * pot)
-            let bet = Bet(street: street, amount: amount, potFraction: fraction)
+        bets = streets.prefix(streetCount).enumerated().map { index, street in
+            let amount = index == streetCount - 1 ? remaining : min(remaining, potFraction * pot)
+            let bet = Bet(street: street, amount: amount, potFraction: potFraction)
             remaining -= amount
             pot += 2 * amount
             return bet
@@ -76,7 +83,7 @@ public struct StreetPlan: Sendable, Equatable {
 
     /// Route Round 9 classifications to the corresponding barrel or caution line.
     public func runoutPlan(from analysis: RunoutAnalysis) -> RunoutPlan? {
-        guard sizingStatus == .available, analysis.street == street, street != .river else { return nil }
+        guard bets.count > 1, analysis.street == street else { return nil }
         let dirty = Set(analysis.dirtyOuts.map(\.card))
         let clean = analysis.cleanOuts + analysis.bestRunouts.filter {
             !$0.isCleanOut && !dirty.contains($0.card) && ($0.impact == .best || $0.impact == .favorable)

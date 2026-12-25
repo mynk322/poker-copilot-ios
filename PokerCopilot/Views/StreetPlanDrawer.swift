@@ -68,15 +68,19 @@ struct StreetPlanDrawer: View {
                     }
                     Text("Same fraction of the growing pot with one caller per street, no raises. The final bet uses the remaining effective stack.")
                         .font(.footnote).foregroundStyle(Palette.muted)
+                    if plan.bets.last?.street != .river {
+                        Text("Fewer streets keep non-all-in bets at or above the big blind.")
+                            .font(.footnote).foregroundStyle(Palette.muted)
+                    }
                     if plan.isFacingBet {
                         Text("SPR and sizes assume you call first. These are reference sizes, not a raise recommendation.")
                             .font(.footnote.weight(.semibold)).foregroundStyle(Palette.muted)
                     }
                 }
-                if plan.street != .river {
+                if plan.bets.count > 1 {
                     Divider()
                     StreetPlanRunouts(game: game, plan: plan)
-                } else {
+                } else if plan.street == .river {
                     Text("River is the final street; there are no runouts left.").font(.footnote).foregroundStyle(Palette.muted)
                 }
             }
