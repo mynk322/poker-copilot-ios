@@ -6,6 +6,11 @@ struct BankrollPoint: Identifiable {
     let title: String
     let sessionNet: Decimal
     let cumulativeNet: Decimal
+
+    func accessibilityValue(currency: String, locale: Locale = .autoupdatingCurrent) -> String {
+        let amount = (cumulativeNet > 0 ? "+" : "") + cumulativeNet.formatted(.currency(code: currency).locale(locale))
+        return "\(title), \(amount) cumulative"
+    }
 }
 
 struct BankrollSummary {
