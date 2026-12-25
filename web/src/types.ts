@@ -126,6 +126,13 @@ export interface HandAdvice {
   amount: number;
   reason: string;
 }
+export interface SessionPlayer {
+  id: string;
+  name: string;
+  buyInCents: number;
+  rebuysCents?: number;
+  cashOutCents: number;
+}
 export interface PokerSession {
   id: string;
   date: string;
@@ -136,6 +143,8 @@ export interface PokerSession {
   buyInCents: number;
   rebuysCents?: number;
   cashOutCents: number;
+  settlementHostName?: string;
+  settlementPlayers?: SessionPlayer[];
   handIDs: string[];
   presetId?: string;
   presetName?: string;

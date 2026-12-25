@@ -19,6 +19,10 @@ import { Modal, PlayingCard } from "./components";
 import { BankrollTrend } from "./BankrollTrend";
 import { HandReplayer } from "./HandReplayer";
 import { SessionRecapDialog } from "./SessionRecap";
+import {
+  SettlementEditor, SettlementRecapDialog, SettlementSummary, parseSettlementPlayers,
+} from "./SessionSettlement";
+import type { SettlementPlayerDraft } from "./SessionSettlement";
 import { PostSessionLeaks, usePostSessionLeaks } from "./PostSessionLeaks";
 import type { LeakTarget } from "./leak-finder";
 import { ShareSpot } from "./SpotTrainer";
@@ -61,6 +65,7 @@ import {
 } from "./journal";
 import type { Dimension } from "./journal";
 import { readPresets } from "./presets";
+import { sessionSettlement, validSettlementPlayers } from "./session-settlement";
 import { validSession } from "./storage";
 import { SavedHandsLeakDrillBanner } from "./LeakDrills";
 import type { LeakDrillProgressMap } from "./leak-drills";
@@ -72,6 +77,7 @@ type JournalSheet =
   | { type: "hand"; id: string }
   | { type: "session"; id?: string }
   | { type: "recap"; id: string }
+  | { type: "settlement"; id: string }
   | { type: "delete"; id: string };
 const rate = (part: number, total: number) =>
   total ? `${Math.round((part / total) * 100)}%` : "—";
@@ -617,6 +623,13 @@ function SessionEditor({
   const [buyIn, setBuyIn] = useState(String(draft.buyInCents / 100));
   const [rebuys, setRebuys] = useState(draft.rebuysCents ? String(draft.rebuysCents / 100) : "");
   const [cashOut, setCashOut] = useState(String(draft.cashOutCents / 100));
+  const [settlementPlayers, setSettlementPlayers] = useState<SettlementPlayerDraft[]>(() =>
+    (draft.settlementPlayers ?? []).map((player) => ({
+      id: player.id, name: player.name, buyIn: String(player.buyInCents / 100),
+      rebuys: player.rebuysCents ? String(player.rebuysCents / 100) : "",
+      cashOut: String(player.cashOutCents / 100),
+    })),
+  );
   const cashEdited = useRef(false);
   const [duration, setDuration] = useState(draft.durationMinutes?.toString() ?? "");
   const [handsPlayedText, setHandsPlayed] = useState(draft.handsPlayed?.toString() ?? "");
@@ -629,6 +642,15 @@ function SessionEditor({
     cash = parseMoney(cashOut);
   const invested = buy === undefined || rebuy === undefined ? undefined : buy + rebuy;
   const net = cash === undefined || invested === undefined ? undefined : cash - invested;
+  const hostName = (draft.settlementHostName ?? "").trim();
+  const parsedPlayers = parseSettlementPlayers(settlementPlayers);
+  const settlement = settlementPlayers.length && parsedPlayers && buy !== undefined && buy > 0 &&
+    rebuy !== undefined && cash !== undefined
+    ? sessionSettlement({
+        buyInCents: buy, rebuysCents: rebuy, cashOutCents: cash,
+        settlementHostName: hostName, settlementPlayers: parsedPlayers,
+      })
+    : undefined;
   const nextRebuy = buy && rebuy !== undefined ? String((buy + rebuy) / 100) : "";
   const eligible = hands.filter((h) => h.table.currency === draft.currency);
   const selectPreset = (id: string) => {
@@ -674,6 +696,10 @@ function SessionEditor({
             setError("Enter nonnegative rebuys with up to two decimal places and a maximum of 1,000,000,000, or leave it blank.");
             return;
           }
+          if (settlementPlayers.length && (!parsedPlayers || !validSettlementPlayers(parsedPlayers, hostName))) {
+            setError("Enter a unique name for everyone, a positive buy-in, and nonnegative rebuys and cash-out. Use up to two decimal places.");
+            return;
+          }
           const next = {
             ...draft,
             name: draft.name.trim(),
@@ -681,6 +707,8 @@ function SessionEditor({
             buyInCents: buy ?? -1,
             rebuysCents: rebuy || undefined,
             cashOutCents: cash ?? -1,
+            settlementHostName: settlementPlayers.length ? hostName : undefined,
+            settlementPlayers: settlementPlayers.length ? parsedPlayers : undefined,
             durationMinutes,
             handsPlayed,
             bigBlindCents,
@@ -753,7 +781,7 @@ function SessionEditor({
             </select>
           </label>
           <label className="field">
-            <span>Buy-in ({draft.currency})</span>
+            <span>Your buy-in ({draft.currency})</span>
             <input
               required
               inputMode="decimal"
@@ -762,7 +790,7 @@ function SessionEditor({
             />
           </label>
           <label className="field">
-            <span>Cash-out ({draft.currency})</span>
+            <span>Your cash-out ({draft.currency})</span>
             <input
               required
               inputMode="decimal"
@@ -776,7 +804,7 @@ function SessionEditor({
           </label>
           <div className="session-rebuys">
             <label className="field">
-              <span>Rebuys ({draft.currency}, optional)</span>
+              <span>Your rebuys ({draft.currency}, optional)</span>
               <input inputMode="decimal" value={rebuys} placeholder="0" onChange={(e) => setRebuys(e.target.value)} />
             </label>
             <button type="button" className="secondary-button" disabled={parseMoney(nextRebuy) === undefined}
@@ -808,6 +836,14 @@ function SessionEditor({
             {net === undefined ? "—" : journalMoney(draft.currency, net, true)}
           </strong>
         </div>
+        <SettlementEditor
+          host={draft.settlementHostName ?? ""}
+          onHost={(name) => setDraft({ ...draft, settlementHostName: name })}
+          players={settlementPlayers}
+          onPlayers={setSettlementPlayers}
+          currency={draft.currency}
+          settlement={settlement}
+        />
         <fieldset className="hand-link-picker">
           <legend>Link saved hands · {draft.handIDs.length} selected</legend>
           <p className="journal-help">
@@ -1261,6 +1297,10 @@ export function SavedHands({
                       {s.durationMinutes && <div><dt>Duration</dt><dd>{sessionDuration(s.durationMinutes)}</dd></div>}
                       {bbPerHour !== undefined && <div><dt>BB/hr</dt><dd>{bbFormat.format(bbPerHour)} BB/hr</dd></div>}
                     </dl>
+                    {!!s.settlementPlayers?.length && <details className="settlement-details">
+                      <summary>Group settlement · {s.settlementPlayers.length + 1} players</summary>
+                      <SettlementSummary settlement={sessionSettlement(s)} currency={s.currency} showPlayers />
+                    </details>}
                     <Focus hands={linked} onOpenDrills={onOpenDrills} />
                     <details className="linked-hand-details">
                       <summary>
@@ -1292,8 +1332,14 @@ export function SavedHands({
                       )}
                     </details>
                     <div className="session-actions">
-                      <button
+                      {!!s.settlementPlayers?.length && <button
                         className="primary-button"
+                        onClick={() => openSheet({ type: "settlement", id: s.id })}
+                      >
+                        <Share2 size={16} /> Night Settlement + Top Hand Recap
+                      </button>}
+                      <button
+                        className={s.settlementPlayers?.length ? "secondary-button" : "primary-button"}
                         onClick={() => openSheet({ type: "recap", id: s.id })}
                       >
                         <Share2 size={16} /> Share Result + Top Hand
@@ -1354,6 +1400,9 @@ export function SavedHands({
         <SessionRecapDialog key={selectedSession.id} session={selectedSession} hands={hands}
           onClose={closeSheet} onDrill={onDrillLeak} leakProgress={leakProgress} />
       )}
+      {sheet?.type === "settlement" && selectedSession?.settlementPlayers?.length ? (
+        <SettlementRecapDialog key={selectedSession.id} session={selectedSession} hands={hands} onClose={closeSheet} />
+      ) : null}
       {sheet?.type === "delete" && selectedSession && (
         <Modal title="Delete this session?" onClose={closeSheet}>
           <p className="muted">

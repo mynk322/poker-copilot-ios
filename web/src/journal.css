@@ -661,6 +661,47 @@
   flex: none;
   min-height: 44px;
 }
+.settlement-editor,
+.settlement-player {
+  min-width: 0;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  padding: clamp(10px, 3vw, 16px);
+  overflow-wrap: anywhere;
+}
+.settlement-editor { margin: 22px 0 0; }
+.settlement-editor > legend,
+.settlement-player > legend { padding: 0 6px; font-weight: 650; }
+.settlement-player { margin: 12px 0; }
+.settlement-add,
+.settlement-amounts {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 135px), 1fr));
+  align-items: end;
+  gap: 10px;
+}
+.settlement-add { margin: 12px 0; }
+.settlement-add-name { display: flex; align-items: end; flex-wrap: wrap; gap: 8px; }
+.settlement-add-name .field { flex: 1 1 100px; }
+.settlement-editor input,
+.settlement-editor select,
+.settlement-editor .field { min-width: 0; width: 100%; }
+.settlement-amounts .icon-button { justify-self: start; }
+.settlement-details { margin: 14px 0; overflow-wrap: anywhere; }
+.settlement-details > summary { cursor: pointer; font-weight: 650; }
+.settlement-summary { margin: 10px 0; }
+.settlement-summary p { margin: 6px 0; }
+.settlement-totals {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+  margin: 6px 0;
+}
+.settlement-totals dt { font-size: .8rem; color: var(--text-muted); }
+.settlement-totals dd { font-weight: 650; margin: 0; }
+.settlement-lines { padding-inline-start: 20px; margin: 6px 0 12px; }
+.settlement-top-hand { flex-wrap: wrap; text-align: left; }
+.settlement-copy { width: 100%; min-height: 120px; }
 .hand-link-picker {
   border: 1px solid var(--border);
   border-radius: 12px;

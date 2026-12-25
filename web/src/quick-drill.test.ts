@@ -14,6 +14,7 @@ import {
   readQuickDrillStats,
   recordQuickDrillSprint,
   scoreSprintHand,
+  sprintVerdict,
   streakMultiplier,
   summarizeSprint,
   writeQuickDrillStats,
@@ -84,6 +85,14 @@ test("targeted fallback decisions teach the intended Fold, Call, or Raise on eac
       }
     }
   }
+});
+
+test("the sprint verdict names the chosen action shown to the player", () => {
+  const [spot] = buildTargetedQuickDrillSprint({ title: "Raise", street: 0, advised: "Raise" }, 42);
+  const result = scoreSprintHand(spot.id, evaluateQuickDrillSpot(spot), "Raise", 0);
+  assert.equal(sprintVerdict(spot.table, result), "Optimal raise");
+  assert.equal(sprintVerdict(spot.table, { action: "Call", isOptimal: true }), "Optimal call");
+  assert.equal(sprintVerdict(spot.table, { action: "Fold", isOptimal: false }), "EV leak spotted");
 });
 
 test("streak multipliers scale 1x -> 2x -> 3x on consecutive optimal calls and reset on a miss", () => {
