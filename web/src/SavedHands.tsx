@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   ArrowRight,
   ArrowUpRight,
@@ -852,17 +852,17 @@ export function SavedHands({
   const [filter, setFilter] = useState(emptyFilter);
   const [showFilters, setShowFilters] = useState(false);
   const [sheet, setSheet] = useState<JournalSheet | null>(
-    () => history.state?.riverJournal || (initialOpenPack ? { type: "pack" } : null),
+    () => history.state?.riverJournal || null,
   );
   const [deleteError, setDeleteError] = useState("");
   const [exploring, setExploring] = useState<string | null>(null);
   const [replaying, setReplaying] = useState<string | null>(null);
   // Journal dialogs participate in Back/Forward just like the table editors.
-  const openSheet = (next: JournalSheet) => {
+  const openSheet = useCallback((next: JournalSheet) => {
     history.pushState({ riverJournal: next }, "");
     setSheet(next);
     setDeleteError("");
-  };
+  }, []);
   const closeSheet = () => {
     if (history.state?.riverJournal) history.back();
     else setSheet(null);
@@ -874,6 +874,9 @@ export function SavedHands({
       window.removeEventListener("popstate", pop);
     };
   }, []);
+  useEffect(() => {
+    if (initialOpenPack && !history.state?.riverJournal) openSheet({ type: "pack" });
+  }, [initialOpenPack, openSheet]);
   const tags = availableTags(hands);
   const filtered = hands.filter((h) => matchesHand(h, filter));
   const filterCount = [filter.tag, filter.position, filter.street].filter(
