@@ -57,8 +57,16 @@ extension TableState {
         }
         let heroSeat = Position.position(seatsAfterButton: table.seatsAfterButton(0) ?? 0, players: count)
 
+        let posted = heroSeat == .bigBlind ? bigBlind : heroSeat == .smallBlind || (count == 2 && heroSeat == .button) ? smallBlind : 0
+
         let hasRead = spot.opponentStyle != nil || spot.opponentPosition != nil
-        guard hasRead || table.activeOpponents == 1 else { return table }
+        guard hasRead || table.activeOpponents == 1 else {
+            // Nobody is named as the raiser, so their chips have to be counted in the pot here.
+            if spot.pot == nil && table.street == .preflop && table.toCall + posted > bigBlind {
+                table.pot = smallBlind + bigBlind + table.toCall + posted
+            }
+            return table
+        }
 
         let villain: Int
         if hasRead {
@@ -77,7 +85,6 @@ extension TableState {
         guard table.toCall > 0 else { return table }
         if table.street == .preflop {
             // A call above the big blind means they raised; anything less is left to the posted blinds.
-            let posted = heroSeat == .bigBlind ? bigBlind : heroSeat == .smallBlind || (count == 2 && heroSeat == .button) ? smallBlind : 0
             guard table.toCall + posted > bigBlind else { return table }
             table.players[villain].preflopAction = "raised"
             table.players[villain].committed = table.toCall + posted

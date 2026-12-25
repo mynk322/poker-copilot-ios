@@ -69,6 +69,12 @@ final class FoldEquityTests: XCTestCase {
         XCTAssertLessThan(ev(.callingStation), 0)
     }
 
+    func testUnattributedBetIsCountedOnce() {
+        var s = state()
+        s.opponents = [Opponent(stack: 200), Opponent(stack: 200)]
+        XCTAssertEqual(FoldEquity.spot(s, raiseTo: 26).opponentChips, 18 + 26)
+    }
+
     func testCallersContinueWithStrongerHands() throws {
         let s = state(.rock, hero: "QsJd")
         let ranges = [HandRange.any]

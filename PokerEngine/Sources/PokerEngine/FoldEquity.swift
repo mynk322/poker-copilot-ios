@@ -45,8 +45,12 @@ public enum FoldEquity {
         var opponentChips = 0.0
         var matchedTarget = s.heroCommitted
         var folds: [Double] = []
-        for opponent in s.opponents {
-            let committed = s.committed(of: opponent)
+        var commitments = s.opponents.map { s.committed(of: $0) }
+        // A postflop bet with no recorded bettor is already in the pot, so one opponent has it in.
+        if !s.board.isEmpty && s.toCall > 0 && !commitments.isEmpty && !commitments.contains(where: { $0 >= bet - gap }) {
+            commitments[0] = bet
+        }
+        for (opponent, committed) in zip(s.opponents, commitments) {
             let extra = max(0, target - committed)
             let matched = min(opponent.stack ?? extra, extra)
             opponentChips += matched

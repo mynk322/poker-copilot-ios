@@ -151,6 +151,10 @@ struct StateRegression {
         let open = try table.applying(QuickSpot.parse("7s2d", bigBlind: table.bigBlind))
         precondition(open.activeOpponents == 4 && !open.players[0].isInHand && open.toCall == 0 && open.pot == 0)
 
+        let unnamed = try table.applying(QuickSpot.parse("AsKd BB call 4", bigBlind: table.bigBlind))
+        precondition(unnamed.activeOpponents > 1 && unnamed.engineState?.pot == unnamed.smallBlind + 2 * unnamed.bigBlind + 4,
+                     "An unnamed raiser's chips are still in the pot")
+
         do {
             _ = try table.applying(QuickSpot.parse("AsKd BB vs BB nit"))
             preconditionFailure("Hero and villain cannot share a seat")
