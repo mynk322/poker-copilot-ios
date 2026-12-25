@@ -262,6 +262,11 @@ export function updateStartingStacks(seats: LiveSeat[], buyIn: number, editedSta
   });
 }
 
+/** Starting stacks for a preset. Mid-game stacks include winnings, so only hand-edited ones count. */
+export function presetStacks(seats: LiveSeat[], buyIn: number, editedStacks: ReadonlySet<string>, carry: boolean) {
+  return seats.map(seat => (!carry || editedStacks.has(seat.id) ? seat.stack : buyIn));
+}
+
 export function SetupWizard({
   live,
   mode,
@@ -329,7 +334,7 @@ export function SetupWizard({
       <div key={step} className={`wizard-step ${dir > 0 ? "fwd" : "back"}`}>
         {step === 0 && (
           <div className="wizard-body">
-            <SavedTables config={config} stacks={faux.map((s) => (editedStacks.current.has(s.id) ? s.stack : config.buyIn))} valid={valid} onLoad={applyPreset} />
+            <SavedTables config={config} stacks={presetStacks(faux, config.buyIn, editedStacks.current, carry)} valid={valid} onLoad={applyPreset} />
             <fieldset className="wfield">
               <legend>How many players, including you?</legend>
               <div className="pill-row">

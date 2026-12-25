@@ -2,7 +2,8 @@ import test, { beforeEach } from "node:test";
 import assert from "node:assert/strict";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
-import { net, newSeats, startHand, toTable, validLive } from "./live";
+import { presetStacks, updateStartingStacks } from "./LiveTable";
+import { addSeatBuyIn, net, newSeats, startHand, toTable, validLive } from "./live";
 import { REGULARS_KEY, TABLE_PRESETS_KEY, loadPreset, readPresets, readRegulars, regularPatch, removePreset, removeRegular, savePreset, saveRegular } from "./presets";
 import { SavedTables, SeatRegulars } from "./SavedTables";
 
@@ -77,6 +78,16 @@ test("loading a preset resets chips and buy-ins but keeps the people seated", ()
   const h = startHand(loaded.config, 3, [null, null], loaded.seats);
   assert.ok(validLive(h));
   assert.equal(net(h, 3), 120.5);
+});
+
+test("saved starting stacks include pre-deal rebuys but not mid-game winnings", () => {
+  const seats = newSeats(config);
+  seats[1] = addSeatBuyIn(seats[1], config.buyIn);
+  assert.deepEqual(presetStacks(seats, 200, new Set(), false), [200, 400, 200, 200, 200, 200]);
+  assert.deepEqual(presetStacks(updateStartingStacks(seats, 100, new Set()), 100, new Set(), false), [100, 300, 100, 100, 100, 100]);
+  seats[2] = { ...seats[2], stack: 350 };
+  seats[3] = { ...seats[3], stack: 75 };
+  assert.deepEqual(presetStacks(seats, 200, new Set([seats[3].id]), true), [200, 200, 200, 75, 200, 200]);
 });
 
 test("assigning a regular replaces the player but not the chips", () => {
