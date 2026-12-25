@@ -32,6 +32,12 @@ test("cards that only improve the board are not outs", () => {
   assert.deepEqual(names(cards.filter((x) => x.out)), ["Ac", "Ad", "As", "Kc", "Kh", "Ks"]);
 });
 
+test("a full house improving to quads is an out even as the board two-pairs", () => {
+  const { cards } = exact(["2h", "2d"], ["2s", "Ks", "Kd", "7c"], "AA");
+  const quads = cards.find((x) => x.card === "2c")!;
+  assert.deepEqual([quads.out, quads.kind], [true, "clean"]);
+});
+
 test("turn heatmap marks the cards that flip a favourite behind", () => {
   const { result, cards } = exact(["As", "Ad"], ["Ks", "9h", "4c", "2d"], "KQs");
   assert.equal(cards.length, 46);

@@ -11,7 +11,7 @@ export interface Runout {
   card: Card;
   /** Hero's equity if this card comes next; undefined until the engine has it. */
   equity?: number;
-  /** The card lifts Hero's hand category by more than it lifts the board's. */
+  /** The card lifts Hero's hand category by more than the board's, or to winning quads or better. */
   out: boolean;
   /** Outs only: clean wins at least half the time, dirty improves but still trails. */
   kind?: "clean" | "dirty";
@@ -20,6 +20,7 @@ export interface Runout {
   flips: boolean;
 }
 
+const QUADS = 7;
 const category = (cards: Card[]) => Math.floor(evaluate(cards.map(encode)) / 15 ** 5);
 
 export function runouts(hero: Card[], board: Card[], result: Pick<Analysis, "equity" | "breakdown"> | null): Runout[] {
@@ -31,7 +32,9 @@ export function runouts(hero: Card[], board: Card[], result: Pick<Analysis, "equ
     .filter((card) => !known.has(card))
     .map((card) => {
       const made = category([...hero, ...board, card]);
-      const out = made > category([...hero, ...board]) && made - category([...board, card]) > lift;
+      const shared = category([...board, card]);
+      // Quads can rise in step with the board (full house to quads as the board two-pairs).
+      const out = made > category([...hero, ...board]) && (made - shared > lift || (made >= QUADS && made > shared));
       const equity = next.get(card);
       if (!result || equity === undefined) return { card, out, tone: "neutral", flips: false };
       const ahead = result.equity >= 0.5;
