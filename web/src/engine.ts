@@ -38,10 +38,10 @@ export interface Breakdown {
   tie: number;
   lose: number;
   categories: number[]; // share of finishes by hero hand category (HAND_NAMES order)
-  next: { card: Card; equity: number }[]; // equity if this card comes next (flop/turn)
+  next: { card: Card; equity: number; win: number; tie: number }[]; // equity, win and tie shares if this card comes next (flop/turn)
 }
 const CARD_NAMES = Array.from({ length: 52 }, (_, i) => `${"23456789TJQKA"[i >> 2]}${"shcd"[i % 4]}`);
-type Tally = { eq: number; win: number; tie: number; n: number; cats: number[]; next: Map<number, { eq: number; n: number }> };
+type Tally = { eq: number; win: number; tie: number; n: number; cats: number[]; next: Map<number, { eq: number; win: number; tie: number; n: number }> };
 const tally = (): Tally => ({ eq: 0, win: 0, tie: 0, n: 0, cats: Array(9).fill(0), next: new Map() });
 function record(t: Tally, weight: number, share: number, heroScore: number, nextCard?: number) {
   t.n += weight;
@@ -50,8 +50,10 @@ function record(t: Tally, weight: number, share: number, heroScore: number, next
   else if (share > 0) t.tie += weight;
   t.cats[Math.floor(heroScore / 15 ** 5)] += weight;
   if (nextCard !== undefined) {
-    const x = t.next.get(nextCard) ?? { eq: 0, n: 0 };
+    const x = t.next.get(nextCard) ?? { eq: 0, win: 0, tie: 0, n: 0 };
     x.eq += weight * share;
+    if (share === 1) x.win += weight;
+    else if (share > 0) x.tie += weight;
     x.n += weight;
     t.next.set(nextCard, x);
   }
@@ -88,7 +90,7 @@ function enumerate2(hero: number[], board: number[], A: { a: number; b: number; 
     t.win += win;
     t.tie += tie;
     t.cats[Math.floor(mine / 15 ** 5)] += n;
-    if (r.length) t.next.set(r[0], { eq, n });
+    if (r.length) t.next.set(r[0], { eq, win, tie, n });
   }
   return t;
 }
@@ -275,7 +277,7 @@ export function analyze(
       tie: ties / completed,
       lose: Math.max(0, 1 - (wins + ties) / completed),
       categories: t.cats.map((x) => x / (t.n || 1)),
-      next: [...t.next].map(([c, x]) => ({ card: CARD_NAMES[c], equity: x.eq / (x.n || 1) })).sort((x, y) => y.equity - x.equity),
+      next: [...t.next].map(([c, x]) => ({ card: CARD_NAMES[c], equity: x.eq / (x.n || 1), win: x.win / (x.n || 1), tie: x.tie / (x.n || 1) })).sort((x, y) => y.equity - x.equity),
     },
     hand: handName(
       [...table.hero, ...table.board.slice(0, BOARD_COUNT[table.street])].filter((c): c is Card => !!c),

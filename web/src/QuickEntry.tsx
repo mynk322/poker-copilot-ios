@@ -55,6 +55,7 @@ export function QuickEntry({ table, onApply, onClose }: {
           : !parsed.ok ? <p className="quick-spot-error">{parsed.error}</p>
             : <>
                 <ul aria-label="Parsed spot">{parsed.summary.map(part => <li key={part}>{part}</li>)}</ul>
+                {parsed.potNote && <p className="pot-clamp-note">{parsed.potNote}</p>}
                 {parsed.table.street === 3 && parsed.table.toCall > 0 &&
                   <p className="help-text">Add the bettor’s range in Betting context for river advice.</p>}
               </>}
