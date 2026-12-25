@@ -2,9 +2,9 @@ import { useEffect, useState } from "react";
 import { ChevronRight, Eye, LoaderCircle } from "lucide-react";
 import { Term } from "./glossary";
 import type { Analysis } from "./engine";
-import { heroSeat, toTable } from "./live";
+import { heroSeat } from "./live";
 import type { LiveHand } from "./live";
-import { SWING, describeOdds, describeRunout, hitChance, percent, runouts } from "./outs";
+import { SWING, allInTable, describeOdds, describeRunout, hitChance, percent, runouts } from "./outs";
 import type { Runout } from "./outs";
 import { RANKS, SUITS, SYMBOLS, cardName } from "./types";
 import type { Card } from "./types";
@@ -12,7 +12,7 @@ import type { Card } from "./types";
 const face = (card: Card) => `${card[0] === "T" ? "10" : card[0]}${SYMBOLS[card[1]]}`;
 
 /** The advisor gives no advice once Hero is all-in, but the runout still has odds. */
-function useAllInEquity(h: LiveHand, needed: boolean) {
+function useAllInEquity(h: LiveHand, needed: boolean, assume: boolean) {
   const [state, setState] = useState<{ result: Analysis | null; refining: boolean; error: string }>({ result: null, refining: false, error: "" });
   useEffect(() => {
     setState({ result: null, refining: false, error: "" });
@@ -20,10 +20,9 @@ function useAllInEquity(h: LiveHand, needed: boolean) {
     const worker = new Worker(new URL("./analysis.worker.ts", import.meta.url), { type: "module" });
     worker.onmessage = ({ data }) => setState({ result: data.result ?? null, refining: !data.final, error: data.error ?? "" });
     worker.onerror = () => setState({ result: null, refining: false, error: "Analysis is unavailable." });
-    // Hero's stack doesn't change who wins; a non-zero one gets past the betting-decision guard.
-    worker.postMessage({ id: 0, table: { ...toTable(h), stack: h.config.bigBlind }, precise: true, raiseAllowed: false });
+    worker.postMessage({ id: 0, table: allInTable(h, assume), precise: true, raiseAllowed: false, assumeTendencyRange: assume });
     return () => worker.terminate();
-  }, [h, needed]);
+  }, [h, needed, assume]);
   return state;
 }
 
@@ -40,12 +39,14 @@ export function OutsDrawer({ h, result: advised, loading, refining: advisedRefin
   const [open, setOpen] = useState(false);
   const [picked, setPicked] = useState<Card | null>(null);
   const allIn = h.seats[heroSeat].stack === 0;
-  const own = useAllInEquity(h, open && allIn);
+  const [assumed, setAssumed] = useState(false);
+  const own = useAllInEquity(h, open && allIn, assumed);
   const result = allIn ? own.result : loading ? null : advised;
   const error = allIn ? own.error : advisedError;
   const refining = allIn ? own.refining : advisedRefining;
   const hero = h.hero as Card[];
   const board = h.board.slice(0, h.street === 1 ? 3 : 4) as Card[];
+  const assumeRange = allIn ? (!assumed && /explicit ranges/i.test(error) ? () => setAssumed(true) : null) : onAssume;
   const flop = h.street === 1;
   const nextName = flop ? "turn" : "river";
 
@@ -75,6 +76,7 @@ export function OutsDrawer({ h, result: advised, loading, refining: advisedRefin
             <>
               <b>{describeOdds(result.win, result.tie).replace(/^./, (c) => c.toUpperCase())}</b> now ·{" "}
               {result.breakdown.method === "exact" ? "exact count" : refining ? "quick estimate, refining…" : "simulated estimate (too many hands to count)"}
+              {allIn && assumed && " · assumes a typical re-raising range"}
             </>
           ) : error ? (
             <>Win chances unavailable. {error}</>
@@ -82,8 +84,8 @@ export function OutsDrawer({ h, result: advised, loading, refining: advisedRefin
             <><LoaderCircle className="spin" size={14} /> Counting runouts…</>
           )}
         </p>
-        {!result && error && onAssume && !allIn && (
-          <button type="button" className="secondary-button" onClick={onAssume}>
+        {!result && error && assumeRange && (
+          <button type="button" className="secondary-button" onClick={assumeRange}>
             Estimate anyway with a typical range
           </button>
         )}

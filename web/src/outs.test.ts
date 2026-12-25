@@ -2,7 +2,8 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { potClampNote, updateQuickAmounts } from "./betting";
 import { analyze } from "./engine";
-import { describeRunout, hitChance, runouts } from "./outs";
+import { allInTable, describeRunout, hitChance, runouts } from "./outs";
+import { act, deal, newSeats, startHand } from "./live";
 import { parseQuickHand } from "./quick-entry";
 import { exampleTable, newPlayer } from "./types";
 
@@ -70,6 +71,18 @@ test("partial ties are reported apart from wins", () => {
   const brick = cards.find((x) => x.card === "4h")!;
   assert.ok(brick.tie! > 0 && brick.tie! < 1);
   assert.match(describeRunout(brick), /^you win [\d.]+% · split [\d.]+%/);
+});
+
+test("after calling an all-in four-bet the runout is counted with an assumed range", () => {
+  const config = { players: 2, smallBlind: 1, bigBlind: 2, buyIn: 200, currency: "USD" };
+  let h = startHand(config, 1, ["Ah", "5h"], newSeats(config));
+  for (const [kind, to] of [["raise", 6], ["raise", 20], ["raise", 200], ["call", 0]] as const) h = act(h, kind, to);
+  h = deal(h, ["Kh", "9h", "2c"]);
+  assert.equal(h.seats[0].stack, 0);
+  assert.throws(() => analyze(allInTable(h, false), 200, Math.random, true, false), /explicit ranges/);
+  const result = analyze(allInTable(h, true), 200, Math.random, true, false, true);
+  assert.equal(result.breakdown.next.length, 47);
+  assert.ok(runouts(["Ah", "5h"], ["Kh", "9h", "2c"], result).every((x) => x.equity !== undefined));
 });
 
 test("without engine results outs are listed but not classified", () => {

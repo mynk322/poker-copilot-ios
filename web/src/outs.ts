@@ -1,5 +1,7 @@
 import type { Analysis } from "./engine";
 import { encode, evaluate } from "./evaluator";
+import { toTable, withAssumedRanges } from "./live";
+import type { LiveHand } from "./live";
 import { RANKS, SUITS } from "./types";
 import type { Card } from "./types";
 
@@ -67,4 +69,10 @@ export function describeRunout(x: Runout) {
   if (x.out) parts.push(x.kind ? `${x.kind} out` : "out");
   if (x.flips) parts.push(x.tone === "best" ? "puts you ahead" : "flips you behind");
   return parts.join(" · ");
+}
+
+/** The table to analyse once Hero is all-in. A stack doesn't change who wins; a non-zero one gets past the betting-decision guard. */
+export function allInTable(h: LiveHand, assume: boolean) {
+  const table = { ...toTable(h), stack: h.config.bigBlind };
+  return assume ? withAssumedRanges(table) : table;
 }
