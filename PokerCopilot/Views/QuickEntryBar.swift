@@ -54,6 +54,9 @@ struct QuickEntryBar: View {
                 .font(.system(size: 14, weight: .semibold)).foregroundStyle(Palette.ink)
             Text("Pot \(table.money(game?.pot ?? table.pot)) · To call \(table.money(game?.toCall ?? table.toCall)) · Stack \(table.money(table.heroStack))")
             Text(opponents.count == 1 ? "vs \(opponents[0].name) · \(opponents[0].style.rawValue)" : "vs \(opponents.count) opponents")
+            if opponents.count > 1, let bettor = opponents.first(where: { $0.committed != nil }) {
+                Text("No “vs” given, so \(bettor.name) is taken to have bet.")
+            }
             Button {
                 store.apply(table)
                 text = ""

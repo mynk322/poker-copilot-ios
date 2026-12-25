@@ -152,8 +152,15 @@ struct StateRegression {
         precondition(open.activeOpponents == 4 && !open.players[0].isInHand && open.toCall == 0 && open.pot == 0)
 
         let unnamed = try table.applying(QuickSpot.parse("AsKd BB call 4", bigBlind: table.bigBlind))
-        precondition(unnamed.activeOpponents > 1 && unnamed.engineState?.pot == unnamed.smallBlind + 2 * unnamed.bigBlind + 4,
-                     "An unnamed raiser's chips are still in the pot")
+        let big = unnamed.bigBlind, small = unnamed.smallBlind
+        func recordedRaiser(_ table: TableState) -> Opponent? { table.engineState?.opponents.first { $0.preflopAction == .raised } }
+        precondition(unnamed.activeOpponents > 1 && recordedRaiser(unnamed)?.position == .smallBlind, "An unnamed raise is still recorded")
+        precondition(unnamed.engineState?.pot == big + (big + 4), "The raising blind's post is counted once")
+        let onButton = try table.applying(QuickSpot.parse("AsKd BTN call 6", bigBlind: big))
+        precondition(recordedRaiser(onButton)?.position == .bigBlind && onButton.engineState?.pot == small + 6)
+        let flop = try table.applying(QuickSpot.parse("AsKd BTN flop Kc8c8h pot 24 call 8", bigBlind: big))
+        precondition(flop.activeOpponents > 1 && flop.players.filter { $0.committed == 8 && $0.streetAction == "bet" }.count == 1)
+        precondition(flop.engineState?.pot == 24)
 
         do {
             _ = try table.applying(QuickSpot.parse("AsKd BB vs BB nit"))

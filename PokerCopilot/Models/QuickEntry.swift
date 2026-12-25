@@ -56,26 +56,30 @@ extension TableState {
 
         let posted = heroSeat == .bigBlind ? bigBlind : heroSeat == .smallBlind || (count == 2 && heroSeat == .button) ? smallBlind : 0
 
-        let hasRead = spot.opponentStyle != nil || spot.opponentPosition != nil
-        guard hasRead || table.activeOpponents == 1 else {
-            // Nobody is named as the raiser, so their chips have to be counted in the pot here.
-            if spot.pot == nil && table.street == .preflop && table.toCall + posted > bigBlind {
-                table.pot = smallBlind + bigBlind + table.toCall + posted
+        func player(at position: Position) -> Int? {
+            table.players.indices.first { index in
+                table.players[index].isInHand
+                    && table.seatsAfterButton(index + 1).map { Position.position(seatsAfterButton: $0, players: count) } == position
             }
-            return table
         }
-
+        let hasRead = spot.opponentStyle != nil || spot.opponentPosition != nil
         let villain: Int
         if hasRead {
             let wanted = try spot.opponentPosition.map(seat) ?? (heroSeat == .bigBlind ? .button : .bigBlind)
             guard wanted != heroSeat else { throw QuickEntryError.sameSeat }
-            villain = table.players.indices.first { index in
-                table.seatsAfterButton(index + 1).map { Position.position(seatsAfterButton: $0, players: count) } == wanted
-            } ?? table.players.indices.first(where: { table.players[$0].isInHand })!
+            villain = player(at: wanted) ?? table.players.indices.first(where: { table.players[$0].isInHand })!
             for index in table.players.indices { table.players[index].isInHand = index == villain }
             if let style = spot.opponentStyle { table.players[villain].style = PlayerStyle(style) }
-        } else {
+        } else if table.activeOpponents == 1 {
             villain = table.players.indices.first(where: { table.players[$0].isInHand })!
+        } else if table.toCall > 0 {
+            // Someone made this bet, so it goes on a blind (the other one when hero has the big blind) or, after
+            // the flop, the button. A blind's post is part of their raise, so the pot never counts it twice.
+            let wanted = heroSeat != .bigBlind ? .bigBlind
+                : table.street != .preflop ? .button : try seat(.smallBlind)
+            villain = player(at: wanted) ?? table.players.indices.first(where: { table.players[$0].isInHand })!
+        } else {
+            return table
         }
 
         if spot.opponentChecked { table.players[villain].streetAction = "checked" }
