@@ -74,6 +74,7 @@ struct TableView: View {
                             Image(systemName: "slider.horizontal.3").font(.system(size: 18)).frame(width: 46, height: 46).background(.white, in: Circle()).overlay(Circle().stroke(Palette.line, lineWidth: 1))
                         }.accessibilityLabel("Table setup")
                     }
+                    QuickEntryBar()
                     VStack(spacing: 8) {
                         HStack(spacing: 4) {
                             ForEach(Street.allCases) { street in

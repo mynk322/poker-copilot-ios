@@ -36,8 +36,8 @@ struct LeakDrillSpot: Identifiable, Sendable {
     }
 
     func evaluate() throws -> TrainerEvaluation {
-        let advice = try Advisor.recommend(state, options: EquityOptions(maxExactTrials: 50_000, iterations: 12_000,
-                                                                         seed: spot.seed, parallel: false))
+        let options = EquityOptions(maxExactTrials: 50_000, iterations: 12_000, seed: spot.seed, parallel: false)
+        let advice = try Advisor.recommend(state, options: options)
         let equity = advice.equity.equity
         let unmatched = state.opponents.count == 1 ? state.toCall - callCost : 0
         let pot = max(0, state.pot - unmatched) / state.bigBlind
@@ -45,19 +45,12 @@ struct LeakDrillSpot: Identifiable, Sendable {
             TrainerEV(action: .call, value: equity * pot - (1 - equity) * callCost / state.bigBlind)
         ]
         if isAvailable(.fold) { values.insert(TrainerEV(action: .fold, value: 0), at: 0) }
+        var foldEquity: Double?
         if isAvailable(.raise) {
-            let target = spot.raiseTo
-            var opponentExtra = 0.0
-            var matchedTarget = state.heroCommitted
-            for opponent in state.opponents {
-                let committed = state.committedForDrill(opponent)
-                let extra = max(0, target - committed)
-                let matched = min(opponent.stack ?? extra, extra)
-                opponentExtra += matched / state.bigBlind
-                matchedTarget = max(matchedTarget, min(target, committed + matched))
-            }
-            let cost = (matchedTarget - state.heroCommitted) / state.bigBlind
-            values.append(TrainerEV(action: .raise, value: equity * (pot + opponentExtra) - (1 - equity) * cost))
+            let raise = FoldEquity.spot(state, raiseTo: spot.raiseTo)
+            let called = try FoldEquity.equityWhenCalled(state, spot: raise, ranges: advice.opponentRanges, equity: equity, options: options)
+            values.append(TrainerEV(action: .raise, value: raise.ev(equityWhenCalled: called) / state.bigBlind))
+            if !state.board.isEmpty { foldEquity = raise.foldEquity }
         }
         guard equity.isFinite, values.allSatisfy({ $0.value.isFinite }) else { throw AdvisorError.invalidAmounts }
         let best = values.max(by: { $0.value < $1.value })!.action
@@ -67,9 +60,11 @@ struct LeakDrillSpot: Identifiable, Sendable {
         case .fold: explanation = "Your estimated \(share) equity is too low for the price of continuing. Folding avoids investing more."
         case .call where callCost == 0: explanation = "Checking realizes your estimated \(share) equity without putting in more chips."
         case .call: explanation = "At \(share) estimated equity, calling gives you a better return than the other available choices."
+        case .raise where (foldEquity ?? 0) > 0: explanation = "With \(share) estimated equity and about a \((foldEquity ?? 0).formatted(.percent.precision(.fractionLength(0)))) chance they fold, putting in more at this size has the highest estimated return."
         case .raise: explanation = "With \(share) estimated equity, putting in more at this size has the highest estimated return if called."
         }
-        return TrainerEvaluation(values: values, equity: equity, hand: advice.hand.summary, explanation: explanation)
+        return TrainerEvaluation(values: values, equity: equity, hand: advice.hand.summary, explanation: explanation,
+                                 foldEquity: foldEquity)
     }
 
     private func bigBlinds(_ chips: Double) -> String { "\(TrainerSpot.bb(chips / state.bigBlind)) BB" }
@@ -146,18 +141,6 @@ private extension GameState {
             bigBlind > 0 && heroStack > 0 && pot > 0 &&
             amounts.allSatisfy { $0.isFinite && $0 >= 0 && ($0 / bigBlind).isFinite } &&
             (toCall > 0 || canRaise)
-    }
-
-    func committedForDrill(_ opponent: Opponent) -> Double {
-        if opponent.committed > 0 { return opponent.committed }
-        if board.isEmpty {
-            switch opponent.preflopAction {
-            case .raised, .threeBet, .called: return currentBet
-            case .limped: return bigBlind
-            case .unknown: break
-            }
-        }
-        return [.bet, .raised, .called].contains(opponent.streetAction) ? currentBet : 0
     }
 }
 

@@ -261,6 +261,11 @@ final class TableStore: ObservableObject {
         }
         clearEarlierStreets()
     }
+    /// Replaces the table with a different hand, so the previous hand's earlier streets no longer apply.
+    func apply(_ draft: TableState) {
+        table = draft
+        clearEarlierStreets()
+    }
     func restoreHand(_ hand: SavedHand) {
         table = hand.table
         earlierStreets = hand.earlierStreets

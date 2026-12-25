@@ -18,6 +18,8 @@ struct TrainerEvaluation: Codable, Sendable {
     let equity: Double
     let hand: String
     let explanation: String
+    /// Chance every opponent folds to the raise; nil preflop or when no raise is offered.
+    var foldEquity: Double? = nil
     var best: TrainerAction { values.max(by: { $0.value < $1.value })!.action }
     func value(for action: TrainerAction) -> Double { values.first { $0.action == action }!.value }
     // Near-equal estimates are not meaningful mistakes in a sampled equity model.
@@ -127,16 +129,18 @@ struct TrainerSpot: Sendable {
     /// This drill compares a deliberately transparent showdown model, not the advisor's strategy heuristic.
     /// EVs are net of chips invested from this decision onward; existing investments are sunk costs.
     func evaluate() throws -> TrainerEvaluation {
-        let advice = try Advisor.recommend(state, options: EquityOptions(maxExactTrials: 50_000, iterations: 12_000, seed: seed, parallel: false))
-        return evaluation(equity: advice.equity.equity, hand: advice.hand.summary)
+        let options = EquityOptions(maxExactTrials: 50_000, iterations: 12_000, seed: seed, parallel: false)
+        let advice = try Advisor.recommend(state, options: options)
+        let called = try FoldEquity.equityWhenCalled(state, spot: FoldEquity.spot(state, raiseTo: raiseTo), ranges: advice.opponentRanges,
+                                                     equity: advice.equity.equity, options: options)
+        return evaluation(equity: advice.equity.equity, hand: advice.hand.summary, equityWhenCalled: called)
     }
 
-    func evaluation(equity: Double, hand: String) -> TrainerEvaluation {
+    func evaluation(equity: Double, hand: String, equityWhenCalled: Double? = nil) -> TrainerEvaluation {
         let s = state.normalized
-        let cost = raiseTo - s.heroCommitted
-        let opponentExtra = raiseTo - s.opponents[0].committed
+        let raise = FoldEquity.spot(state, raiseTo: raiseTo)
         let callEV = equity * s.pot - (1 - equity) * s.toCall
-        let raiseEV = equity * (s.pot + opponentExtra) - (1 - equity) * cost
+        let raiseEV = raise.ev(equityWhenCalled: equityWhenCalled ?? equity)
         let values = [TrainerEV(action: .fold, value: 0), TrainerEV(action: .call, value: callEV), TrainerEV(action: .raise, value: raiseEV)]
         let best = values.max(by: { $0.value < $1.value })!.action
         let odds = Int((s.toCall / (s.pot + s.toCall) * 100).rounded())
@@ -145,9 +149,11 @@ struct TrainerSpot: Sendable {
         switch best {
         case .fold: reason = "Calling needs about \(odds)% equity, but your estimated share is \(share)%. Folding keeps the chips you would otherwise lose."
         case .call: reason = "Your estimated \(share)% equity clears the \(odds)% needed to call. Putting in more with a raise earns less in this model, so take the better price."
+        case .raise where raise.foldEquity > 0: reason = "Raising to \(Self.bb(raiseTo)) BB has the highest estimated return of these three choices, counting about a \(Int((raise.foldEquity * 100).rounded()))% chance they fold."
         case .raise: reason = "Your estimated \(share)% equity makes extra chips valuable when called. Raising to \(Self.bb(raiseTo)) BB has the highest estimated return of these three choices."
         }
-        return TrainerEvaluation(values: values, equity: equity, hand: hand, explanation: reason)
+        return TrainerEvaluation(values: values, equity: equity, hand: hand, explanation: reason,
+                                 foldEquity: state.board.isEmpty ? nil : raise.foldEquity)
     }
 
     static func bb(_ value: Double) -> String { String(format: "%g", value) }

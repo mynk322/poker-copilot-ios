@@ -17,9 +17,11 @@ struct TrainerRegression {
         let state = GameState(hero: HoleCards("AsJs")!, board: Card.parseList("Ks7s2d")!, heroPosition: .button,
             opponents: [Opponent(stack: 100, committed: 4)], pot: 20, toCall: 4, heroStack: 100, bigBlind: 1)
         let spot = TrainerSpot(title: "Test", state: state, seed: 42)
-        let call = spot.evaluation(equity: 0.3, hand: "Flush draw")
+        let call = spot.evaluation(equity: 0.3, hand: "Flush draw", equityWhenCalled: 0.2)
         precondition(abs(call.value(for: .call) - 3.2) < 1e-9)
-        precondition(abs(call.value(for: .raise) - 0.8) < 1e-9)
+        let folds = FoldEquity.spot(state, raiseTo: spot.raiseTo).foldEquity
+        precondition(folds > 0 && call.foldEquity == folds)
+        precondition(abs(call.value(for: .raise) - (folds * 20 + (1 - folds) * -2.8)) < 1e-9)
         precondition(call.best == .call && call.accepts(.call) && !call.accepts(.fold))
         precondition(spot.evaluation(equity: 0.05, hand: "No pair").best == .fold)
         precondition(spot.evaluation(equity: 0.8, hand: "Strong hand").best == .raise)
