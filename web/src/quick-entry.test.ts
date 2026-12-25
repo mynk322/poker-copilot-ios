@@ -65,6 +65,20 @@ test("quick entry supports every position and configured tendency", () => {
   assert.equal(spot("AsKd vs rec").table.players.find(p => p.active)?.style, "Recreational");
 });
 
+test("heads-up small blind is the button without adding a seat", () => {
+  const base = exampleTable();
+  base.players = base.players.slice(0, 1);
+  base.dealer = 1;
+  for (const label of ["SB", "small blind"]) {
+    const { table } = spot(`AsKd ${label}, pot 3, call 1`, base);
+    assert.equal(table.players.length, 1);
+    assert.equal(table.dealer, 0);
+    assert.equal(seatPosition(table), "BTN");
+    assert.equal(table.committed, table.smallBlind);
+    assert.equal(table.toCall, 1);
+  }
+});
+
 test("opponent count is independent of seat count and the base is not modified", () => {
   const base = exampleTable();
   base.currency = "CHIPS";

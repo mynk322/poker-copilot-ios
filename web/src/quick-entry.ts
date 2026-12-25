@@ -103,9 +103,10 @@ export function parseQuickHand(input: string, base?: TableState): QuickHand {
   const count = opponentCount ?? 1;
   while (table.players.length < count) table.players.push(newPlayer(table.players.length + 1));
   if (position) {
+    const target = position === "SB" && table.players.length === 1 ? "BTN" : position;
     for (;;) {
       const dealer = Array.from({ length: table.players.length + 1 }, (_, i) => i)
-        .find(i => seatPosition({ ...table, dealer: i }) === position);
+        .find(i => seatPosition({ ...table, dealer: i }) === target);
       if (dealer !== undefined) {
         table.dealer = dealer;
         break;
