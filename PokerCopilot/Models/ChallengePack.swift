@@ -40,7 +40,7 @@ enum ChallengePack {
             let cards = table.board.prefix(table.street.cardCount).compactMap { $0?.id }
             var spot = table.hero.compactMap { $0?.id }.sorted() + cards.prefix(3).sorted() + cards.dropFirst(3)
             spot += [table.pot, table.toCall, table.heroStack, table.smallBlind, table.bigBlind].map { String($0) }
-            spot += [String(table.players.count), String(table.dealerSeat), table.street.title, table.currency,
+            spot += [String(table.participatingSeats.count), String(table.seatsAfterButton(0) ?? 0), table.street.title, table.currency,
                      table.heroCommitted.map { String($0) } ?? ""]
             if seen.insert(spot).inserted { picks.append(hand) }
         }

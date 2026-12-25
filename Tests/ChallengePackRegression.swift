@@ -8,6 +8,7 @@ struct ChallengePackRegression {
         compactBounds()
         toughestSpots()
         allInCall()
+        bustedSeats()
         print("Challenge pack regressions passed: 3-hand encoding, future-card exclusion, compact URL bounds, toughest spots")
     }
 
@@ -128,6 +129,19 @@ struct ChallengePackRegression {
             let q = query(short.challengeURL!)
             precondition(q["actual"] == "raise" && q["actualAmt"] == "210.0", "A raising all-in is shared as the street total")
         }
+    }
+
+    static func bustedSeats() {
+        var spot = hand(.preflop, pot: 3)
+        for index in [1, 2] {
+            spot.table.players[index].stack = 0
+            spot.table.players[index].isInHand = false
+        }
+        spot.table.players[3].style = .nit
+        let q = query(spot.challengeURL!)
+        precondition(q["players"] == "4" && q["dealer"] == "2", "Busted seats take no position")
+        let opponents = try! JSONSerialization.jsonObject(with: Data(q["opponents"]!.utf8)) as! [[String: Any]]
+        precondition(opponents.map { $0["style"] as! String } == ["Unknown", "Tight", "Unknown"])
     }
 
     static func toughestSpots() {

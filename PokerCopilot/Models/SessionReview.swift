@@ -151,7 +151,10 @@ extension SavedHand {
             var streetAction: String?
             var committed: Double?
         }
-        let opponents = table.players.map { player in
+        // Busted seats are not dealt in, so they must not take a position or a blind.
+        let seats = table.participatingSeats
+        let opponents = seats.dropFirst().map { seat in
+            let player = table.players[seat - 1]
             let style: String
             switch player.style {
             case .unknown, .maniac: style = "Unknown"
@@ -169,10 +172,10 @@ extension SavedHand {
             .init(name: "hero", value: table.hero.compactMap { $0?.id }.joined()),
             .init(name: "board", value: table.board.prefix(table.street.cardCount).compactMap { $0?.id }.joined()),
             .init(name: "pot", value: String(table.pot)), .init(name: "call", value: String(table.toCall)),
-            .init(name: "stack", value: String(table.heroStack)), .init(name: "players", value: String(table.players.count + 1)),
+            .init(name: "stack", value: String(table.heroStack)), .init(name: "players", value: String(seats.count)),
             .init(name: "street", value: table.street.title.lowercased()),
             .init(name: "sb", value: String(table.smallBlind)), .init(name: "bb", value: String(table.bigBlind)),
-            .init(name: "currency", value: table.currency), .init(name: "dealer", value: String(table.dealerSeat)),
+            .init(name: "currency", value: table.currency), .init(name: "dealer", value: String(seats.firstIndex(of: table.effectiveDealerSeat) ?? 0)),
             .init(name: "aggressor", value: String(table.heroWasPreflopAggressor ?? false)),
             .init(name: "opponents", value: json)
         ]
