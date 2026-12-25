@@ -99,18 +99,22 @@ public enum PreflopChart {
         }
 
         /// All amounts are BB. Blinds posted by folded players remain in the pot.
-        public func state(for hand: HandClass) -> GameState {
+        public func state(for hand: HandClass, style: PlayerStyle = .unknown) -> GameState {
             let committed: Double = position == .bigBlind ? 1 : (position == .smallBlind || table == .headsUp ? 0.5 : 0)
             let opponents: [Opponent]
             let pot: Double
             let toCall: Double
             if let opener {
-                opponents = [Opponent(position: opener, preflopAction: .raised, stack: 97.5, committed: 2.5)]
+                opponents = [Opponent(profile: PlayerProfile(style: style), position: opener, preflopAction: .raised,
+                                      stack: 97.5, committed: 2.5)]
                 pot = table == .headsUp ? 3.5 : 4 // 2.5 BB open + both posted blinds
                 toCall = 2.5 - committed
             } else {
                 let blinds: [Position] = position == .smallBlind || table == .headsUp ? [.bigBlind] : [.smallBlind, .bigBlind]
-                opponents = blinds.map { Opponent(position: $0, stack: $0 == .bigBlind ? 99 : 99.5, committed: $0 == .bigBlind ? 1 : 0.5) }
+                opponents = blinds.map {
+                    Opponent(profile: PlayerProfile(style: style), position: $0, stack: $0 == .bigBlind ? 99 : 99.5,
+                             committed: $0 == .bigBlind ? 1 : 0.5)
+                }
                 pot = 1.5
                 toCall = 1 - committed
             }
@@ -136,10 +140,11 @@ public enum PreflopChart {
     /// Seeded Monte Carlo, with no nested parallelism: stable charts and bounded background work.
     public static let equityOptions = EquityOptions(maxExactTrials: 0, iterations: 10_000, seed: 0xC0AC4, parallel: false)
 
-    public static func entries(for configuration: Configuration) throws -> [Entry] {
+    /// Plays against opponents of `style`; `.unknown` is the baseline every shift is measured from.
+    public static func entries(for configuration: Configuration, style: PlayerStyle = .unknown) throws -> [Entry] {
         try HandClass.all.map { hand in
             try Task.checkCancellation()
-            if configuration.scenario == .openRaise {
+            if configuration.scenario == .openRaise && style == .unknown {
                 let cutoff = configuration.position.openRaiseCutoff(headsUpButton: configuration.table == .headsUp)
                 let raises = hand.preflopPlayability <= cutoff
                 return Entry(hand: hand, play: raises ? .raise : .fold,
@@ -147,12 +152,45 @@ public enum PreflopChart {
                              reasons: [raises ? "\(hand) is in your opening range from \(configuration.position.phrase)."
                                        : "\(hand) is outside your opening range from \(configuration.position.phrase)."])
             }
-            let state = configuration.state(for: hand)
-            let advice = try Advisor.recommend(state, options: equityOptions)
-            // These fixed deep-stack spots cannot produce check/bet/all-in decisions.
-            let play: Play = advice.action == .raise ? .raise : (advice.action == .call ? .call : .fold)
-            let amount = play == .raise ? advice.raiseTo : (play == .call ? state.toCall : nil)
-            return Entry(hand: hand, play: play, amount: amount, reasons: advice.reasons)
+            // Opening decisions don't use equity, so one sample is enough there.
+            return try entry(hand, state: configuration.state(for: hand, style: style),
+                             usesEquity: configuration.scenario == .facingOpen)
         }
+    }
+
+    /// Plays for every hand in an actual preflop spot (its seat, action, sizes and stacks), with amounts in BB.
+    /// `style` replaces every opponent's read; nil keeps the reads in `state`. A check is a `.call` of 0.
+    public static func entries(at state: GameState, style: PlayerStyle? = nil) throws -> [Entry] {
+        var spot = state
+        spot.board = []
+        spot.deadCards = []
+        if let style {
+            for index in spot.opponents.indices { spot.opponents[index].profile = PlayerProfile(style: style) }
+        }
+        let unraised = !spot.opponents.contains { $0.preflopAction == .raised || $0.preflopAction == .threeBet }
+        return try HandClass.all.map { hand in
+            try Task.checkCancellation()
+            spot.hero = hand.combos[0]
+            return try entry(hand, state: spot, usesEquity: !unraised)
+        }
+    }
+
+    private static func entry(_ hand: HandClass, state: GameState, usesEquity: Bool) throws -> Entry {
+        let options = usesEquity ? equityOptions : EquityOptions(maxExactTrials: 0, iterations: 1, seed: 0xC0AC4, parallel: false)
+        let advice = try Advisor.recommend(state, options: options)
+        let toCall = state.normalized.toCall
+        let play: Play
+        switch advice.action {
+        case .fold: play = .fold
+        case .check, .call: play = .call
+        case .bet, .raise: play = .raise
+        case .allIn: play = advice.amount > toCall ? .raise : .call
+        }
+        let total = advice.raiseTo ?? state.normalized.heroCommitted + advice.amount
+        let amount = play == .raise ? total : (play == .call ? advice.amount : nil)
+        var reasons = advice.reasons
+        if !usesEquity { reasons.removeAll { $0.hasPrefix("Equity ") } }
+        if let note = advice.exploitativeNote { reasons.append(note) }
+        return Entry(hand: hand, play: play, amount: amount.map { $0 / state.bigBlind }, reasons: reasons)
     }
 }

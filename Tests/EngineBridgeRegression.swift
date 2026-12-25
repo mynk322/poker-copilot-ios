@@ -120,6 +120,7 @@ struct EngineBridgeRegression {
         try verifyFoldedInvestment()
         try verifyUntaggedBlindWager()
         try await verifyHeroStack()
+        try verifyRangeLoading()
         print("What-if passed: opponent isolation, sizing, normalized baseline, reproducible EV, validation, and reset")
     }
 
@@ -215,6 +216,39 @@ struct EngineBridgeRegression {
         scenario = WhatIfScenario(original: shortBlind.game, foldedInvestment: shortBlind.foldedInvestment)
         scenario.toCall = "0"
         precondition((try? scenario.game()) == nil, "Do not erase a short posted blind")
+    }
+
+    private static func verifyRangeLoading() throws {
+        var table = TableState()
+        precondition(table.preflopSpot == nil, "The range is only live preflop")
+        let kings = HandClass("KK")!
+        let chips = table.bigBlind
+        for size in PreflopChart.TableSize.allCases {
+            for scenario in PreflopChart.Scenario.allCases {
+                for seat in PreflopChart.Configuration.availableSeats(table: size, scenario: scenario) {
+                    let chart = PreflopChart.Configuration(table: size, seat: seat, scenario: scenario)
+                    let loaded = table.loading(kings, from: chart, style: .maniac)
+                    let game = loaded.engineState!
+                    let study = chart.state(for: kings, style: .maniac)
+                    precondition(game.hero.handClass == kings && game.heroPosition.postflopOrder == study.heroPosition.postflopOrder, "\(chart)")
+                    precondition(game.pot == study.pot * chips && game.toCall == study.toCall * chips, "\(chart)")
+                    precondition(game.heroStack == study.heroStack * chips && game.opponents.count == study.opponents.count, "\(chart)")
+                    precondition(game.opponents.allSatisfy { $0.profile.style == .maniac }, "\(chart)")
+                    precondition(loaded.studyConfiguration == chart, "\(chart) became \(loaded.studyConfiguration)")
+                    precondition(loaded.smallBlind == table.smallBlind && loaded.currency == table.currency && !loaded.isExample)
+                }
+            }
+        }
+        table = table.loading(kings, from: .init(seat: .bigBlind, scenario: .facingOpen), style: .nit)
+        let spot = table.preflopSpot!
+        let aces = table.loading(HandClass("AA")!, style: nil)
+        precondition(aces.engineState!.hero.handClass == HandClass("AA")! && aces.players == table.players)
+        precondition(aces.pot == table.pot && aces.toCall == table.toCall && aces.dealerSeat == table.dealerSeat)
+        precondition(aces.preflopSpot == spot, "Holding other cards must not change the live range")
+        let read = table.loading(kings, style: .lag)
+        precondition(read.engineState!.opponents.allSatisfy { $0.profile.style == .looseAggressive })
+        table.hero = [nil, nil]
+        precondition(table.preflopSpot == spot, "The live range needs no hole cards")
     }
 
     private static func verifyHeroStack() async throws {

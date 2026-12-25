@@ -47,7 +47,7 @@ public enum ExperienceLevel: String, CaseIterable, Codable, Sendable, Identifiab
 }
 
 /// Tendencies used to estimate a player's range.
-public struct PlayerProfile: Codable, Sendable, Equatable {
+public struct PlayerProfile: Codable, Sendable, Hashable {
     public var style: PlayerStyle
     /// Share of hands voluntarily played preflop.
     public var vpip: Double

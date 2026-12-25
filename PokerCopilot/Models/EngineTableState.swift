@@ -45,7 +45,7 @@ extension TableState {
     }
 }
 
-private extension PlayerStyle {
+extension PlayerStyle {
     var engineStyle: PokerEngine.PlayerStyle {
         switch self {
         case .unknown: .unknown
@@ -55,5 +55,87 @@ private extension PlayerStyle {
         case .callingStation: .callingStation
         case .maniac: .maniac
         }
+    }
+}
+
+extension TableState {
+    /// The preflop decision on the table, whatever hand is held; nil on later streets or without opponents.
+    var preflopSpot: GameState? {
+        guard street == .preflop else { return nil }
+        var table = self
+        table.hero = [PlayingCard(rank: "A", suit: "s"), PlayingCard(rank: "K", suit: "s")]
+        table.board = Array(repeating: nil, count: 5)
+        return table.engineState
+    }
+
+    /// The closest study chart to the hero's seat and the preflop action recorded so far.
+    var studyConfiguration: PreflopChart.Configuration {
+        let count = participatingSeats.count
+        let size: PreflopChart.TableSize = count <= 2 ? .headsUp : count <= 6 ? .sixMax : .nineMax
+        let seat: PreflopChart.Seat
+        switch Position.position(seatsAfterButton: seatsAfterButton(0) ?? 0, players: count) {
+        case .utg, .utg1, .utg2: seat = .utg
+        case .lojack: seat = size == .sixMax ? .utg : .hijack
+        case .hijack: seat = .hijack
+        case .cutoff: seat = .cutoff
+        case .button: seat = .button
+        case .smallBlind: seat = .smallBlind
+        case .bigBlind: seat = .bigBlind
+        }
+        let raised = players.contains { $0.isInHand && ["raised", "threeBet"].contains($0.preflopAction) }
+        return .init(table: size, seat: seat, scenario: raised ? .facingOpen : .openRaise)
+    }
+
+    /// The live preflop spot with a new hand in it; a chosen read is applied to everyone still in.
+    func loading(_ hand: HandClass, style: PlayerStyle?) -> TableState {
+        var table = self
+        table.setHero(hand)
+        if let style {
+            for index in table.players.indices where table.players[index].isInHand { table.players[index].style = style }
+        }
+        return table
+    }
+
+    /// A study chart's 100 BB spot set up on the table with `hand`, keeping stakes, currency and names.
+    func loading(_ hand: HandClass, from chart: PreflopChart.Configuration, style: PlayerStyle) -> TableState {
+        var table = self
+        table.setPlayerCount(chart.table.rawValue)
+        table.resetHand()
+        table.setHero(hand)
+        let count = chart.table.rawValue
+        let offset = (0..<count).first { Position.position(seatsAfterButton: $0, players: count) == chart.position }!
+        for index in table.players.indices {
+            table.players[index].stack = 100 * bigBlind
+            table.players[index].isInHand = true
+        }
+        table.dealerSeat = (count - offset) % count
+        func blind(_ position: Position) -> Double {
+            position == .bigBlind ? bigBlind : position == .smallBlind || (count == 2 && position == .button) ? smallBlind : 0
+        }
+        let opponents = chart.state(for: hand).opponents
+        var pot = blind(chart.position)
+        for index in table.players.indices {
+            let position = Position.position(seatsAfterButton: table.seatsAfterButton(index + 1)!, players: count)
+            let opens = position == chart.opener
+            let committed = opens ? 2.5 * bigBlind : blind(position)
+            pot += committed
+            table.players[index].isInHand = opponents.contains { $0.position == position }
+            table.players[index].stack -= committed
+            table.players[index].committed = committed > 0 ? committed : nil
+            table.players[index].preflopAction = opens ? "raised" : nil
+            if table.players[index].isInHand { table.players[index].style = style }
+        }
+        let committed = blind(chart.position)
+        table.heroCommitted = committed > 0 ? committed : nil
+        table.heroStack = 100 * bigBlind - committed
+        table.toCall = (chart.opener == nil ? bigBlind : 2.5 * bigBlind) - committed
+        table.pot = pot
+        return table
+    }
+
+    private mutating func setHero(_ hand: HandClass) {
+        hero = hand.combos[0].cards.map { PlayingCard(rank: $0.rank.symbol, suit: $0.suit.letter) }
+        board = Array(repeating: nil, count: 5)
+        isExample = false
     }
 }
