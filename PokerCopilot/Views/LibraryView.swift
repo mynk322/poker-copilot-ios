@@ -6,6 +6,7 @@ struct LibraryView: View {
     @State private var newSession: PokerSession?
     @State private var filter = SavedHandFilter()
     @State private var showingFilters = false
+    @State private var buildingPack = false
     var body: some View {
         NavigationStack {
             VStack(spacing: 0) {
@@ -28,6 +29,9 @@ struct LibraryView: View {
                 }
                 .sheet(item: $newSession) { SessionEditorView(session: $0) }
                 .sheet(isPresented: $showingFilters) { SavedHandFiltersView(filter: $filter, hands: store.saved) }
+                .sheet(isPresented: $buildingPack) {
+                    ChallengePackPicker(hands: filter.isActive ? store.saved.filter(filter.predicate()) : store.saved)
+                }
         }
     }
 
@@ -65,6 +69,21 @@ struct LibraryView: View {
                     PerformanceBreakdownCard(hands: filteredHands, sessions: store.sessions, isFiltered: filter.isActive)
                         .listRowInsets(EdgeInsets(top: 8, leading: 0, bottom: 12, trailing: 0))
                 }.listRowBackground(Color.clear).listRowSeparator(.hidden)
+                let playable = filteredHands.filter(\.canChallenge).count
+                if playable > 0 {
+                    Section("Beat My Pack · challenge a friend") {
+                        if playable < ChallengePack.limit {
+                            Text("A pack needs \(ChallengePack.limit) playable hands. \(filter.isActive ? "Your filters match" : "You have") \(playable).")
+                                .font(.subheadline).foregroundStyle(Palette.muted)
+                        } else {
+                            ToughestPackLink(hands: filteredHands)
+                            Button { buildingPack = true } label: {
+                                Label("Choose 3 hands", systemImage: "checklist")
+                                    .frame(maxWidth: .infinity, minHeight: 36, alignment: .leading)
+                            }.font(.subheadline.weight(.semibold)).buttonStyle(.bordered).tint(Palette.green)
+                        }
+                    }.listRowBackground(Color.white)
+                }
                 Section {
                     if store.saved.isEmpty {
                         ContentUnavailableView("Worth another look", systemImage: "bookmark", description: Text("Save a hand from your table, then add tags and record your play."))

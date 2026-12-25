@@ -244,6 +244,7 @@ struct SessionDetailView: View {
                         PrimaryButton(title: "Share recap", icon: "square.and.arrow.up") {
                             sharing = .make(session: session, hands: hands)
                         }
+                        ToughestPackLink(hands: hands)
                         VStack(alignment: .leading, spacing: 12) {
                             Label("TOP STUDY FOCUS", systemImage: "sparkle").font(.system(size: 10, weight: .bold)).tracking(1.5).foregroundStyle(Palette.gold)
                             Text(takeaway.title).font(.system(size: 28, design: .serif))

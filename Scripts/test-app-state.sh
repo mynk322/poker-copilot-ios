@@ -19,3 +19,5 @@ swiftc -parse-as-library -I "$test_dir" -L "$test_dir" -lPokerEngine PokerCopilo
 DYLD_LIBRARY_PATH="$test_dir" "$test_dir/replay-tests"
 swiftc -parse-as-library -I "$test_dir" -L "$test_dir" -lPokerEngine PokerCopilot/Models/*.swift Tests/TablePresetsRegression.swift -o "$test_dir/preset-tests"
 DYLD_LIBRARY_PATH="$test_dir" "$test_dir/preset-tests"
+swiftc -parse-as-library -I "$test_dir" -L "$test_dir" -lPokerEngine PokerCopilot/Models/*.swift Tests/ChallengePackRegression.swift -o "$test_dir/pack-tests"
+DYLD_LIBRARY_PATH="$test_dir" "$test_dir/pack-tests"

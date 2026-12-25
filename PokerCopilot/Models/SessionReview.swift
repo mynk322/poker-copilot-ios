@@ -115,9 +115,30 @@ extension SavedHand {
     var replayURL: URL? { spotURL() }
 
     var challengeURL: URL? {
-        guard let game = table.engineState, game.heroStack > 0, game.pot >= game.toCall,
-              Set(game.hero.cards + game.board).count == game.board.count + 2 else { return nil }
-        return decisionSnapshot.spotURL(challenge: true)
+        canChallenge ? decisionSnapshot.spotURL(challenge: true) : nil
+    }
+
+    var canChallenge: Bool {
+        guard table.hasCompleteCards, !table.needsPot,
+              let game = table.engineState, game.heroStack > 0, game.pot >= game.toCall else { return false }
+        return Set(game.hero.cards + game.board).count == game.board.count + 2
+    }
+
+    /// The recorded play as challenge links encode it: bets and all-ins are raises, unless the all-in only calls.
+    var sharedPlay: (action: ReviewAction, amount: Double?)? {
+        guard let actualAction else { return nil }
+        var action = actualAction == .bet || actualAction == .allIn ? ReviewAction.raise : actualAction
+        var amount = actualAmount.flatMap { action.hasAmount && $0.isFinite && $0 >= 0 ? $0 : nil }
+        if actualAction == .allIn, let game = table.engineState {
+            let calls = game.heroStack <= game.toCall
+            if calls { action = .call }
+            // The recorded all-in may be the chips added or the street total.
+            let total = game.heroCommitted + game.heroStack
+            if let entered = amount, [game.heroStack, total].contains(where: { abs(entered - $0) < 1e-6 }) {
+                amount = calls ? game.heroStack : total
+            }
+        }
+        return (action, amount)
     }
 
     private func spotURL(challenge: Bool = false) -> URL? {
@@ -130,7 +151,10 @@ extension SavedHand {
             var streetAction: String?
             var committed: Double?
         }
-        let opponents = table.players.map { player in
+        // Busted seats are not dealt in, so they must not take a position or a blind.
+        let seats = table.participatingSeats
+        let opponents = seats.dropFirst().map { seat in
+            let player = table.players[seat - 1]
             let style: String
             switch player.style {
             case .unknown, .maniac: style = "Unknown"
@@ -148,21 +172,22 @@ extension SavedHand {
             .init(name: "hero", value: table.hero.compactMap { $0?.id }.joined()),
             .init(name: "board", value: table.board.prefix(table.street.cardCount).compactMap { $0?.id }.joined()),
             .init(name: "pot", value: String(table.pot)), .init(name: "call", value: String(table.toCall)),
-            .init(name: "stack", value: String(table.heroStack)), .init(name: "players", value: String(table.players.count + 1)),
+            .init(name: "stack", value: String(table.heroStack)), .init(name: "players", value: String(seats.count)),
             .init(name: "street", value: table.street.title.lowercased()),
             .init(name: "sb", value: String(table.smallBlind)), .init(name: "bb", value: String(table.bigBlind)),
-            .init(name: "currency", value: table.currency), .init(name: "dealer", value: String(table.dealerSeat)),
+            .init(name: "currency", value: table.currency), .init(name: "dealer", value: String(seats.firstIndex(of: table.effectiveDealerSeat) ?? 0)),
             .init(name: "aggressor", value: String(table.heroWasPreflopAggressor ?? false)),
             .init(name: "opponents", value: json)
         ]
         if let committed = table.heroCommitted { components.queryItems?.append(.init(name: "committed", value: String(committed))) }
+        // The web app's default minimum raise can exceed the native one.
+        if let game = table.engineState { components.queryItems?.append(.init(name: "minRaise", value: String(game.minimumRaiseTo))) }
         if challenge {
             components.queryItems?.append(.init(name: "challenge", value: "1"))
-            if let actualAction {
-                let action = actualAction == .bet || actualAction == .allIn ? ReviewAction.raise : actualAction
-                components.queryItems?.append(.init(name: "actual", value: action.rawValue))
-                if action.hasAmount, let actualAmount, actualAmount.isFinite, actualAmount >= 0 {
-                    components.queryItems?.append(.init(name: "actualAmt", value: String(actualAmount)))
+            if let play = sharedPlay {
+                components.queryItems?.append(.init(name: "actual", value: play.action.rawValue))
+                if let amount = play.amount {
+                    components.queryItems?.append(.init(name: "actualAmt", value: String(amount)))
                 }
             }
         }

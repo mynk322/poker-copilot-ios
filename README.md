@@ -61,6 +61,8 @@ In **Saved hands**, switch to **Sessions** or tap **+** to log a session: date, 
 
 From a hand review, **Share this hand** opens the iOS share sheet in one tap with a high-resolution ivory/emerald/gold “What would you do?” card and a browser replay link. The link includes the visible cards, decision amounts, blinds, seats, opponent reads, and street context using query parameters. It omits future board cards, player names, local IDs, session results, and actual-play notes. Hand shares, Hand Replayer spots, and playable Session Recap Card links all open `https://river.mynk322.in/`. Sharing does not publish the app or upload the journal.
 
+**Beat My Pack** shares exactly three saved hands in one `https://river.mynk322.in/?pack=1` link: pick them in **Saved hands**, or use **Share Top 3 Toughest Spots** there or in a session recap. On iPhone, toughest means tagged Mistake or played against River’s advice first, then spots facing a bet, then the biggest pots in big blinds. The link holds three `s` values, each the query of a single-spot challenge link (`web/src/pack.ts`). Future cards, names, notes and tags are never included.
+
 Photo and camera recognition run on-device. Every result opens a review screen with duplicate-safe manual corrections before changing the hand. Uncertain cards are not auto-filled, and visible-person estimates are separate from the actual player count. Glare, occlusion, and nonstandard decks can reduce accuracy; real-photo validation is tracked in `CardVision/README.md`. Camera capture needs a physical iPhone and permission.
 
 Use as a study tool and only where permitted. No strategy guarantees a result, and side pots or multiway all-ins require separate analysis.
