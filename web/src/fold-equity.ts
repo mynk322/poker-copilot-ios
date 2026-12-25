@@ -26,12 +26,8 @@ function raiseScenario(table: TableState, raiseTotal: number) {
   const foldEquity = active.some(({ player }) => player.stack === 0) ? 0
     : clamp(active.reduce((chance, { player }) =>
         chance * clamp(streetBaseline[table.street] * sizingFactor * styleFactor[player.style], 0.02, 0.72), 1), 0.02, 0.72);
-  // Use one covering caller in the continue branch, not an assumed multiway side pot.
-  const caller = active.reduce<{ committed: number; stack: number } | null>((best, seat) =>
-    !best || seat.committed + seat.player.stack > best.committed + best.stack ||
-    (seat.committed + seat.player.stack === best.committed + best.stack && seat.committed > best.committed)
-      ? { committed: seat.committed, stack: seat.player.stack } : best, null);
-  const villainCall = caller ? clamp(effectiveTotal - caller.committed, 0, caller.stack) : 0;
+  const villainCall = active.reduce((sum, seat) =>
+    sum + clamp(effectiveTotal - seat.committed, 0, seat.player.stack), 0);
   return { pot: table.pot, foldEquity, raiseCost, villainCall };
 }
 
@@ -40,7 +36,7 @@ export function estimateFoldEquity(table: TableState, raiseTotal: number) {
   return raiseScenario(table, raiseTotal)?.foldEquity ?? 0;
 }
 
-/** Net EV from this decision, with one covering caller and no future betting. */
+/** Net EV from this decision, with all active opponents calling or all folding. */
 export function postflopRaiseEV(table: TableState, equity: number, raiseTotal: number) {
   const scenario = raiseScenario(table, raiseTotal);
   if (!scenario) return 0;

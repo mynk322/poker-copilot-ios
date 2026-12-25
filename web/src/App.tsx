@@ -1170,7 +1170,7 @@ export default function App() {
               The price to call is your extra call ÷ (contestable pot + call), after capping your all-in and removing uncalled chips. You need at least this much equity to break even at showdown. The showdown call estimate (Call EV) is equity × (contestable pot + call) − call. It assumes no further betting or rake; it is not your real profit from a call on earlier streets.
             </p>
             <p>
-              Postflop raise EV blends winning the pot now with a showdown against one covering caller. Estimated folds depend on the street, raise size and active opponents’ tendencies. The estimate discounts equity slightly when called and assumes no further betting.
+              Postflop raise EV blends winning the pot now if everyone folds with a showdown if all active opponents continue. Estimated folds depend on the street, raise size and active opponents’ tendencies. The estimate discounts equity slightly when called and assumes no further betting.
             </p>
             <p>
               GTO means game-theory optimal: a balanced strategy designed not to be exploited. River is not a GTO solver. Bet and raise sizes use a value-oriented heuristic with legal minimums and effective stacks.

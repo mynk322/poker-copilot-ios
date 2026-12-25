@@ -60,6 +60,17 @@ test("raise EV blends the fold payoff with capped net called EV from the decisio
   assert.ok(postflopRaiseEV(spot("Nit"), 0, 40) > postflopRaiseEV(spot("Calling Station"), 0, 40));
 });
 
+test("raise EV includes both callers on a guaranteed three-way split board", () => {
+  const parsed = parseQuickHand("AsKd BTN, river TcJcQcKcAc, pot 40, call 10, stack 100, 3-way, vs calling station");
+  if (!parsed.ok) assert.fail(parsed.error);
+  const [bettor, other] = parsed.table.players.filter(p => p.active);
+  bettor.range = "QsQh";
+  other.range = "2s2h";
+  const result = analyze(parsed.table, undefined, undefined, true);
+  assert.equal(result.equity, 1 / 3);
+  assert.ok(result.raiseEV! > 0);
+});
+
 test("analysis reports a sized raise estimate without changing pot odds, including when calling is better", () => {
   const table = spot("Nit", 3);
   table.players.find(p => p.active)!.range = "KsKh";
