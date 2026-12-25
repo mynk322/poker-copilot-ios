@@ -151,6 +151,7 @@ button:not(:disabled):active { transform: scale(0.97); }
 .lseat-tag.t-win { background: var(--gold); color: #1d2b22; }
 .lbet {
   position: absolute; transform: translate(-50%, -50%); z-index: 1;
+  left: var(--bet-x); top: var(--bet-y);
   padding: 4px 11px 4px 6px; border-radius: 999px; display: inline-flex; align-items: center; gap: 6px;
   background: #0f3328d0; color: #fff4d6; font-size: 15px; font-weight: 650;
   animation: chip var(--mid) var(--ease-spring) backwards;
@@ -424,7 +425,7 @@ button:not(:disabled):active { transform: scale(0.97); }
   .seats-9 .hero-mini { left: 50%; top: 81.5%; }
   .seats-9 .hero-mini .playing-card, .seats-9 .hero-mini .card-back { width: 34px; height: 46px; }
   .seats-9:has(> .hero-mini) .lseat.hero { margin-top: 22px; }
-  .seats-9:has(> .hero-mini) .lseat.hero + .lbet { margin-top: -24px; }
+  .seats-9:has(> .hero-mini) .lseat.hero + .lbet { left: calc(50% + 80px); top: calc(100% + 8px); }
   .lbet { font-size: 13px; padding: 2px 8px 2px 4px; gap: 4px; }
   .hero-cards .playing-card, .card-back { width: 64px; height: 90px; }
   .hero-cards .card-corner { font-size: 30px; }
