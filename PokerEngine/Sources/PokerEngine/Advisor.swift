@@ -306,9 +306,12 @@ public enum Advisor {
         var result = context.finish(decision)
         if street != .preflop && [.bet, .raise, .allIn].contains(result.action) && result.amount > state.toCall {
             let spot = FoldEquity.spot(state, raiseTo: state.heroCommitted + result.amount)
-            let called = try FoldEquity.equityWhenCalled(state, spot: spot, ranges: ranges, equity: equity.equity, options: options)
-            result.foldEquity = spot.foldEquity
-            result.raiseEV = spot.ev(equityWhenCalled: called)
+            // Narrow calling ranges can need the same cards; the advice then stands without a raise EV.
+            do {
+                let called = try FoldEquity.equityWhenCalled(state, spot: spot, ranges: ranges, equity: equity.equity, options: options)
+                result.foldEquity = spot.foldEquity
+                result.raiseEV = spot.ev(equityWhenCalled: called)
+            } catch is EquityError {}
         }
         return result
     }

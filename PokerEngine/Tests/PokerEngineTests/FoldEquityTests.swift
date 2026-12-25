@@ -97,6 +97,23 @@ final class FoldEquityTests: XCTestCase {
         }
     }
 
+    func testRecommendationSurvivesCallingRangesThatCannotBothBeDealt() throws {
+        var station = PlayerProfile(style: .rock)
+        station.threeBet = 6.6 / 1326 // AA and a sliver of KK, which folds
+        var aces = station
+        aces.threeBet = 6.0 / 1326
+        let s = GameState(hero: HoleCards("7s7h")!, board: Card.parseList("Ac7c7d")!, heroPosition: .button,
+                          opponents: [Opponent(profile: station, preflopAction: .threeBet, stack: 500),
+                                      Opponent(profile: aces, preflopAction: .threeBet, stack: 500)],
+                          pot: 100, toCall: 0, heroStack: 500, bigBlind: 2)
+        let advice = try Advisor.recommend(s)
+        XCTAssertTrue([.bet, .allIn].contains(advice.action), "\(advice.action)")
+        XCTAssertThrowsError(try FoldEquity.equityWhenCalled(s, spot: FoldEquity.spot(s, raiseTo: advice.amount),
+                                                             ranges: advice.opponentRanges, equity: 1))
+        XCTAssertNil(advice.raiseEV)
+        XCTAssertNil(advice.foldEquity)
+    }
+
     func testCallersContinueWithStrongerHands() throws {
         let s = state(.rock, hero: "QsJd")
         let ranges = [HandRange.any]

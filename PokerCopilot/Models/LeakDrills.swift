@@ -48,7 +48,10 @@ struct LeakDrillSpot: Identifiable, Sendable {
         var foldEquity: Double?
         if isAvailable(.raise) {
             let raise = FoldEquity.spot(state, raiseTo: spot.raiseTo)
-            let called = try FoldEquity.equityWhenCalled(state, spot: raise, ranges: advice.opponentRanges, equity: equity, options: options)
+            var called = equity
+            do {
+                called = try FoldEquity.equityWhenCalled(state, spot: raise, ranges: advice.opponentRanges, equity: equity, options: options)
+            } catch is EquityError {}
             values.append(TrainerEV(action: .raise, value: raise.ev(equityWhenCalled: called) / state.bigBlind))
             if !state.board.isEmpty { foldEquity = raise.foldEquity }
         }
