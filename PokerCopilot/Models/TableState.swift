@@ -62,6 +62,7 @@ struct TablePlayer: Codable, Identifiable, Hashable {
     var streetAction: String? = nil
     var committed: Double? = nil
     var note: String? = nil
+    var regularID: UUID? = nil
 }
 
 enum Street: Int, Codable, CaseIterable, Identifiable {
@@ -151,6 +152,30 @@ struct TableState: Codable, Hashable {
         players = Array(players.prefix(opponents))
         dealerSeat = min(dealerSeat, opponents)
     }
+
+    mutating func resetHand() {
+        hero = [nil, nil]
+        board = Array(repeating: nil, count: 5)
+        street = .preflop
+        pot = 0
+        toCall = 0
+        heroCommitted = nil
+        heroWasPreflopAggressor = nil
+        isExample = false
+        for index in players.indices {
+            players[index].isInHand = players[index].stack > 0
+            players[index].preflopAction = nil
+            players[index].streetAction = nil
+            players[index].committed = nil
+        }
+        dealerSeat = effectiveDealerSeat
+    }
+
+    mutating func syncRegular(_ regular: RegularPlayer) {
+        for index in players.indices where players[index].regularID == regular.id {
+            regular.assign(to: &players[index])
+        }
+    }
 }
 
 struct SavedHand: Codable, Identifiable {
@@ -202,6 +227,8 @@ final class TableStore: ObservableObject {
     }
     @Published var saved: [SavedHand] { didSet { persist(saved, key: "river.hands.v1") } }
     @Published var sessions: [PokerSession] { didSet { persist(sessions, key: "river.sessions.v1") } }
+    @Published private(set) var regulars: [RegularPlayer] { didSet { persist(regulars, key: "river.regulars.v1") } }
+    @Published private(set) var tablePresets: [TablePreset] { didSet { persist(tablePresets, key: "river.tablePresets.v1") } }
     private let defaults: UserDefaults
     private var earlierStreets: [TableState]
 
@@ -211,6 +238,8 @@ final class TableStore: ObservableObject {
         table = defaults.data(forKey: "river.table.v1").flatMap { try? JSONDecoder().decode(TableState.self, from: $0) } ?? TableState()
         saved = defaults.data(forKey: "river.hands.v1").flatMap { try? JSONDecoder().decode([SavedHand].self, from: $0) } ?? []
         sessions = defaults.data(forKey: "river.sessions.v1").flatMap { try? JSONDecoder().decode([PokerSession].self, from: $0) } ?? []
+        regulars = defaults.data(forKey: "river.regulars.v1").flatMap { try? JSONDecoder().decode([RegularPlayer].self, from: $0) } ?? []
+        tablePresets = defaults.data(forKey: "river.tablePresets.v1").flatMap { try? JSONDecoder().decode([TablePreset].self, from: $0) } ?? []
     }
     private func persist(_ value: some Encodable, key: String) {
         if let data = try? JSONEncoder().encode(value) { defaults.set(data, forKey: key) }
@@ -242,29 +271,90 @@ final class TableStore: ObservableObject {
     func setBoard(_ cards: [PlayingCard?]) { updateTable { $0.setBoard(cards) } }
     func setPlayerCount(_ total: Int) { updateTable { $0.setPlayerCount(total) } }
     func newHand() {
-        updateTable { table in
-            table.hero = [nil, nil]
-            table.board = Array(repeating: nil, count: 5)
-            table.street = .preflop
-            table.pot = 0
-            table.toCall = 0
-            table.heroCommitted = nil
-            table.heroWasPreflopAggressor = nil
-            table.isExample = false
-            for index in table.players.indices {
-                table.players[index].isInHand = table.players[index].stack > 0
-                table.players[index].preflopAction = nil
-                table.players[index].streetAction = nil
-                table.players[index].committed = nil
-            }
-            table.dealerSeat = table.effectiveDealerSeat
-        }
+        updateTable { $0.resetHand() }
         clearEarlierStreets()
     }
     /// Replaces the table with a different hand, so the previous hand's earlier streets no longer apply.
     func apply(_ draft: TableState) {
         table = draft
         clearEarlierStreets()
+    }
+    func upsertRegular(_ regular: RegularPlayer) {
+        guard !regular.name.isEmpty else { return }
+        guard let index = regulars.firstIndex(where: { $0.id == regular.id }) else {
+            regulars.append(regular)
+            return
+        }
+        regulars[index] = regular
+        updateTable { $0.syncRegular(regular) }
+    }
+    func deleteRegular(id: UUID) { regulars.removeAll { $0.id == id } }
+    func assignRegular(_ regular: RegularPlayer, toSeat index: Int) {
+        guard table.players.indices.contains(index), !regular.name.isEmpty else { return }
+        updateTable {
+            regular.assign(to: &$0.players[index])
+            $0.isExample = false
+        }
+    }
+    func regularID(for player: TablePlayer) -> UUID? {
+        let name = player.name.trimmingCharacters(in: .whitespacesAndNewlines)
+        return regulars.first { $0.id == player.regularID && $0.name == name }?.id
+    }
+    func savePlayer(_ player: TablePlayer, toSeat index: Int) {
+        guard table.players.indices.contains(index) else { return }
+        var player = player
+        player.name = player.name.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !player.name.isEmpty else { return }
+        let note = player.note?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+        player.note = note.isEmpty ? nil : note
+        let existing = table.players[index]
+        let existingName = existing.name.trimmingCharacters(in: .whitespacesAndNewlines)
+        player.regularID = regularID(for: player) ?? (player.name == existingName ? existing.regularID : nil)
+        updateTable {
+            $0.players[index] = player
+            $0.isExample = false
+        }
+    }
+    func saveTablePreset(name: String, from table: TableState, defaultStack: Double? = nil) {
+        let seats = table.players.enumerated().compactMap { index, player -> PresetSeatAssignment? in
+            guard let regularID = player.regularID else { return nil }
+            return PresetSeatAssignment(seatIndex: index, regularID: regularID, name: player.name, style: player.style, note: player.note)
+        }
+        upsertTablePreset(TablePreset(
+            name: name, smallBlind: table.smallBlind, bigBlind: table.bigBlind, currency: table.currency,
+            playerCount: table.players.count + 1, defaultStack: defaultStack ?? table.heroStack, seatedRegulars: seats
+        ))
+    }
+    func upsertTablePreset(_ preset: TablePreset) {
+        guard preset.isValid else { return }
+        if let index = tablePresets.firstIndex(where: { $0.id == preset.id }) { tablePresets[index] = preset }
+        else { tablePresets.append(preset) }
+    }
+    func deleteTablePreset(id: UUID) { tablePresets.removeAll { $0.id == id } }
+    func tableApplyingPreset(_ preset: TablePreset, to source: TableState) -> TableState {
+        guard preset.isValid else { return source }
+        var draft = source
+        draft.smallBlind = preset.smallBlind
+        draft.bigBlind = preset.bigBlind
+        draft.currency = preset.currency
+        draft.heroStack = preset.defaultStack
+        draft.setPlayerCount(preset.playerCount)
+        for index in draft.players.indices {
+            draft.players[index] = TablePlayer(id: draft.players[index].id, name: "Player \(index + 1)", stack: preset.defaultStack)
+        }
+        draft.resetHand()
+        for seat in preset.seatedRegulars where draft.players.indices.contains(seat.seatIndex) {
+            seat.assign(to: &draft.players[seat.seatIndex], regulars: regulars)
+        }
+        return draft
+    }
+    func applyTablePreset(_ preset: TablePreset) {
+        guard preset.isValid else { return }
+        saveTableSetup(tableApplyingPreset(preset, to: table), startsNewHand: true)
+    }
+    func saveTableSetup(_ draft: TableState, startsNewHand: Bool) {
+        updateTable { $0 = draft }
+        if startsNewHand { clearEarlierStreets() }
     }
     func restoreHand(_ hand: SavedHand) {
         table = hand.table
