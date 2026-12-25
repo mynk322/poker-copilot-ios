@@ -13,6 +13,7 @@ export type PackSpot = { table: TableState; actual?: ActualPlay };
 export type PackSpots = [PackSpot, PackSpot, PackSpot];
 export type SharedPack = { spots: PackSpots; error?: never } | { error: string; spots?: never };
 export type PackAnalysis = { analysis: Analysis; choices: ChoiceEV[] };
+const MAX_PACK_URL_LENGTH = 12000;
 
 function decisionTable(table: TableState): TableState {
   const count = BOARD_COUNT[table.street];
@@ -25,6 +26,8 @@ function packLink(spots: string[], base = publicSpotBase) {
   url.search = 'pack=1';
   url.hash = '';
   for (const spot of spots) url.searchParams.append('s', new URL(spot).search.slice(1));
+  if (url.href.length > MAX_PACK_URL_LENGTH)
+    throw new Error('This 3-hand pack is too long for a single link. Trim custom opponent ranges or pick different hands.');
   return url.href;
 }
 

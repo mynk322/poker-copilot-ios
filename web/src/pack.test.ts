@@ -50,6 +50,14 @@ test('non-pack URLs are ignored and incomplete or invalid pack spots are rejecte
   }
 });
 
+test('oversized packs are rejected with guidance to shorten the link', () => {
+  const range = Array.from({ length: 600 }, () => 'AKs').join(',');
+  const detailed = { ...table, players: [{ ...table.players[0], range }] };
+  assert.throws(() => savedPackURL(['a', 'b', 'c'].map(id => saved(id, { table: detailed }))), {
+    message: 'This 3-hand pack is too long for a single link. Trim custom opponent ranges or pick different hands.',
+  });
+});
+
 test('preflop, flop and turn share only the board visible at their own decision', () => {
   const tables = [0, 1, 2].map(street => ({ ...table, street, board: ['Kc', '8c', '8h', '2s', '3d'] }));
   for (const link of [packURL(tables.map(table => ({ table }))), savedPackURL(tables.map((table, i) => saved(String(i), { table })))]) {
