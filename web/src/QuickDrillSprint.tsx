@@ -22,10 +22,12 @@ import {
   formatSignedBB,
 } from "./leak-drills";
 import type { LeakDrillEvaluation, LeakDrillSpot } from "./leak-drills";
+import type { LeakTarget } from "./leak-finder";
 import {
   QUICK_DRILL_DURATION_SEC,
   QUICK_DRILL_HAND_COUNT,
   buildQuickDrillSprint,
+  buildTargetedQuickDrillSprint,
   readQuickDrillStats,
   recordQuickDrillSprint,
   scoreSprintHand,
@@ -100,10 +102,12 @@ function useSprintPrefetch(spots: LeakDrillSpot[], runId: number) {
 }
 
 export function QuickDrillSprint({
+  target,
   onRecordAnswer,
   onSprintComplete,
   onBackToDaily,
 }: {
+  target?: LeakTarget;
   onRecordAnswer: (
     spotId: string,
     action: Choice,
@@ -114,10 +118,10 @@ export function QuickDrillSprint({
 }) {
   const [runId, setRunId] = useState(1);
   const [seed, setSeed] = useState(() => Date.now());
-  const spots = useMemo(() => buildQuickDrillSprint(seed), [seed]);
+  const spots = useMemo(() => target ? buildTargetedQuickDrillSprint(target, seed) : buildQuickDrillSprint(seed), [target, seed]);
   const { evals, errors } = useSprintPrefetch(spots, runId);
 
-  const [phase, setPhase] = useState<Phase>("ready");
+  const [phase, setPhase] = useState<Phase>(target ? "active" : "ready");
   const [index, setIndex] = useState(0);
   const [results, setResults] = useState<SprintHandResult[]>([]);
   const [currentResult, setCurrentResult] = useState<SprintHandResult | null>(null);
@@ -131,11 +135,15 @@ export function QuickDrillSprint({
   const completedElapsedRef = useRef<number | null>(null);
   const finishedRef = useRef(false);
   const resultsRef = useRef<SprintHandResult[]>([]);
+  const sprintRegion = useRef<HTMLElement>(null);
   resultsRef.current = results;
 
   const currentSpot = spots[index];
   const currentEval = evals[index];
   const readyCount = Object.keys(evals).length;
+  useEffect(() => {
+    if (target) sprintRegion.current?.focus();
+  }, [target]);
 
   const finishSprint = useCallback(
     (finalResults: SprintHandResult[], elapsedSec: number) => {
@@ -306,7 +314,10 @@ export function QuickDrillSprint({
       className="quick-drill-section"
       aria-label="60-Second Quick Drill Sprint"
       data-testid="quick-drill-sprint"
+      ref={sprintRegion}
+      tabIndex={target ? -1 : undefined}
     >
+      {target && <p className="eyebrow">Targeted Quick Drill · {target.title}</p>}
       {storageWarning && (
         <p className="storage-warning" role="alert">
           Browser storage is unavailable. Your sprint works, but stats will not

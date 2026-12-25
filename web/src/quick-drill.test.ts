@@ -7,6 +7,7 @@ import {
   QUICK_DRILL_KEY,
   allSprintSpecsAsSpots,
   buildQuickDrillSprint,
+  buildTargetedQuickDrillSprint,
   combinedStudyStreak,
   evDeltaBB,
   evaluateQuickDrillSpot,
@@ -72,6 +73,17 @@ test("buildQuickDrillSprint yields 5 unique spots mixing preflop and postflop", 
     sprint.map((s) => s.id),
     buildQuickDrillSprint(42).map((s) => s.id),
   );
+});
+
+test("targeted fallback decisions teach the intended Fold, Call, or Raise on each street", () => {
+  for (const street of [0, 1, 2, 3] as const) {
+    for (const advised of ["Fold", "Call", "Raise"] as const) {
+      const spots = buildTargetedQuickDrillSprint({ title: advised, street, advised }, 42);
+      for (const spot of spots) {
+        assert.equal(evaluateQuickDrillSpot(spot).best, advised, `street ${street}: ${spot.id}`);
+      }
+    }
+  }
 });
 
 test("streak multipliers scale 1x -> 2x -> 3x on consecutive optimal calls and reset on a miss", () => {

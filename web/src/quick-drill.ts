@@ -1,9 +1,11 @@
+import { normalizedTable } from "./betting";
 import {
   acceptsLeakDrillAction,
   evaluateLeakDrillSpot,
   isDrillDecision,
 } from "./leak-drills";
 import type { LeakDrillEvaluation, LeakDrillSpot } from "./leak-drills";
+import type { LeakTarget } from "./leak-finder";
 import { localDay, previousDay, seedOf, seeded } from "./spots";
 import type { Choice, TrainerHistory } from "./spots";
 import type { Player, Style, TableState } from "./types";
@@ -338,6 +340,73 @@ export function buildQuickDrillSprint(seed = Date.now()): LeakDrillSpot[] {
 
   const shuffled = pickRandom(chosen, QUICK_DRILL_HAND_COUNT, rand);
   return shuffled.map((spec) => buildSpotFromSpec(spec, suitOffset));
+}
+
+const TARGET_PRACTICE = [
+  ["pf-bb-trash", "pf-suited-ace", "pf-btn-premium"],
+  ["fl-air-multi", "fl-nut-flush-draw", "fl-overpair"],
+  ["tn-underpair-overbet", "tn-cheap-draw", "tn-top-two"],
+  ["rv-busted-draw", "rv-bluff-catch", "rv-nut-flush"],
+] as const;
+const TARGET_CALL_RANGES = ["77-JJ,AT-AK", undefined, undefined, "KdQd,AdKh,AsQs"] as const;
+
+function targetPracticeSpot(target: LeakTarget): LeakDrillSpot {
+  const free = target.advised === "Check" || target.advised === "Bet";
+  const idea = target.advised === "Fold" || target.advised === "Check" ? 0
+    : target.advised === "Call" ? 1 : 2;
+  const key = TARGET_PRACTICE[target.street][idea];
+  const base = buildSpotFromSpec(SPRINT_SPECS.find((spec) => spec.key === key)!, 0);
+  const range = target.advised === "Call" ? TARGET_CALL_RANGES[target.street] : undefined;
+  if (range) {
+    return {
+      ...base, table: {
+        ...base.table, players: base.table.players.map((p) => p.active ? { ...p, range } : p),
+      },
+    };
+  }
+  if (!free) return base;
+  return {
+    ...base, table: {
+      ...base.table, toCall: 0, minRaise: base.table.bigBlind,
+      players: base.table.players.map((p) => ({
+        ...p, committed: 0, action: "checked", preflop: "limped",
+      })),
+    },
+  };
+}
+
+function rotateRange(range: string | undefined, offset: number) {
+  return range?.replace(/(^|[\s,])([2-9TJQKA][shcd])([2-9TJQKA][shcd])(?=[:\s,]|$)/g,
+    (_, separator: string, a: string, b: string) => separator + rotateCard(a, offset) + rotateCard(b, offset));
+}
+
+export function buildTargetedQuickDrillSprint(target: LeakTarget, seed = Date.now()): LeakDrillSpot[] {
+  const exact = target.spot && isDrillDecision(target.spot.table) ? target.spot : undefined;
+  const base = exact ?? targetPracticeSpot(target);
+  const table = normalizedTable(base.table);
+  const rand = seeded(seed >>> 0);
+  const rotations = pickRandom([1, 2, 3, 0], 4, rand);
+  const spots = exact ? [exact] : [];
+  const prefix = exact?.id ?? `practice:${target.street}:${target.title}`;
+  while (spots.length < QUICK_DRILL_HAND_COUNT) {
+    const i = spots.length;
+    const offset = rotations[i % rotations.length];
+    const id = `${prefix}:variation:${i + 1}`;
+    spots.push({
+      id, isStarter: !exact, category: target.title,
+      title: "Practice the same decision",
+      reason: exact ? "Same spot with a different price and suits." : "Similar practice spot; the saved hand could not be replayed.",
+      seed: seedOf(`${id}:${seed}`), sourceTags: [],
+      table: {
+        ...table,
+        pot: table.pot + (i + 1) * Math.max(table.bigBlind * 0.25, table.pot * 0.025),
+        hero: [table.hero[0] && rotateCard(table.hero[0], offset), table.hero[1] && rotateCard(table.hero[1], offset)],
+        board: table.board.map((card) => card && rotateCard(card, offset)),
+        players: table.players.map((p) => ({ ...p, range: rotateRange(p.range, offset) })),
+      },
+    });
+  }
+  return spots;
 }
 
 export function allSprintSpecsAsSpots(): LeakDrillSpot[] {

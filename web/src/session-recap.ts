@@ -1,6 +1,9 @@
 import { normalizedTable } from "./betting";
 import { actionSummary, journalMoney, linkedHands, sessionDuration, sessionNet } from "./journal";
-import { assumeMissingRiverBettingRanges, readSpot, spotURL } from "./spots";
+import { formatSignedBB, isSpotMastered } from "./leak-drills";
+import type { LeakDrillProgressMap } from "./leak-drills";
+import type { SessionLeak } from "./leak-finder";
+import { assumeMissingRiverBettingRanges, publicSpotBase, readSpot, spotURL } from "./spots";
 import { analyzeSpot, canAssumeRiverRanges } from "./spot-analysis";
 import { money } from "./types";
 import type { PokerSession, SavedHand } from "./types";
@@ -25,20 +28,21 @@ export function summarizeRecap(session: PokerSession, hands: SavedHand[]) {
         if (!(error instanceof Error && canAssumeRiverRanges(table, error.message))) continue;
         if (!analyzeSpot(assumeMissingRiverBettingRanges(table)).choices.some((choice) => choice.available)) continue;
       }
-      return recapDetails(session, linked, hand, link);
+      return recapDetails(session, linked, ranked[0], hand, link);
     } catch {
       // A saved snapshot may have no playable decision.
     }
   }
-  return recapDetails(session, linked, ranked.at(0));
+  return recapDetails(session, linked, ranked.at(0), ranked.at(0));
 }
 
 export function recapWithoutLink(session: PokerSession, hands: SavedHand[]) {
   const linked = linkedHands(session, hands);
-  return recapDetails(session, linked, rankHands(linked).at(0));
+  const biggest = rankHands(linked).at(0);
+  return recapDetails(session, linked, biggest, biggest);
 }
 
-function recapDetails(session: PokerSession, linked: SavedHand[], keyHand?: SavedHand, url?: string) {
+function recapDetails(session: PokerSession, linked: SavedHand[], biggest?: SavedHand, keyHand?: SavedHand, url?: string) {
   const { reviewed, matched } = actionSummary(linked);
   const net = sessionNet(session);
   return {
@@ -52,13 +56,21 @@ function recapDetails(session: PokerSession, linked: SavedHand[], keyHand?: Save
     duration: sessionDuration(session.durationMinutes) ?? "Not logged",
     adviceMatch: reviewed ? `${Math.round(matched / reviewed * 100)}%` : "Not reviewed",
     keyHand,
-    pot: keyHand ? money(keyHand.table, keyHand.table.pot) : undefined,
+    pot: biggest ? money(biggest.table, biggest.table.pot) : undefined,
     url,
   };
 }
 
-export type SessionRecap = ReturnType<typeof summarizeRecap>;
+export type SessionRecap = ReturnType<typeof summarizeRecap> & { topLeak?: string };
+export const recapHome = publicSpotBase.replace(/\/$/, "");
+export const recapShareURL = (recap: SessionRecap) => recap.url ?? recapHome;
+export const recapLeakLabel = (recap: SessionRecap) => recap.topLeak ?? "No leak identified";
+export function recapTopLeak(leak: SessionLeak, progress: LeakDrillProgressMap) {
+  if (leak.spot && isSpotMastered(progress[leak.spot.id])) return `${leak.title} · Patched in drills`;
+  return `${leak.title} · ${formatSignedBB(leak.estimatedBB)} estimated${leak.fallbackCount ? " (includes benchmark)" : ""}`;
+}
 export const recapStats = (recap: SessionRecap) => [
   ["Buy-in", recap.buyIn], ["Cash-out", recap.cashOut],
-  ["Duration", recap.duration], ["Advice match", recap.adviceMatch],
+  ["Duration", recap.duration], ["River accuracy", recap.adviceMatch],
+  ["Biggest pot", recap.pot ?? "Not recorded"],
 ];

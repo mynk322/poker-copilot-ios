@@ -7,6 +7,7 @@ import { PlayingCard } from './components';
 import { assumeMissingRiverBettingRanges, compareChoices, dailySpots, headToHead, localDay, readTrainer, recommendedChoice, revealSpot, savedChallengeURL, spotAssumptions, spotURL, trainerStats, writeTrainer, TRAINER_KEY } from './spots';
 import type { Choice, ChoiceEV, SharedSpot, TrainerHistory } from './spots';
 import type { LeakDrillEvaluation } from './leak-drills';
+import type { LeakTarget } from './leak-finder';
 import { combinedStudyStreak } from './quick-drill';
 import type { SprintSummary } from './quick-drill';
 import { QuickDrillSprint } from './QuickDrillSprint';
@@ -176,6 +177,7 @@ export function DailyTrainer({
   onAdvisor,
   studyDays = new Set<string>(),
   initialMode = 'daily',
+  sprintTarget,
   onModeChange,
   onRecordSprintAnswer,
   onSprintComplete,
@@ -183,6 +185,7 @@ export function DailyTrainer({
   onAdvisor: (table: TableState) => void;
   studyDays?: Set<string>;
   initialMode?: 'daily' | 'sprint';
+  sprintTarget?: LeakTarget;
   onModeChange?: (mode: 'daily' | 'sprint') => void;
   onRecordSprintAnswer?: (spotId: string, action: Choice, evaluation: LeakDrillEvaluation) => void;
   onSprintComplete?: (summary: SprintSummary) => void;
@@ -242,6 +245,8 @@ export function DailyTrainer({
     {storageError && <p className="storage-warning" role="alert">Browser storage is unavailable. Your drill works, but this progress will not survive closing the page.</p>}
     {mode === 'sprint' ? (
       <QuickDrillSprint
+        key={sprintTarget ? `${sprintTarget.street}:${sprintTarget.title}` : "normal"}
+        target={sprintTarget}
         onRecordAnswer={(spotId, action, evaluation) => onRecordSprintAnswer?.(spotId, action, evaluation)}
         onSprintComplete={(summary) => onSprintComplete?.(summary)}
         onBackToDaily={() => setMode('daily')}
