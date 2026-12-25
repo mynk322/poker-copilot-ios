@@ -65,6 +65,15 @@ test("quick entry supports every position and configured tendency", () => {
   assert.equal(spot("AsKd vs rec").table.players.find(p => p.active)?.style, "Recreational");
 });
 
+test("omitting the preflop pot facing a raise includes both blinds and the bettor's extra chips", () => {
+  const { table } = spot("AsKd BB, call 6");
+  assert.equal(table.committed, 2);
+  assert.equal(table.pot, 11);
+  assert.deepEqual(callPrice(table), { call: 6, pot: 11, required: 6 / 17 });
+  const headsUp = { ...table, players: table.players.slice(0, 1) };
+  assert.equal(spot("AsKd BB, call 6", headsUp).table.pot, 10);
+});
+
 test("heads-up small blind is the button without adding a seat", () => {
   const base = exampleTable();
   base.players = base.players.slice(0, 1);

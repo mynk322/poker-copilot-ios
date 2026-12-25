@@ -116,12 +116,11 @@ export function parseQuickHand(input: string, base?: TableState): QuickHand {
   }
 
   const requestedCall = amounts.get("call") ?? 0;
-  const pot = amounts.get("pot") ?? Math.max(table.pot, requestedCall);
-  if (pot < requestedCall) return invalid("Pot must include the bet you are facing.");
   const stack = amounts.get("stack") ?? (table.stack || 200);
   const heroPos = seatPosition(table);
-  const committed = street !== 0 ? 0 : heroPos === "BB" ? table.bigBlind
-    : heroPos === "SB" || (heroPos === "BTN" && table.players.length === 1) ? table.smallBlind : 0;
+  const blindFor = (pos: string) => pos === "BB" ? table.bigBlind
+    : pos === "SB" || (pos === "BTN" && table.players.length === 1) ? table.smallBlind : 0;
+  const committed = street === 0 ? blindFor(heroPos) : 0;
   const totalBet = committed + requestedCall;
   // In a multiway spot the shorthand specifies only one wager, not that everyone called it.
   const bigBlind = table.players.findIndex((_, i) => seatPosition(table, i + 1) === "BB");
@@ -129,6 +128,9 @@ export function parseQuickHand(input: string, base?: TableState): QuickHand {
   if (street === 0 && bigBlind >= 0) order.splice(0, 0, ...order.splice(bigBlind, 1));
   const active = new Set(order.slice(0, count));
   const bettor = requestedCall > 0 ? order[0] : -1;
+  const preflopRaise = street === 0 && bettor >= 0 ? Math.max(0, totalBet - blindFor(seatPosition(table, bettor + 1))) : 0;
+  const pot = amounts.get("pot") ?? Math.max(table.pot + preflopRaise, requestedCall);
+  if (pot < requestedCall) return invalid("Pot must include the bet you are facing.");
   const parsed = normalizedTable({
     ...table,
     hero,
