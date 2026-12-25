@@ -40,7 +40,7 @@ import {
 import type { Card, PokerSession, SavedHand, TableState } from "./types";
 import { handName } from "./evaluator";
 import type { Analysis } from "./engine";
-import { normalizedTable } from "./betting";
+import { normalizedTable, updateQuickAmounts } from "./betting";
 import { EditorBoundary, Modal, ModalOpener, PlayingCard } from "./components";
 import { HandRankingsGuide } from "./HandRankings";
 import { PreflopChart } from "./PreflopChart";
@@ -184,7 +184,7 @@ type QuickAmounts = Record<"pot" | "toCall" | "stack", string>;
 
 function QuickContext({table,edits,onApply,onActions,onEdit}:{table:TableState;edits:QuickAmounts | null;onApply:(t:TableState,submitted:boolean)=>void;onActions:()=>void;onEdit:(values:QuickAmounts)=>void}) {
   const values = edits ?? {pot:String(table.pot),toCall:String(table.toCall),stack:String(table.stack)};
-  const applyAmounts=(confirmed:boolean)=>onApply(normalizedTable({...table,pot:Number(values.pot),toCall:Number(values.toCall),stack:Number(values.stack),bettingConfirmed:confirmed,example:false}),confirmed);
+  const applyAmounts=(confirmed:boolean)=>onApply(updateQuickAmounts(table,{pot:Number(values.pot),toCall:Number(values.toCall),stack:Number(values.stack),bettingConfirmed:confirmed}),confirmed);
   return <form className="quick-context" aria-label="Quick hand amounts" onSubmit={e=>{e.preventDefault();applyAmounts(true);}}>
     <div className="quick-fields">{([['Pot, including bets','pot'],['Extra to call','toCall'],['Your stack behind','stack']] as const).map(([label,key])=><label className="field" key={key}><span>{label}</span><input type="number" inputMode="decimal" min="0" max="1000000000" step="0.01" required value={values[key]} onChange={e=>onEdit({...values,[key]:e.target.value})} /></label>)}</div>
     <div className="quick-actions"><button className="primary-button" type="submit">Confirm amounts <Check size={15}/></button><button className="text-button" type="button" onClick={e=>{if(e.currentTarget.form?.reportValidity()){applyAmounts(false);onActions();}}}>Player actions & ranges <ArrowUpRight size={15}/></button></div>

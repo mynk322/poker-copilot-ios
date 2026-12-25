@@ -146,7 +146,7 @@ export function parseQuickHand(input: string, base?: TableState): QuickHand {
       active: active.has(i),
       style: style ?? "Unknown",
       stack,
-      committed: i === bettor ? undefined : 0,
+      committed: i === bettor ? totalBet : 0,
       preflop: street === 0 && i === bettor && totalBet > table.bigBlind ? "raised" : "unknown",
       action: street > 0 && i === bettor ? "bet" : "none",
     })),

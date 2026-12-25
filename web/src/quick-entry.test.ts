@@ -1,8 +1,9 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { callPrice, normalizedTable } from "./betting";
+import { callPrice, updateQuickAmounts } from "./betting";
 import { analyze } from "./engine";
 import { parseQuickHand } from "./quick-entry";
+import { restoreSavedDraft, updateReplayDraft } from "./replay-draft";
 import { STYLES, exampleTable, seatPosition, tableError } from "./types";
 
 function spot(input: string, base?: ReturnType<typeof exampleTable>) {
@@ -21,7 +22,7 @@ test("quick entry builds a confirmed, analyzable flop spot with one bettor", () 
   assert.equal(table.example, false);
   assert.equal(tableError(table), "");
   const [bettor] = table.players.filter(p => p.active);
-  assert.deepEqual([bettor.style, bettor.committed, bettor.action], ["Calling Station", undefined, "bet"]);
+  assert.deepEqual([bettor.style, bettor.committed, bettor.action], ["Calling Station", 8, "bet"]);
   assert.ok(summary.includes("vs Calling Station"));
   const result = analyze(table, 150);
   assert.equal(result.opponents, 1);
@@ -29,11 +30,25 @@ test("quick entry builds a confirmed, analyzable flop spot with one bettor", () 
   assert.ok(Number.isFinite(result.equity));
 });
 
-test("a parsed call can be corrected downward without an explicit bettor commitment", () => {
+test("lowering a parsed call caps the bettor's commitment and updates the call price", () => {
   const { table } = spot("AsKd BTN, flop Kc8c8h, pot 24, call 8, vs calling station");
-  const corrected = normalizedTable({ ...table, toCall: 4 });
+  const corrected = updateQuickAmounts(table, { pot: table.pot, stack: table.stack, toCall: 4, bettingConfirmed: true });
   assert.equal(corrected.toCall, 4);
+  assert.equal(corrected.players.find(p => p.action === "bet")?.committed, 4);
   assert.deepEqual(callPrice(corrected), { call: 4, pot: 24, required: 4 / 28 });
+});
+
+test("removing an inactive seat leaves both the parsed and corrected calls intact", () => {
+  const { table } = spot("AsKd BTN, flop Kc8c8h, pot 24, call 8, vs calling station");
+  const corrected = updateQuickAmounts(table, { pot: table.pot, stack: table.stack, toCall: 4, bettingConfirmed: true });
+  for (const original of [table, corrected]) {
+    const draft = restoreSavedDraft({ table: original });
+    const edited = updateReplayDraft(draft, {
+      ...draft.table, players: draft.table.players.slice(0, -1),
+    }, "setup", false);
+    assert.equal(edited.table.players.length, original.players.length - 1);
+    assert.equal(edited.table.toCall, original.toCall);
+  }
 });
 
 test("quick entry reads compact or spaced cards, unicode suits, decimal amounts and street keywords", () => {
