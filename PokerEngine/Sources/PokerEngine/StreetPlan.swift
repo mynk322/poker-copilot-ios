@@ -33,11 +33,15 @@ public struct StreetPlan: Sendable, Equatable {
         let state = game.normalized
         guard let street = state.street, street != .preflop, !state.opponents.isEmpty else { return nil }
         self.street = street
-        let stack = state.effectiveStack
+        let effective = state.effectiveStack
+        let call = min(max(0, state.toCall), effective)
+        let stack = effective - call
+        // The opponent's wager is already included in the pot.
+        let calledPot = state.pot + call
         effectiveStack = stack
         isFacingBet = state.toCall > 0
 
-        let ratio = state.pot.isFinite && state.pot > 0 ? stack / state.pot : .nan
+        let ratio = calledPot.isFinite && calledPot > 0 ? stack / calledPot : .nan
         spr = ratio.isFinite ? ratio : nil
         commitment = spr.map { $0 <= 2 ? .low : $0 <= 6 ? .medium : .high }
 
@@ -59,7 +63,7 @@ public struct StreetPlan: Sendable, Equatable {
         case .preflop: []
         }
         let fraction = streets.count == 1 ? spr : expm1(log1p(2 * spr) / Double(streets.count)) / 2
-        var pot = state.pot
+        var pot = calledPot
         var remaining = stack
         bets = streets.enumerated().map { index, street in
             let amount = index == streets.count - 1 ? remaining : min(remaining, fraction * pot)

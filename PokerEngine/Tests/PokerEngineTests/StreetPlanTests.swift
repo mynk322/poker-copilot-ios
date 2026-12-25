@@ -53,7 +53,7 @@ final class StreetPlanTests: XCTestCase {
         game.heroStack = 100
         game.opponents = [Opponent(streetAction: .bet, stack: 0, committed: 8)]
         let allIn = try XCTUnwrap(StreetPlan(game))
-        XCTAssertEqual(allIn.spr, 0.4)
+        XCTAssertEqual(allIn.spr, 0)
         XCTAssertTrue(allIn.isFacingBet)
         XCTAssertEqual(allIn.sizingStatus, .noMoreBetting)
         XCTAssertTrue(allIn.bets.isEmpty)
@@ -62,7 +62,21 @@ final class StreetPlanTests: XCTestCase {
         let sidePot = try XCTUnwrap(StreetPlan(game))
         XCTAssertTrue(sidePot.isFacingBet)
         XCTAssertEqual(sidePot.sizingStatus, .available)
-        XCTAssertEqual(sidePot.bets.reduce(0) { $0 + $1.amount }, 80, accuracy: 1e-12)
+        XCTAssertEqual(sidePot.bets.reduce(0) { $0 + $1.amount }, 72, accuracy: 1e-12)
+    }
+
+    func testFacingBetUsesPotAndEffectiveStackAfterCalling() throws {
+        var game = try state(board: "Ks7s2d3h")
+        game.opponents = [Opponent(streetAction: .bet, stack: 45, committed: 10)]
+        let plan = try XCTUnwrap(StreetPlan(game))
+        XCTAssertTrue(plan.isFacingBet)
+        XCTAssertEqual(plan.spr, 1.5)
+        XCTAssertEqual(plan.effectiveStack, 45)
+        XCTAssertEqual(plan.bets.map(\.street), [.turn, .river])
+        for (bet, amount) in zip(plan.bets, [15.0, 30]) {
+            XCTAssertEqual(bet.potFraction, 0.5, accuracy: 1e-12)
+            XCTAssertEqual(bet.amount, amount, accuracy: 1e-12)
+        }
     }
 
     func testRunoutPlanUsesRoundNineClassifications() throws {

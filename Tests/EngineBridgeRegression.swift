@@ -24,7 +24,8 @@ struct EngineBridgeRegression {
         let streetPlan = StreetPlan(game)!
         precondition(streetPlan.street == .flop && streetPlan.bets.map(\.street) == [.flop, .turn, .river],
                      "Street Plan must use the live street, not the stored future cards")
-        precondition(streetPlan.isFacingBet && abs((streetPlan.spr ?? 0) - 200.0 / 24) < 1e-9)
+        precondition(streetPlan.isFacingBet && streetPlan.spr == 192.0 / 32,
+                     "Facing a wager, Street Plan uses the pot and effective stack after calling")
         var turn = table
         turn.setStreet(.turn)
         let turnPlan = StreetPlan(turn.engineState!)!

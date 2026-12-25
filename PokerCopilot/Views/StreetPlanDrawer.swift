@@ -69,7 +69,7 @@ struct StreetPlanDrawer: View {
                     Text("Same fraction of the growing pot with one caller per street, no raises. The final bet uses the remaining effective stack.")
                         .font(.footnote).foregroundStyle(Palette.muted)
                     if plan.isFacingBet {
-                        Text("Facing a bet: these sizes are a reference, not a raise recommendation.")
+                        Text("SPR and sizes assume you call first. These are reference sizes, not a raise recommendation.")
                             .font(.footnote.weight(.semibold)).foregroundStyle(Palette.muted)
                     }
                 }
