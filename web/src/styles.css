@@ -3084,7 +3084,7 @@ h3 {
 .action-editor > strong { grid-column:1/-1; }
 .action-editor .field:has(input[maxlength]) { grid-column:1/-1; }
 .action-editor .field small { font-size:11px; line-height:1.5; color:var(--text-muted); }
-.modal-actions { position:sticky; bottom:-29px; z-index:4; background:var(--bg); padding:16px 0; box-shadow:0 -8px 12px var(--bg); }
+.modal-actions { position:sticky; bottom:0; z-index:4; background:var(--bg); padding:16px 0; box-shadow:0 -8px 12px var(--bg); }
 .modal-actions button, .modal-tabs button, .streets button, .table-bottom-actions button { min-height:44px; }
 .photo-reference { width:100%; max-height:180px; object-fit:contain; background:#e8e9de; border-radius:12px; position:sticky; top:0; z-index:3; }
 .amount-stat > strong { white-space:nowrap; overflow-wrap:normal; }
@@ -3122,7 +3122,7 @@ h3 {
   .quick-actions .text-button { font-size:10px; min-height:44px; }
   .quick-context .help-text { font-size:10px; line-height:1.5; }
   .modal { max-height:calc(100dvh - 20px); width:calc(100% - 20px); }
-  .modal-actions { bottom:-23px; margin-top:12px; padding:12px 0; }
+  .modal-actions { margin-top:12px; padding:12px 0; }
   .modal-actions button { min-height:44px; }
   .modal input, .modal select, .modal textarea { font-size:16px; }
   .modal-tabs { gap:2px; }
@@ -3166,7 +3166,7 @@ h3 {
   .modal:has(.deck-grid) .deck-grid .playing-card { max-width:36px; }
   .modal:has(.deck-grid) .editor-helper { grid-column:1; grid-row:4; margin:0; font-size:10px; }
   .modal:has(.deck-grid) .error { grid-column:1/-1; margin:0; }
-  .modal:has(.deck-grid) .modal-actions { grid-column:1/-1; margin:0; bottom:-10px; padding:6px 0; }
+  .modal:has(.deck-grid) .modal-actions { grid-column:1/-1; margin:0; padding:6px 0; }
   .modal:has(.inline-picker) .modal-inner { display:block; }
 }
 @media (prefers-reduced-motion: reduce) {

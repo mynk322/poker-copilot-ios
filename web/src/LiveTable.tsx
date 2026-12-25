@@ -23,6 +23,9 @@ import {
   Zap,
 } from "lucide-react";
 import { Modal, PlayingCard } from "./components";
+import { loadPreset, regularPatch } from "./presets";
+import type { TablePreset } from "./presets";
+import { SavedTables, SeatRegulars } from "./SavedTables";
 import { luckLine, luckTable, summarise, winnersFromCards } from "./luck";
 import type { LuckRow } from "./luck";
 import { Chip, ChipStack, DealerButton, HowCalculated, Sprites, Tips, tipsFor } from "./Insights";
@@ -260,6 +263,11 @@ export function updateStartingStacks(seats: LiveSeat[], buyIn: number, editedSta
   });
 }
 
+/** Starting stacks for a preset. Mid-game stacks include winnings, so only hand-edited ones count. */
+export function presetStacks(seats: LiveSeat[], buyIn: number, editedStacks: ReadonlySet<string>, carry: boolean) {
+  return seats.map(seat => (!carry || editedStacks.has(seat.id) ? seat.stack : buyIn));
+}
+
 export function SetupWizard({
   live,
   mode,
@@ -273,7 +281,8 @@ export function SetupWizard({
 }) {
   const base: LiveConfig = live?.config ?? { players: 6, smallBlind: 1, bigBlind: 2, buyIn: 200, currency: "CHIPS" };
   // next: same game, button moves · settings: same game, edit blinds/players · reset/new: a fresh table
-  const carry = !!live && (mode === "next" || mode === "settings");
+  const [loadedPreset, setLoadedPreset] = useState(false);
+  const carry = !loadedPreset && !!live && (mode === "next" || mode === "settings");
   const [step, setStep] = useState(mode === "next" && live ? 1 : 0);
   const [dir, setDir] = useState(1);
   const [config, setConfig] = useState<LiveConfig>(base);
@@ -290,6 +299,15 @@ export function SetupWizard({
   const valid = config.bigBlind > 0 && config.smallBlind > 0 && config.smallBlind <= config.bigBlind && config.buyIn >= config.bigBlind;
   const updateBuyIn = (buyIn: number) => {
     if (!carry) setSeats(prev => updateStartingStacks(prev, buyIn, editedStacks.current));
+  };
+  const applyPreset = (preset: TablePreset) => {
+    const next = loadPreset(preset, seats);
+    setConfig(next.config);
+    setSeats(next.seats);
+    editedStacks.current = new Set(next.seats.filter((s) => s.stack !== next.config.buyIn).map((s) => s.id));
+    setCustom(!BLIND_PRESETS.some(([s, b]) => s === next.config.smallBlind && b === next.config.bigBlind));
+    setDealer(dealerForHeroPosition(next.config.players, positionsFor(next.config.players).includes(heroPos) ? heroPos : "BTN"));
+    setLoadedPreset(true);
   };
   const setCount = (players: number) => {
     const label = heroPos;
@@ -317,6 +335,7 @@ export function SetupWizard({
       <div key={step} className={`wizard-step ${dir > 0 ? "fwd" : "back"}`}>
         {step === 0 && (
           <div className="wizard-body">
+            <SavedTables config={config} stacks={presetStacks(faux, config.buyIn, editedStacks.current, carry)} valid={valid} onLoad={applyPreset} />
             <fieldset className="wfield">
               <legend>How many players, including you?</legend>
               <div className="pill-row">
@@ -1363,39 +1382,46 @@ function SeatEditor({
           onSave({ name: name.trim().slice(0, 30) || seat.name, style, note: seatNote(note), stack: Math.max(0, Number(stack) || 0) });
         }}
       >
-        <label className="wlabel">
-          <span>Name</span>
-          <input maxLength={30} value={name} onChange={(e) => setName(e.target.value)} />
-        </label>
-        <fieldset className="wfield">
-          <legend>
-            <Term k="style">Tendency presets</Term>
-          </legend>
-          <div className="pill-row">
-            {TENDENCY_PRESETS.map((st) => (
-              <button type="button" key={st} aria-pressed={style === st} className={`pill wide ${style === st ? "on" : ""}`} onClick={() => setStyle(st)}>
-                {st}
-              </button>
-            ))}
-          </div>
-        </fieldset>
-        <fieldset className="wfield">
-          <legend>Other profiles</legend>
-          <div className="pill-row">
-            {OTHER_STYLES.map((st) => (
-              <button type="button" key={st} aria-pressed={style === st} className={`pill wide ${style === st ? "on" : ""}`} onClick={() => setStyle(st)}>
-                {st}
-              </button>
-            ))}
-          </div>
-          <p className="wizard-note small" key={style}>
-            {STYLE_HINTS[style]}
-          </p>
-        </fieldset>
-        <label className="wlabel wlabel-note">
-          <span>Note <small>private · optional</small></span>
-          <input maxLength={SEAT_NOTE_LIMIT} value={note} placeholder="Calls down light, overfolds to 3-bets" onChange={(e) => setNote(e.target.value)} />
-        </label>
+        <SeatRegulars
+          name={name}
+          style={style}
+          note={note}
+          onAssign={(regular) => onSave(regularPatch(regular))}
+        >
+          <label className="wlabel">
+            <span>Name</span>
+            <input maxLength={30} value={name} onChange={(e) => setName(e.target.value)} />
+          </label>
+          <fieldset className="wfield">
+            <legend>
+              <Term k="style">Tendency presets</Term>
+            </legend>
+            <div className="pill-row">
+              {TENDENCY_PRESETS.map((st) => (
+                <button type="button" key={st} aria-pressed={style === st} className={`pill wide ${style === st ? "on" : ""}`} onClick={() => setStyle(st)}>
+                  {st}
+                </button>
+              ))}
+            </div>
+          </fieldset>
+          <fieldset className="wfield">
+            <legend>Other profiles</legend>
+            <div className="pill-row">
+              {OTHER_STYLES.map((st) => (
+                <button type="button" key={st} aria-pressed={style === st} className={`pill wide ${style === st ? "on" : ""}`} onClick={() => setStyle(st)}>
+                  {st}
+                </button>
+              ))}
+            </div>
+            <p className="wizard-note small" key={style}>
+              {STYLE_HINTS[style]}
+            </p>
+          </fieldset>
+          <label className="wlabel wlabel-note">
+            <span>Note <small>private · optional</small></span>
+            <input maxLength={SEAT_NOTE_LIMIT} value={note} placeholder="Calls down light, overfolds to 3-bets" onChange={(e) => setNote(e.target.value)} />
+          </label>
+        </SeatRegulars>
         <label className="wlabel">
           <span>
             <Term k="stack">Chips behind</Term> <small>now {money(seat.stack)}</small>
