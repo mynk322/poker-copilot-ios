@@ -9,7 +9,7 @@ export type ActualPlay = { action: 'fold' | 'check' | 'call' | 'raise'; amount?:
 type BeatMySpot = { actual?: ActualPlay };
 export type SharedSpot = { table: TableState; challenge?: BeatMySpot; error?: never } |
   { error: string; table?: never; challenge?: never };
-const publicSpotBase = 'https://river.mynk322.in/';
+export const publicSpotBase = 'https://river.mynk322.in/';
 const streets = STREETS.map(s => s.toLowerCase());
 const amount = (value: string | null, fallback?: number) => {
   if (value === null && fallback !== undefined) return fallback;
@@ -207,7 +207,7 @@ export function revealSpot(choice: Choice | undefined, data: { analysis: Analysi
   return choice ? { choice, data, challenge, raiseTo } : null;
 }
 
-export function headToHead(input: TableState, reveal: NonNullable<ReturnType<typeof revealSpot>>) {
+export function compareHeadToHead(input: TableState, reveal: NonNullable<ReturnType<typeof revealSpot>>) {
   const { data, choice, challenge, raiseTo } = reveal;
   const actual = challenge?.actual;
   const table = normalizedTable(input);
@@ -217,7 +217,7 @@ export function headToHead(input: TableState, reveal: NonNullable<ReturnType<typ
   const amount = pick && pick.amount + (choice === 'Raise' ? table.committed || 0 : 0);
   const matched = pick && actual?.action === action && (actual.amount === undefined
     ? choice !== 'Raise' : amount !== undefined && Math.abs(actual.amount - amount) < 1e-6);
-  if (!data) return { verdict: matched ? 'matched' : null, riverDelta: null, actual } as const;
+  if (!data) return { verdict: matched ? 'matched' : null, riverDelta: null, senderDelta: null, actual } as const;
   const { analysis, choices } = data;
   const value = (pick?: ChoiceEV) => pick?.available ? pick.ev : null;
   const yours = value(pick);
@@ -236,8 +236,14 @@ export function headToHead(input: TableState, reveal: NonNullable<ReturnType<typ
   return {
     verdict: matched ? 'matched' : delta === null ? null : Math.abs(delta) < 0.005 ? 'matched' : delta > 0 ? 'beat' : 'trailed',
     riverDelta: yours === null || river === null ? null : yours - river,
+    senderDelta: delta,
     actual,
   };
+}
+
+export function headToHead(input: TableState, reveal: NonNullable<ReturnType<typeof revealSpot>>) {
+  const { verdict, riverDelta, actual } = compareHeadToHead(input, reveal);
+  return { verdict, riverDelta, actual };
 }
 
 export function localDay(date = new Date()) {
