@@ -97,6 +97,10 @@ struct TableView: View {
                     heroPanel
                     amountsPanel
                     EngineAdvicePanel(onSetup: { sheet = .setup }).id("advice")
+                    if (store.table.street == .flop || store.table.street == .turn),
+                       store.table.isReady, let game = store.table.engineState {
+                        OutsRunoutsDrawer(game: game)
+                    }
                     HStack {
                         Button { store.saveHand(); savedNotice = true } label: { Label("Save hand", systemImage: "bookmark").font(.system(size: 13, weight: .semibold)) }
                             .disabled(!store.table.hasCompleteCards)

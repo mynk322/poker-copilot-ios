@@ -14,6 +14,11 @@ enum QuickEntryError: LocalizedError {
 }
 
 extension TableState {
+    func clampedPotNote(for spot: QuickSpot) -> String? {
+        guard let enteredPot = spot.pot, let game = engineState, game.pot > enteredPot + 0.005 else { return nil }
+        return "Pot raised from \(money(enteredPot)) to \(money(game.pot)), the legal minimum."
+    }
+
     /// The table with a typed spot entered as a new decision. Stakes, names and stacks stay; a "vs" read
     /// leaves that one opponent in the hand.
     func applying(_ spot: QuickSpot) throws -> TableState {
