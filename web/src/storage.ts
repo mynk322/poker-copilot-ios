@@ -228,7 +228,10 @@ export function validSession(value: unknown): value is PokerSession {
     SESSION_CURRENCIES.includes(s.currency) &&
     cents(s.buyInCents) &&
     s.buyInCents > 0 &&
+    (s.rebuysCents === undefined || cents(s.rebuysCents)) &&
     cents(s.cashOutCents) &&
+    (s.presetId === undefined || (typeof s.presetId === "string" && !!s.presetId.trim())) &&
+    (s.presetName === undefined || (typeof s.presetName === "string" && s.presetName.length <= 40)) &&
     (s.durationMinutes === undefined ||
       (Number.isSafeInteger(s.durationMinutes) && s.durationMinutes > 0)) &&
     (s.handsPlayed === undefined ||

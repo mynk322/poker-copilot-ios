@@ -1,5 +1,5 @@
 import { normalizedTable } from "./betting";
-import { actionSummary, journalMoney, linkedHands, sessionDuration, sessionNet } from "./journal";
+import { actionSummary, bbFormat, journalMoney, linkedHands, sessionBBPerHour, sessionDuration, sessionNet } from "./journal";
 import { formatSignedBB, isSpotMastered } from "./leak-drills";
 import type { LeakDrillProgressMap } from "./leak-drills";
 import type { SessionLeak } from "./leak-finder";
@@ -45,6 +45,8 @@ export function recapWithoutLink(session: PokerSession, hands: SavedHand[]) {
 function recapDetails(session: PokerSession, linked: SavedHand[], biggest?: SavedHand, keyHand?: SavedHand, url?: string) {
   const { reviewed, matched } = actionSummary(linked);
   const net = sessionNet(session);
+  const rebuys = session.rebuysCents ?? 0;
+  const bbPerHour = sessionBBPerHour(session);
   return {
     title: session.name.trim() || "Cash game",
     stakes: `${session.stakes} · ${session.currency}`,
@@ -52,7 +54,10 @@ function recapDetails(session: PokerSession, linked: SavedHand[], biggest?: Save
     netLabel: journalMoney(session.currency, net, true),
     negative: net < 0,
     buyIn: journalMoney(session.currency, session.buyInCents),
+    rebuys: rebuys > 0 ? journalMoney(session.currency, rebuys) : undefined,
     cashOut: journalMoney(session.currency, session.cashOutCents),
+    bbPerHour: bbPerHour === undefined ? undefined : `${bbFormat.format(bbPerHour)} BB/hr`,
+    presetName: session.presetName,
     duration: sessionDuration(session.durationMinutes) ?? "Not logged",
     adviceMatch: reviewed ? `${Math.round(matched / reviewed * 100)}%` : "Not reviewed",
     keyHand,
@@ -71,6 +76,9 @@ export function recapTopLeak(leak: SessionLeak, progress: LeakDrillProgressMap) 
 }
 export const recapStats = (recap: SessionRecap) => [
   ["Buy-in", recap.buyIn], ["Cash-out", recap.cashOut],
+  ...(recap.rebuys ? [["Rebuys", recap.rebuys]] : []),
+  ...(recap.bbPerHour ? [["Win rate", recap.bbPerHour]] : []),
   ["Duration", recap.duration], ["River accuracy", recap.adviceMatch],
   ["Biggest pot", recap.pot ?? "Not recorded"],
+  ...(recap.presetName ? [["Table preset", recap.presetName]] : []),
 ];

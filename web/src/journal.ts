@@ -216,7 +216,13 @@ export function parseMoney(text: string): number | undefined {
     ? cents
     : undefined;
 }
-export const sessionNet = (s: PokerSession) => s.cashOutCents - s.buyInCents;
+export const sessionTotalBuyIn = (s: PokerSession) => s.buyInCents + (s.rebuysCents ?? 0);
+export const sessionNet = (s: PokerSession) => s.cashOutCents - sessionTotalBuyIn(s);
+export const sessionBBPerHour = (s: PokerSession) =>
+  s.durationMinutes && s.durationMinutes > 0 && s.bigBlindCents && s.bigBlindCents > 0
+    ? (sessionNet(s) / s.bigBlindCents) * 60 / s.durationMinutes
+    : undefined;
+export const bbFormat = new Intl.NumberFormat(undefined, { maximumFractionDigits: 2, signDisplay: "exceptZero" });
 export function sessionDuration(minutes?: number) {
   if (!minutes) return undefined;
   const h = Math.floor(minutes / 60), m = minutes % 60;

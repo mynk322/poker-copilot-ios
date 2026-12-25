@@ -1,7 +1,7 @@
 import { useEffect, useId, useRef, useState } from "react";
 import { Flame, TrendingUp, BookOpen } from "lucide-react";
 import { bankrollPlot, summarizeBankroll, weeklyProgress } from "./bankroll";
-import { currencyTotals, journalMoney } from "./journal";
+import { bbFormat, currencyTotals, journalMoney } from "./journal";
 import { buildLeakDrillDeck, masteredCount } from "./leak-drills";
 import type { LeakDrillProgressMap } from "./leak-drills";
 import { readTrainer } from "./spots";
@@ -10,7 +10,6 @@ import type { PokerSession, SavedHand } from "./types";
 type Summary = ReturnType<typeof summarizeBankroll>;
 const percentages = new Intl.NumberFormat(undefined, { style: "percent", maximumFractionDigits: 0 });
 const pointsFormat = new Intl.NumberFormat(undefined, { maximumFractionDigits: 1 });
-const bbFormat = new Intl.NumberFormat(undefined, { maximumFractionDigits: 2, signDisplay: "exceptZero" });
 const plotHeight = 150;
 
 function BankrollCurve({ points, currency }: Summary) {
@@ -108,7 +107,7 @@ export function BankrollTrend({ hands, sessions, currency, drillDays, leakProgre
   const summary = summarizeBankroll(sessions, hands, selectedCurrency);
   const { streak, reviewed } = weeklyProgress(hands, readTrainer(), drillDays);
   const { spots } = buildLeakDrillDeck(hands);
-  const { hourlyRate, bbPerHundred, averageNet, adviceAlignment, alignmentDelta, biggestLeakImproved } = summary;
+  const { hourlyRate, bbPerHour, bbPerHundred, averageNet, adviceAlignment, alignmentDelta, biggestLeakImproved } = summary;
   const hasSessions = summary.points.length > 0;
   const money = (cents: number) => journalMoney(selectedCurrency, cents, true);
   const winRate = hourlyRate !== undefined ? {
@@ -151,6 +150,8 @@ export function BankrollTrend({ hands, sessions, currency, drillDays, leakProgre
                 <Metric label={winRate ? "Win rate" : "Avg. session P&L"}
                   value={winRate?.value ?? money(averageNet!)}
                   context={winRate?.context ?? "Log duration or hands played and big blind to see your win rate"} />
+                <Metric label="BB/hr" value={bbPerHour === undefined ? "—" : `${bbFormat.format(bbPerHour)} BB/hr`}
+                  context={bbPerHour === undefined ? "Log duration and big blind" : "Timed sessions with big blind"} />
                 <Metric label="Sessions logged" value={String(summary.points.length)} />
               </>
             )}

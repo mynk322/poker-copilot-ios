@@ -56,9 +56,11 @@ export async function sessionCard(recap: SessionRecap): Promise<Blob> {
     document.fonts.load('68px "Instrument Serif"'),
     document.fonts.load('700 28px "DM Sans"'),
   ]);
+  const stats = recapStats(recap);
+  const extraHeight = Math.max(0, Math.ceil(stats.length / 2) - 3) * 80;
   const canvas = document.createElement('canvas');
   canvas.width = 960;
-  canvas.height = recap.keyHand ? 1180 : 1010;
+  canvas.height = (recap.keyHand ? 1180 : 1010) + extraHeight;
   const ctx = canvas.getContext('2d');
   if (!ctx) throw new Error('Could not create the recap image.');
   const tokens = getComputedStyle(document.documentElement);
@@ -85,29 +87,29 @@ export async function sessionCard(recap: SessionRecap): Promise<Blob> {
   text(recap.stakes.toUpperCase(), 48, 190, 24, green);
   text(recap.title, 48, 270, 68, ink, serif);
   text(recap.date, 48, 316, 28, muted);
-  box(48, 356, 864, 440, paper, 28);
+  box(48, 356, 864, 440 + extraHeight, paper, 28);
   text('NET P&L', 80, 406, 24, muted);
   text(recap.netLabel, 80, 508, 94, recap.negative ? color('--red') : green, serif, 800);
   box(80, 530, 800, 2, color('--border'), 1);
-  recapStats(recap).forEach(([label, value], i) => {
+  stats.forEach(([label, value], i) => {
     const x = 80 + (i % 2) * 410, y = 574 + Math.floor(i / 2) * 80;
     text(label.toUpperCase(), x, y, 20, muted);
     text(value, x, y + 35, 29, ink, undefined, 380);
   });
-  box(48, 820, 864, 98, paper, 22);
-  text('TOP LEAK PATCHED', 80, 857, 20, muted);
-  text(recapLeakLabel(recap), 80, 891, 28, ink, undefined, 800);
+  box(48, 820 + extraHeight, 864, 98, paper, 22);
+  text('TOP LEAK PATCHED', 80, 857 + extraHeight, 20, muted);
+  text(recapLeakLabel(recap), 80, 891 + extraHeight, 28, ink, undefined, 800);
   if (recap.keyHand) {
-    box(48, 942, 864, 146, green, 28);
+    box(48, 942 + extraHeight, 864, 146, green, 28);
     recap.keyHand.table.hero.forEach((card, i) => {
       if (!card) return;
       const x = 80 + i * 90;
-      box(x, 963, 76, 104, paper, 8);
-      text(`${card[0] === 'T' ? '10' : card[0]}${SYMBOLS[card[1]]}`, x + 9, 1022, 26,
+      box(x, 963 + extraHeight, 76, 104, paper, 8);
+      text(`${card[0] === 'T' ? '10' : card[0]}${SYMBOLS[card[1]]}`, x + 9, 1022 + extraHeight, 26,
         'hd'.includes(card[1]) ? color('--red') : green);
     });
     ctx.textAlign = 'right';
-    text(recap.url ? 'PLAYABLE KEY HAND' : 'BIGGEST-POT HAND', 880, 1023, 24, gold, undefined, 610);
+    text(recap.url ? 'PLAYABLE KEY HAND' : 'BIGGEST-POT HAND', 880, 1023 + extraHeight, 24, gold, undefined, 610);
     ctx.textAlign = 'left';
   }
   text(recapHome, 48, canvas.height - 42, 25, green);

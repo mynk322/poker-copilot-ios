@@ -12,12 +12,17 @@ export function summarizeBankroll(sessions: PokerSession[], hands: SavedHand[], 
   const ordered = sessions.filter((s) => s.currency === currency)
     .sort((a, b) => a.date.localeCompare(b.date) || a.id.localeCompare(b.id));
   let totalNet = 0, timedNet = 0, totalMinutes = 0, netInBB = 0, totalHandsPlayed = 0;
+  let timedBBNet = 0, timedBBMinutes = 0;
   const points = ordered.map((session) => {
     const net = sessionNet(session);
     totalNet += net;
     if (session.durationMinutes && session.durationMinutes > 0) {
       timedNet += net;
       totalMinutes += session.durationMinutes;
+      if (session.bigBlindCents && session.bigBlindCents > 0) {
+        timedBBNet += net / session.bigBlindCents;
+        timedBBMinutes += session.durationMinutes;
+      }
     }
     if (session.handsPlayed && session.bigBlindCents) {
       netInBB += net / session.bigBlindCents;
@@ -44,6 +49,7 @@ export function summarizeBankroll(sessions: PokerSession[], hands: SavedHand[], 
   return {
     currency, points, totalNet,
     hourlyRate: totalMinutes ? timedNet * 60 / totalMinutes : undefined,
+    bbPerHour: timedBBMinutes ? timedBBNet * 60 / timedBBMinutes : undefined,
     bbPerHundred: totalHandsPlayed ? netInBB * 100 / totalHandsPlayed : undefined,
     averageNet: points.length ? totalNet / points.length : undefined,
     adviceAlignment: matchRate(actionSummary(reviewed)),

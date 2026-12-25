@@ -29,6 +29,7 @@ import {
   REVIEW_ACTIONS,
   STREETS,
   SYMBOLS,
+  formatAmount,
   localId,
   money,
   position,
@@ -42,6 +43,7 @@ import {
   actionSummary,
   actionTitle,
   availableTags,
+  bbFormat,
   breakdown,
   currencyTotals,
   emptyFilter,
@@ -50,6 +52,7 @@ import {
   matchesHand,
   normalizeTags,
   parseMoney,
+  sessionBBPerHour,
   sessionDuration,
   sessionNet,
   startingHandType,
@@ -57,6 +60,7 @@ import {
   tagKey,
 } from "./journal";
 import type { Dimension } from "./journal";
+import { readPresets } from "./presets";
 import { validSession } from "./storage";
 import { SavedHandsLeakDrillBanner } from "./LeakDrills";
 import type { LeakDrillProgressMap } from "./leak-drills";
@@ -611,14 +615,41 @@ function SessionEditor({
         },
   );
   const [buyIn, setBuyIn] = useState(String(draft.buyInCents / 100));
+  const [rebuys, setRebuys] = useState(draft.rebuysCents ? String(draft.rebuysCents / 100) : "");
   const [cashOut, setCashOut] = useState(String(draft.cashOutCents / 100));
   const [duration, setDuration] = useState(draft.durationMinutes?.toString() ?? "");
   const [handsPlayedText, setHandsPlayed] = useState(draft.handsPlayed?.toString() ?? "");
   const [bigBlind, setBigBlind] = useState(draft.bigBlindCents === undefined ? "" : String(draft.bigBlindCents / 100));
   const [error, setError] = useState("");
+  const [presets] = useState(readPresets);
+  const presetExists = presets.some((p) => p.id === draft.presetId);
   const buy = parseMoney(buyIn),
+    rebuy = rebuys.trim() ? parseMoney(rebuys) : 0,
     cash = parseMoney(cashOut);
+  const invested = buy === undefined || rebuy === undefined ? undefined : buy + rebuy;
+  const net = cash === undefined || invested === undefined ? undefined : cash - invested;
+  const nextRebuy = buy && rebuy !== undefined ? String((buy + rebuy) / 100) : "";
   const eligible = hands.filter((h) => h.table.currency === draft.currency);
+  const selectPreset = (id: string) => {
+    const preset = presets.find((p) => p.id === id);
+    if (!preset) {
+      setDraft({ ...draft, presetId: undefined, presetName: undefined });
+      return;
+    }
+    const { currency, smallBlind, bigBlind, buyIn, players } = preset.config;
+    const presetName = preset.name.trim().slice(0, 40);
+    setDraft({
+      ...draft,
+      presetId: preset.id,
+      presetName,
+      name: !draft.name.trim() || draft.name === draft.presetName ? presetName : draft.name,
+      stakes: `${formatAmount(currency, smallBlind)}/${formatAmount(currency, bigBlind)} · ${players}-max`,
+      currency,
+      handIDs: draft.currency === currency ? draft.handIDs : [],
+    });
+    setBuyIn(String(Math.round(buyIn * 100) / 100));
+    setBigBlind(String(Math.round(bigBlind * 100) / 100));
+  };
   return (
     <Modal
       title={session ? "Edit session" : "Log a session"}
@@ -646,11 +677,16 @@ function SessionEditor({
             setError("Enter a positive big blind with up to two decimal places, or leave it blank.");
             return;
           }
+          if (rebuy === undefined) {
+            setError("Enter nonnegative rebuys with up to two decimal places and a maximum of 1,000,000,000, or leave it blank.");
+            return;
+          }
           const next = {
             ...draft,
             name: draft.name.trim(),
             stakes: draft.stakes.trim(),
             buyInCents: buy ?? -1,
+            rebuysCents: rebuy || undefined,
             cashOutCents: cash ?? -1,
             durationMinutes,
             handsPlayed,
@@ -673,6 +709,16 @@ function SessionEditor({
         }}
       >
         <div className="form-grid journal-form">
+          <label className="field session-preset-field">
+            <span>Home-game table preset</span>
+            <select value={draft.presetId ?? ""} onChange={(e) => selectPreset(e.target.value)}>
+              <option value="">No preset</option>
+              {draft.presetId && !presetExists && (
+                <option value={draft.presetId}>{draft.presetName || "Saved preset"} (no longer available)</option>
+              )}
+              {presets.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
+            </select>
+          </label>
           <label className="field">
             <span>Session name (optional)</span>
             <input
@@ -714,14 +760,13 @@ function SessionEditor({
             </select>
           </label>
           <label className="field">
-            <span>Total buy-in ({draft.currency})</span>
+            <span>Buy-in ({draft.currency})</span>
             <input
               required
               inputMode="decimal"
               value={buyIn}
               onChange={(e) => setBuyIn(e.target.value)}
             />
-            <small>Include all rebuys.</small>
           </label>
           <label className="field">
             <span>Cash-out ({draft.currency})</span>
@@ -733,6 +778,14 @@ function SessionEditor({
             />
             <small>Zero is a valid result.</small>
           </label>
+          <div className="session-rebuys">
+            <label className="field">
+              <span>Rebuys ({draft.currency}, optional)</span>
+              <input inputMode="decimal" value={rebuys} placeholder="0" onChange={(e) => setRebuys(e.target.value)} />
+            </label>
+            <button type="button" className="secondary-button" disabled={parseMoney(nextRebuy) === undefined}
+              onClick={() => setRebuys(nextRebuy)}>+1 buy-in</button>
+          </div>
           <label className="field">
             <span>Duration in minutes (optional)</span>
             <input inputMode="numeric" value={duration} onChange={(e) => setDuration(e.target.value)} />
@@ -749,17 +802,14 @@ function SessionEditor({
           </label>
         </div>
         <div className="session-net-preview">
-          <span>Net P&amp;L</span>
-          <strong
-            className={
-              buy !== undefined && cash !== undefined && cash < buy
-                ? "negative"
-                : "positive"
-            }
-          >
-            {buy !== undefined && cash !== undefined
-              ? journalMoney(draft.currency, cash - buy, true)
-              : "—"}
+          <div>
+            <span>Net P&amp;L</span>
+            {rebuy !== undefined && rebuy > 0 && invested !== undefined && (
+              <small>Total invested: {journalMoney(draft.currency, invested)}</small>
+            )}
+          </div>
+          <strong className={net !== undefined && net < 0 ? "negative" : "positive"}>
+            {net === undefined ? "—" : journalMoney(draft.currency, net, true)}
           </strong>
         </div>
         <fieldset className="hand-link-picker">
@@ -945,7 +995,7 @@ export function SavedHands({
         <>
           {latestSession && (
             <button className="secondary-button" onClick={() => openSheet({ type: "recap", id: latestSession.id })}>
-              <Share2 size={16} /> Share latest session recap
+              <Share2 size={16} /> Share Result + Top Hand
             </button>
           )}
           <div className="pack-library-action">
@@ -1177,7 +1227,9 @@ export function SavedHands({
               .sort((a, b) => b.date.localeCompare(a.date))
               .map((s) => {
                 const linked = linkedHands(s, hands),
-                  net = sessionNet(s);
+                  net = sessionNet(s),
+                  rebuys = s.rebuysCents ?? 0,
+                  bbPerHour = sessionBBPerHour(s);
                 return (
                   <article className="session-card" key={s.id}>
                     <div className="journal-section-heading">
@@ -1187,6 +1239,7 @@ export function SavedHands({
                         </p>
                         <h2>{s.name || "Cash game"}</h2>
                         <p className="session-stakes">{s.stakes}</p>
+                        {s.presetName && <span className="session-preset-badge">{s.presetName}</span>}
                       </div>
                       <strong
                         className={`session-result ${net < 0 ? "negative" : "positive"}`}
@@ -1197,9 +1250,10 @@ export function SavedHands({
                     </div>
                     <dl className="session-amounts">
                       <div>
-                        <dt>Total buy-in</dt>
+                        <dt>Buy-in</dt>
                         <dd>{journalMoney(s.currency, s.buyInCents)}</dd>
                       </div>
+                      {rebuys > 0 && <div><dt>Rebuys</dt><dd>{journalMoney(s.currency, rebuys)}</dd></div>}
                       <div>
                         <dt>Cash-out</dt>
                         <dd>{journalMoney(s.currency, s.cashOutCents)}</dd>
@@ -1209,6 +1263,7 @@ export function SavedHands({
                         <dd>{linked.length}</dd>
                       </div>
                       {s.durationMinutes && <div><dt>Duration</dt><dd>{sessionDuration(s.durationMinutes)}</dd></div>}
+                      {bbPerHour !== undefined && <div><dt>BB/hr</dt><dd>{bbFormat.format(bbPerHour)} BB/hr</dd></div>}
                     </dl>
                     <Focus hands={linked} onOpenDrills={onOpenDrills} />
                     <details className="linked-hand-details">
@@ -1245,7 +1300,7 @@ export function SavedHands({
                         className="primary-button"
                         onClick={() => openSheet({ type: "recap", id: s.id })}
                       >
-                        <Share2 size={16} /> Share recap
+                        <Share2 size={16} /> Share Result + Top Hand
                       </button>
                       <button
                         className="secondary-button"
