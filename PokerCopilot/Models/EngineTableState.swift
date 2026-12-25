@@ -134,8 +134,9 @@ extension TableState {
     }
 
     private mutating func setHero(_ hand: HandClass) {
-        hero = hand.combos[0].cards.map { PlayingCard(rank: $0.rank.symbol, suit: $0.suit.letter) }
-        board = Array(repeating: nil, count: 5)
+        let combos: [[PlayingCard?]] = hand.combos.map { $0.cards.map { PlayingCard(rank: $0.rank.symbol, suit: $0.suit.letter) } }
+        hero = combos.first { cards in !board.contains { $0 != nil && cards.contains($0) } } ?? combos[0]
+        board = board.map { hero.contains($0) ? nil : $0 }
         isExample = false
     }
 }

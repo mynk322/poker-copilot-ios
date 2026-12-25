@@ -249,6 +249,14 @@ struct EngineBridgeRegression {
         precondition(read.engineState!.opponents.allSatisfy { $0.profile.style == .looseAggressive })
         table.hero = [nil, nil]
         precondition(table.preflopSpot == spot, "The live range needs no hole cards")
+        table.board = [PlayingCard(rank: "A", suit: "s"), PlayingCard(rank: "8", suit: "c"), PlayingCard(rank: "2", suit: "d"), nil, nil]
+        let kept = table.loading(HandClass("AA")!, style: nil)
+        precondition(kept.board == table.board, "A live load keeps the recorded board")
+        precondition(!kept.hero.contains(table.board[0]) && kept.engineState!.hero.handClass == HandClass("AA")!)
+        table.board = ["s", "h", "d", "c"].map { PlayingCard(rank: "A", suit: $0) } + [nil]
+        let blocked = table.loading(HandClass("AKs")!, style: nil)
+        precondition(blocked.board.compactMap { $0 }.count == 3 && blocked.allCards.count == Set(blocked.allCards).count,
+                     "Only a card the hand needs leaves the board")
     }
 
     private static func verifyHeroStack() async throws {
