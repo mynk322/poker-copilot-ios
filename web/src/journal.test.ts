@@ -54,23 +54,23 @@ const preset: TablePreset = {
   config: { currency: "USD", smallBlind: 2, bigBlind: 5, buyIn: 500, players: 6 },
   stacks: [500, 500, 500, 500, 500, 500],
 };
-const presetFields = { editing: false, buy: 20000, cash: 20000, cashEdited: false, bigBlind: "" };
+const presetFields = { editing: false, buy: 20000, cash: 20000, cashEdited: false };
 
 test("linking a preset preserves existing session amounts, stakes, currency and hands", () => {
   const historical = session({ name: "Prior table", presetName: "Prior table", bigBlindCents: 200, rebuysCents: 5000 });
-  const updated = sessionPresetDraft(historical, preset, { ...presetFields, editing: true, bigBlind: "2" });
+  const updated = sessionPresetDraft(historical, preset, { ...presetFields, editing: true });
   assert.deepEqual(updated.draft, { ...historical, presetId: "friday", presetName: preset.name });
   assert.equal(updated.buyIn, undefined);
   assert.equal(updated.cashOut, undefined);
   assert.equal(updated.bigBlind, undefined);
 });
 
-test("linking fills blank optional fields but never imports a blind in another currency", () => {
+test("linking fills a blank name but never imports a big blind when editing", () => {
   const historical = session({ name: "" });
   const fields = { ...presetFields, editing: true };
   const same = sessionPresetDraft(historical, preset, fields);
   assert.equal(same.draft.name, preset.name);
-  assert.equal(same.bigBlind, "5");
+  assert.equal(same.bigBlind, undefined);
   const other = sessionPresetDraft({ ...historical, currency: "EUR" }, preset, fields);
   assert.equal(other.draft.currency, "EUR");
   assert.deepEqual(other.draft.handIDs, historical.handIDs);

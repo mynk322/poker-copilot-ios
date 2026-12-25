@@ -220,7 +220,7 @@ export function parseMoney(text: string): number | undefined {
 export function sessionPresetDraft(
   draft: PokerSession,
   preset: TablePreset,
-  fields: { editing: boolean; buy?: number; cash?: number; cashEdited: boolean; bigBlind: string },
+  fields: { editing: boolean; buy?: number; cash?: number; cashEdited: boolean },
 ) {
   const { currency, smallBlind, bigBlind, buyIn, players } = preset.config;
   const presetName = preset.name.trim().slice(0, 40);
@@ -230,13 +230,7 @@ export function sessionPresetDraft(
     presetName,
     name: !draft.name.trim() || (!fields.editing && draft.name === draft.presetName) ? presetName : draft.name,
   };
-  const presetBigBlind = String(Math.round(bigBlind * 100) / 100);
-  if (fields.editing) {
-    return {
-      draft: linked,
-      bigBlind: !fields.bigBlind.trim() && draft.currency === currency ? presetBigBlind : undefined,
-    };
-  }
+  if (fields.editing) return { draft: linked };
   const presetBuyIn = String(Math.round(buyIn * 100) / 100);
   return {
     draft: {
@@ -245,7 +239,7 @@ export function sessionPresetDraft(
       currency,
       handIDs: draft.currency === currency ? draft.handIDs : [],
     },
-    bigBlind: presetBigBlind,
+    bigBlind: String(Math.round(bigBlind * 100) / 100),
     buyIn: presetBuyIn,
     cashOut: !fields.cashEdited && fields.buy !== undefined && fields.cash === fields.buy ? presetBuyIn : undefined,
   };

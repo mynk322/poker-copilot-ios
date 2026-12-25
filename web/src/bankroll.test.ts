@@ -5,7 +5,7 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { BankrollTrend } from "./BankrollTrend";
 import { SessionRecapContent, SessionRecapPreview } from "./SessionRecap";
 import { bankrollPlot, summarizeBankroll, weeklyProgress } from "./bankroll";
-import { sessionBBPerHour, sessionDuration, sessionNet, sessionTotalBuyIn } from "./journal";
+import { sessionBBPerHour, sessionDuration, sessionNet, sessionPresetDraft, sessionTotalBuyIn } from "./journal";
 import { readSpot } from "./spots";
 import { recapWithoutLink, summarizeRecap } from "./session-recap";
 import { migrateHand, validSession } from "./storage";
@@ -69,6 +69,20 @@ test("BB/hr sums net big blinds and weights by eligible minutes in the selected 
   assert.equal(summary.points[0].net, 6000);
   assert.equal(summary.totalNet, 25000);
   assert.equal(summarizeBankroll([], [], "USD").bbPerHour, undefined);
+});
+
+test("linking a preset to an existing session does not change BB/hr or invent it when no blind was recorded", () => {
+  const preset = {
+    id: "home", name: "Home game",
+    config: { currency: "USD", smallBlind: 2, bigBlind: 5, buyIn: 500, players: 6 },
+    stacks: Array(6).fill(500),
+  };
+  for (const [bigBlindCents, expected] of [[undefined, undefined], [200, 12.5]] as const) {
+    const historical = session("historical", 22500, { durationMinutes: 60, bigBlindCents });
+    const linked = sessionPresetDraft(historical, preset, { editing: true, cashEdited: false });
+    assert.equal(linked.bigBlind, undefined);
+    assert.equal(summarizeBankroll([linked.draft], [], "USD").bbPerHour, expected);
+  }
 });
 
 test("advice trend uses comparable hands, review time, and the largest drop by recommended action", () => {

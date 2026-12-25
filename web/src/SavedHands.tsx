@@ -637,7 +637,7 @@ function SessionEditor({
       setDraft({ ...draft, presetId: undefined, presetName: undefined });
       return;
     }
-    const next = sessionPresetDraft(draft, preset, { editing: !!session, buy, cash, cashEdited: cashEdited.current, bigBlind });
+    const next = sessionPresetDraft(draft, preset, { editing: !!session, buy, cash, cashEdited: cashEdited.current });
     setDraft(next.draft);
     if (next.buyIn !== undefined) setBuyIn(next.buyIn);
     if (next.cashOut !== undefined) setCashOut(next.cashOut);
