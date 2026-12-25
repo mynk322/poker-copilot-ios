@@ -94,4 +94,68 @@ final class PreflopChartTests: XCTestCase {
             XCTFail("Expected cancellation")
         } catch is CancellationError { }
     }
+
+    func testOpenRangeShiftsWithOpponentTendency() throws {
+        let button = Chart.Configuration()
+        let baseline = try Chart.entries(for: button)
+        func raises(_ entries: [Chart.Entry]) -> Set<HandClass> { Set(entries.filter { $0.play == .raise }.map(\.hand)) }
+        XCTAssertTrue(raises(baseline).isStrictSubset(of: raises(try Chart.entries(for: button, style: .rock))))
+        XCTAssertTrue(raises(try Chart.entries(for: button, style: .maniac)).isStrictSubset(of: raises(baseline)))
+        let station = try Chart.entries(for: button, style: .callingStation)
+        XCTAssertEqual(raises(station), raises(baseline))
+        XCTAssertEqual(station.first { $0.hand.description == "AA" }?.amount, 3)
+        XCTAssertFalse(station.contains { $0.reasons.contains { $0.hasPrefix("Equity ") } })
+    }
+
+    func testFacingOpenRangeShiftsWithOpenerTendency() throws {
+        let config = Chart.Configuration(seat: .bigBlind, scenario: .facingOpen)
+        let nit = try Chart.entries(for: config, style: .rock)
+        let maniac = try Chart.entries(for: config, style: .maniac)
+        func combos(_ entries: [Chart.Entry]) -> Int {
+            entries.filter { $0.play != .fold }.reduce(0) { $0 + $1.hand.comboCount }
+        }
+        XCTAssertGreaterThan(combos(maniac), combos(nit))
+        XCTAssertTrue(try XCTUnwrap(nit.first { $0.hand.description == "AA" }).play == .raise)
+    }
+
+    func testLiveSpotUsesItsActionSizesAndReads() throws {
+        // Chips, not BB: a 3 BB button open faced by the big blind at 1/2.
+        let state = GameState(hero: HandClass("AA")!.combos[0], heroPosition: .bigBlind,
+                              opponents: [Opponent(profile: PlayerProfile(style: .rock), position: .button,
+                                                   preflopAction: .raised, stack: 194, committed: 6)],
+                              pot: 9, toCall: 4, heroCommitted: 2, heroStack: 198, bigBlind: 2, tableSize: 6)
+        let entries = try Chart.entries(at: state)
+        for name in ["AA", "JTs", "72o"] {
+            let entry = try XCTUnwrap(entries.first { $0.hand.description == name })
+            var spot = state
+            spot.hero = entry.hand.combos[0]
+            let advice = try Advisor.recommend(spot, options: Chart.equityOptions)
+            XCTAssertEqual(entry.play == .fold, advice.action == .fold)
+            if advice.action == .raise { XCTAssertEqual(entry.amount, advice.raiseTo! / 2) }
+            if advice.action == .call { XCTAssertEqual(entry.amount, 2) }
+        }
+        let maniac = try Chart.entries(at: state, style: .maniac)
+        XCTAssertNotEqual(entries.map(\.play), maniac.map(\.play))
+    }
+
+    func testLimpedBigBlindShowsCheckInsteadOfFold() throws {
+        let state = GameState(hero: HandClass("72o")!.combos[0], heroPosition: .bigBlind,
+                              opponents: [Opponent(position: .button, preflopAction: .limped, stack: 99, committed: 1)],
+                              pot: 2.5, toCall: 0, heroCommitted: 1, heroStack: 99, bigBlind: 1, tableSize: 6)
+        let entries = try Chart.entries(at: state)
+        XCTAssertFalse(entries.contains { $0.play == .fold })
+        XCTAssertEqual(entries.first { $0.hand.description == "72o" }?.amount, 0)
+    }
+
+    func testAllInBlindIsChartedWithRealEquity() throws {
+        let state = GameState(hero: HandClass("AA")!.combos[0], heroPosition: .button,
+                              opponents: [Opponent(position: .bigBlind, stack: 0, committed: 1)],
+                              pot: 1.5, toCall: 0.5, heroCommitted: 0.5, heroStack: 99.5, bigBlind: 1, tableSize: 2)
+        for entry in try Chart.entries(at: state) {
+            var spot = state
+            spot.hero = entry.hand.combos[0]
+            let advice = try Advisor.recommend(spot, options: Chart.equityOptions)
+            XCTAssertEqual(entry.play == .fold, advice.action == .fold, entry.hand.description)
+        }
+    }
 }

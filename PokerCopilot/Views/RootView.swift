@@ -50,6 +50,7 @@ struct TableView: View {
     @State private var sheet: TableSheet?
     @State private var resetConfirmation = false
     @State private var savedNotice = false
+    @State private var showsRange = false
 
     var body: some View {
         NavigationStack {
@@ -75,6 +76,12 @@ struct TableView: View {
                         }.accessibilityLabel("Table setup")
                     }
                     QuickEntryBar()
+                    Button { showsRange = true } label: {
+                        Label("Preflop range for this seat", systemImage: "square.grid.3x3.fill")
+                            .font(.subheadline.weight(.semibold)).frame(maxWidth: .infinity, minHeight: 44)
+                            .foregroundStyle(Palette.green).background(.white, in: RoundedRectangle(cornerRadius: 12))
+                            .overlay(RoundedRectangle(cornerRadius: 12).stroke(Palette.gold.opacity(0.6), lineWidth: 1))
+                    }.buttonStyle(.plain).accessibilityIdentifier("table-range-button")
                     VStack(spacing: 8) {
                         HStack(spacing: 4) {
                             ForEach(Street.allCases) { street in
@@ -109,6 +116,12 @@ struct TableView: View {
                 case let .cards(hero, index): CardPickerView(isHero: hero, initialIndex: index)
                 case let .player(index): PlayerEditorView(index: index)
                 case .scan: ScanView()
+                }
+            }
+            .sheet(isPresented: $showsRange) {
+                NavigationStack {
+                    PreflopChartView(startsAtTable: true)
+                        .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Close") { showsRange = false }.tint(Palette.green) } }
                 }
             }
             .confirmationDialog("Start a new hand?", isPresented: $resetConfirmation, titleVisibility: .visible) {

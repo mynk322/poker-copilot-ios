@@ -19,7 +19,7 @@ public enum StreetAction: String, Codable, Sendable, CaseIterable {
     case none, checked, called, bet, raised
 }
 
-public struct Opponent: Codable, Sendable, Equatable {
+public struct Opponent: Codable, Sendable, Hashable {
     public var profile: PlayerProfile
     public var position: Position?
     public var preflopAction: PreflopAction
@@ -43,7 +43,7 @@ public struct Opponent: Codable, Sendable, Equatable {
 }
 
 /// Everything the advisor needs about the hand, in chips.
-public struct GameState: Codable, Sendable, Equatable {
+public struct GameState: Codable, Sendable, Hashable {
     public var hero: HoleCards
     public var board: [Card]
     public var heroPosition: Position
