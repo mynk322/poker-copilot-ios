@@ -4,6 +4,7 @@
  */
 import { evaluate } from "./evaluator";
 import { bettingLimits, callPrice, chipStep, normalizedTable } from "./betting";
+import { estimateFoldEquity, postflopRaiseEV } from "./fold-equity";
 import { parseRange } from './ranges';
 import { isTendency, money, seatPosition } from "./types";
 import type { Player, Style, TableState, Tendency } from "./types";
@@ -279,7 +280,7 @@ export function decision(
     bb = table.bigBlind;
   const committed = table.committed || 0,
     currentBet = committed + table.toCall;
-  const { call, required } = callPrice(table);
+  const { call, pot, required } = callPrice(table);
   const limits = bettingLimits(table);
   const
     pos = seatPosition(table);
@@ -305,25 +306,32 @@ export function decision(
   const round = (x: number) => Number((Math.round(x / chip) * chip).toFixed(8));
   const roundUp = (x: number) => Number((Math.ceil(x / chip - 1e-9) * chip).toFixed(8));
   let exploit: string | undefined;
+  let raiseEstimate: { raiseTo: number; foldEquity: number; raiseEV: number } | undefined;
   const result = (action: Action, amount: number, reason: string) => ({
     action,
     amount,
     reason,
     ...(exploit ? { exploit } : {}),
+    ...raiseEstimate,
   });
   const checkFold = (reason: string) =>
     result(table.toCall > 0 ? "Fold" : "Check", 0, reason);
   const callNow = (reason: string) =>
     result(table.toCall >= table.stack ? "All-in" : "Call", call, reason);
-  const raise = (target: number, reason: string) => {
-    if (!limits.canRaise) return table.toCall > 0 ? callNow("No legal raise can be called at these effective stacks; call only if the price is right.") : result("Check", 0, "Nobody can call a legal bet at these effective stacks.");
+  const raiseSize = (target: number) => {
     const floor = limits.minimum < limits.all ? roundUp(limits.minimum) : limits.minimum;
     const cap=limits.maximum>=limits.all ? limits.all : Math.max(floor,Math.floor(limits.maximum/chip+1e-9)*chip);
     const total = Math.min(cap, Math.max(round(target), floor));
+    const allIn = limits.maximum >= limits.all && total - committed >= table.stack * 0.7;
+    return { total, floor, cap, allIn };
+  };
+  const raise = (target: number, reason: string) => {
+    if (!limits.canRaise) return table.toCall > 0 ? callNow("No legal raise can be called at these effective stacks; call only if the price is right.") : result("Check", 0, "Nobody can call a legal bet at these effective stacks.");
+    const { total, floor, cap, allIn } = raiseSize(target);
     if (total < floor) return table.toCall > 0 ? callNow("No full legal raise fits the effective stack.") : result("Check", 0, "No full legal bet fits the effective stack.");
     const amount = total - committed;
     const why = total > limits.deepest ? reason+` The opponent is all-in at ${money(table,limits.deepest)}; chips above that are uncalled and returned. The displayed size preserves the full legal minimum.` : total < limits.all && total >= cap ? reason + " Capped at what the deepest opponent can match." : reason;
-    return limits.maximum >= limits.all && amount >= table.stack * 0.7
+    return allIn
       ? result("All-in", table.stack, reason)
       : result(currentBet === 0 ? "Bet" : "Raise", amount, why);
   };
@@ -431,6 +439,15 @@ export function decision(
     drawing = board.length !== 5;
   if (tendency) exploit = sizingRead[tendency];
   if (table.toCall > 0) {
+    const raiseTarget = currentBet + (table.pot + table.toCall) * (stations ? 1 : 0.8);
+    const size = raiseSize(raiseTarget);
+    const raiseTo = size.allIn ? limits.all : size.total;
+    raiseEstimate = {
+      raiseTo,
+      foldEquity: estimateFoldEquity(table, raiseTo),
+      raiseEV: postflopRaiseEV(table, equity, raiseTo),
+    };
+    const improvesOnShowdown = raiseEstimate.raiseEV > Math.max(0, equity * (pot + call) - call);
     const bettors = opponents.filter(p => p.action === "bet" || p.action === "raised");
     const bettor = sharedTendency(bettors.length ? bettors : opponents.filter(p => p.action !== "called" && p.action !== "checked"));
     const facingRaise = bettors.some(p => p.action === "raised");
@@ -456,12 +473,12 @@ export function decision(
       exploit = "LAG: Keep their wider betting range in when your equity covers the call.";
     if (
       equity >= 0.72 + 0.05 * (n - 1) - (stations ? 0.07 : 0) + (bettor === "LAG" ? .06 : bettor === "Maniac" ? 0 : caution) &&
-      table.stack > table.toCall
+      improvesOnShowdown
     ) {
       if (!drawing && bettor === "Maniac")
         exploit = "Maniac: Raise strong hands for river value; there is no later street to trap.";
       return raise(
-        currentBet + (table.pot + table.toCall) * (stations ? 1 : 0.8),
+        raiseTarget,
         "Well ahead of their betting range: raise for value.",
       );
     }
@@ -472,11 +489,12 @@ export function decision(
       equity >= (bettor === "Nit" && !facingRaise ? .35 : .4) &&
       foldsOften &&
       !(facingRaise && (bettor === "Nit" || bettor === "TAG")) &&
-      limits.effectiveStack > table.toCall * 3
+      limits.effectiveStack > table.toCall * 3 &&
+      improvesOnShowdown
     )
       return raise(
-        currentBet + (table.pot + table.toCall) * 0.8,
-        `A ${outs}-card draw is a semi-bluff candidate, not a mandatory raise. Calling is also reasonable; raising assumes this opponent can fold.`,
+        raiseTarget,
+        `A ${outs}-card draw is a semi-bluff candidate, not a mandatory raise. The fold-adjusted raise estimate beats the showdown call estimate.`,
       );
     return equity + implied >= required + caution
       ? callNow(
