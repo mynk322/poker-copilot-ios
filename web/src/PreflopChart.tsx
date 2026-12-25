@@ -18,6 +18,8 @@ import {
   availableOpeners,
   availablePositions,
   comboCount,
+  compareTendencyShift,
+  EXPLOIT_TENDENCIES,
   HAND_CLASSES,
   handCategory,
   handExplanation,
@@ -26,7 +28,7 @@ import {
   POSITION_INFO,
   recommendHand,
 } from "./preflop";
-import type { RangeAction, RangeSpot, TableSize } from "./preflop";
+import type { ExploitTendency, RangeAction, RangeSpot, TableSize } from "./preflop";
 import {
   RANGE_QUIZ_HAND_COUNT,
   availableRangeActions,
@@ -42,6 +44,7 @@ import type { RangeDecisionResult, RangeTrainerStats } from "./range-trainer";
 import "./preflop.css";
 
 const ACTIONS: RangeAction[] = ["Raise", "Call", "Fold"];
+const formatDelta = (delta: number) => delta === 0 ? "0.0 pp" : `${delta > 0 ? "+" : "−"}${Math.abs(delta).toFixed(1)} pp`;
 
 type LabMode = "explore" | "trainer";
 type QuizMode = "hands" | "matrix";
@@ -49,6 +52,7 @@ type QuizMode = "hands" | "matrix";
 export function PreflopChart({
   onRecordRangeDecision,
   onMarkStudyDay,
+  onLoadComboToLiveTable,
 }: {
   onRecordRangeDecision?: (
     spot: RangeSpot,
@@ -56,6 +60,7 @@ export function PreflopChart({
     guess: RangeAction,
   ) => void;
   onMarkStudyDay?: () => void;
+  onLoadComboToLiveTable?: (hand: string, spot: RangeSpot, tendency: ExploitTendency) => void;
 }) {
   const [spot, setSpot] = useState<RangeSpot>({
     size: 6,
@@ -68,6 +73,7 @@ export function PreflopChart({
     window.matchMedia("(max-width: 600px)").matches,
   );
   const [labMode, setLabMode] = useState<LabMode>("explore");
+  const [tendency, setTendency] = useState<ExploitTendency>("Balanced");
   const [quizMode, setQuizMode] = useState<QuizMode>("hands");
   const [quizSeed, setQuizSeed] = useState(() => Date.now());
   const [quizIndex, setQuizIndex] = useState(0);
@@ -110,10 +116,20 @@ export function PreflopChart({
     resetQuizForSpot(next);
   };
 
+  const isTrainer = labMode === "trainer";
+  const activeTendency = isTrainer ? "Balanced" : tendency;
   const positions = availablePositions(spot.size, spot.scenario);
-  const actions = useMemo(
+  const balancedActions = useMemo(
     () => HAND_CLASSES.map((hand) => recommendHand(hand, spot)),
     [spot],
+  );
+  const actions = useMemo(
+    () => activeTendency === "Balanced" ? balancedActions : HAND_CLASSES.map((hand) => recommendHand(hand, spot, activeTendency)),
+    [spot, activeTendency, balancedActions],
+  );
+  const shift = useMemo(
+    () => activeTendency === "Balanced" ? null : compareTendencyShift(spot, activeTendency),
+    [spot, activeTendency],
   );
   const counts = useMemo(
     () =>
@@ -136,11 +152,11 @@ export function PreflopChart({
   const availActions = useMemo(() => availableRangeActions(spot), [spot]);
   const activeBrush = availActions.includes(matrixBrush) ? matrixBrush : availActions[0];
 
-  const action = recommendHand(selected, spot);
+  const action = actions[HAND_CLASSES.indexOf(selected)];
   const info = POSITION_INFO[spot.position];
   const seatLabel = spot.size === 2 && spot.position === "SB" ? "SB / BTN" : spot.position;
+  const loadCombo = onLoadComboToLiveTable && (() => onLoadComboToLiveTable(selected, spot, tendency));
 
-  const isTrainer = labMode === "trainer";
   const isHandsQuiz = isTrainer && quizMode === "hands";
   const isMatrixQuiz = isTrainer && quizMode === "matrix";
   const quizComplete = isHandsQuiz && quizIndex >= quizDeck.length;
@@ -374,6 +390,39 @@ export function PreflopChart({
           )}
         </div>
 
+        {!isTrainer && (
+          <div className="range-exploit-controls">
+            <fieldset className="range-control">
+              <legend>Opponent Tendency</legend>
+              <div className="range-tendency-tags">
+                {EXPLOIT_TENDENCIES.map(({ id, label, summary }) => (
+                  <button
+                    key={id}
+                    type="button"
+                    aria-pressed={tendency === id}
+                    title={summary}
+                    onClick={() => setTendency(id)}
+                  >
+                    {label}
+                  </button>
+                ))}
+              </div>
+            </fieldset>
+            <div aria-live="polite">
+              {shift && (
+                <div className="range-shift-summary">
+                  <strong>Live Exploitative Shift</strong>
+                  <span>{shift.shiftedCombos} combos shifted across {shift.shiftedHands} cells vs. Balanced</span>
+                  <ul aria-label="Percentage-point changes from Balanced">
+                    {ACTIONS.map((item) => <li key={item}>{item} <b>{formatDelta(shift.deltas[item])}</b></li>)}
+                  </ul>
+                  <p>{shift.reason}</p>
+                </div>
+              )}
+            </div>
+          </div>
+        )}
+
         {isTrainer ? (
           <div className="range-trainer-bar" data-testid="range-trainer-bar">
             <div className="range-quiz-submodes" role="group" aria-label="Range Trainer quiz mode">
@@ -534,6 +583,11 @@ export function PreflopChart({
                 >
                   Hand &amp; position <ArrowUpRight size={14} />
                 </button>
+                {loadCombo && (
+                  <button type="button" className="range-load-combo" onClick={loadCombo}>
+                    Load {selected} into Live Table
+                  </button>
+                )}
               </div>
             )}
 
@@ -563,6 +617,7 @@ export function PreflopChart({
                 >
                   {HAND_CLASSES.map((hand, index) => {
                     const trueAction = actions[index];
+                    const shifted = trueAction !== balancedActions[index];
                     const quizRes = isTrainer ? activeResultsMap[hand] : undefined;
                     const isTarget = isHandsQuiz && targetHand === hand;
                     const showColor =
@@ -586,11 +641,11 @@ export function PreflopChart({
                         ref={(element) => {
                           cells.current[index] = element;
                         }}
-                        className={`range-cell ${colorClass} ${statusClass} ${hand.length === 2 ? "range-pair" : ""} ${isSelected ? "range-selected" : ""}`}
+                        className={`range-cell ${colorClass} ${statusClass} ${hand.length === 2 ? "range-pair" : ""} ${isSelected ? "range-selected" : ""} ${shifted ? "range-shifted" : ""}`}
                         aria-label={
                           isTrainer
                             ? `${hand}, ${handCategory(hand)}${quizRes ? `, ${quizRes.correct ? "correct" : "missed"}, ${trueAction}` : isTarget ? ", active quiz hand" : showColor ? `, untested, ${trueAction}` : ", untested"}`
-                            : `${hand}, ${handCategory(hand)}, ${trueAction}`
+                            : `${hand}, ${handCategory(hand)}, ${trueAction}${shifted ? `, shifted from ${balancedActions[index]} in Balanced` : ""}`
                         }
                         aria-pressed={isTrainer ? Boolean(quizRes) : isSelected}
                         tabIndex={selected === hand || isTarget ? 0 : -1}
@@ -634,7 +689,7 @@ export function PreflopChart({
                 ? `Tap any cell to test if it is a ${activeBrush} from ${seatLabel}. Pairs run diagonally; suited above, offsuit below.`
                 : isHandsQuiz
                   ? "Unanswered cells stay hidden until you commit. Answered cells light up with your result."
-                  : "Tap a hand to explore. Pairs run diagonally; suited above, offsuit below. Use arrow keys to move."}
+                  : `Tap a hand to explore. Pairs run diagonally; suited above, offsuit below. Use arrow keys to move.${shift?.shiftedHands ? " A corner dot marks a change from Balanced." : ""}`}
             </p>
           </div>
 
@@ -839,8 +894,13 @@ export function PreflopChart({
                     <span>· {comboCount(selected)} combinations</span>
                   </p>
                   <p className="range-explanation">
-                    {handExplanation(selected, spot)}
+                    {handExplanation(selected, spot, activeTendency)}
                   </p>
+                  {loadCombo && (
+                    <button type="button" className="range-load-combo" onClick={loadCombo}>
+                      Load {selected} into Live Table
+                    </button>
+                  )}
                 </div>
                 <div className="range-position-coach">
                   <p className="eyebrow">THE POSITION COACH</p>
