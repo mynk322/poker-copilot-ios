@@ -26,7 +26,7 @@ struct QuickSprintCard: View {
     }
 }
 
-private struct QuickSprintView: View {
+struct QuickSprintView: View {
     @EnvironmentObject private var trainer: DailyTrainerStore
     @EnvironmentObject private var drills: LeakDrillStore
     @State private var prepared: [QuickSprint.Hand]?
@@ -35,10 +35,23 @@ private struct QuickSprintView: View {
     @State private var failed = false
     @State private var retry = 0
     private let clock = ContinuousClock()
+    let targetedLeak: SessionLeak?
+
+    init(targetedLeak: SessionLeak? = nil) {
+        self.targetedLeak = targetedLeak
+    }
 
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 16) {
+                if let targetedLeak {
+                    VStack(alignment: .leading, spacing: 6) {
+                        Eyebrow(text: "Targeted leak drill")
+                        Text(targetedLeak.title).font(.system(.title2, design: .serif)).foregroundStyle(Palette.green)
+                            .accessibilityAddTraits(.isHeader)
+                        Text(targetedLeak.spotSummary).font(.subheadline).foregroundStyle(Palette.muted)
+                    }
+                }
                 if let sprint {
                     if sprint.showsSummary { summary(sprint) }
                     else { round(sprint) }
@@ -65,7 +78,8 @@ private struct QuickSprintView: View {
             Eyebrow(text: "Playbook · Timed practice")
             Text("Five hands.\nOne minute.").font(.system(.largeTitle, design: .serif)).foregroundStyle(Palette.green)
                 .accessibilityAddTraits(.isHeader)
-            Text("Go from preflop to river. Each decision reveals the estimated EV you left on the table.")
+            Text(targetedLeak == nil ? "Go from preflop to river. Each decision reveals the estimated EV you left on the table." :
+                    "Practice five versions of this spot. Each decision reveals the estimated EV you left on the table.")
                 .foregroundStyle(Palette.muted)
             PaperPanel {
                 VStack(alignment: .leading, spacing: 10) {
@@ -176,7 +190,11 @@ private struct QuickSprintView: View {
         failed = false
         trainer.refresh()
         let day = trainer.dayID
-        let worker = Task.detached(priority: .userInitiated) { try QuickSprint.prepare(day: day) }
+        let leak = targetedLeak
+        let worker = Task.detached(priority: .userInitiated) {
+            if let leak { return try QuickSprint.prepareTargeted(leak: leak) }
+            return try QuickSprint.prepare(day: day)
+        }
         do {
             let hands = try await withTaskCancellationHandler { try await worker.value } onCancel: { worker.cancel() }
             try Task.checkCancellation()
@@ -200,6 +218,7 @@ private struct QuickSprintView: View {
         sprint = active
         if active.isComplete {
             drills.recordSprint(active)
+            if let targetedLeak { drills.markLeakPatched(targetedLeak.id) }
             trainer.refresh()
         }
     }

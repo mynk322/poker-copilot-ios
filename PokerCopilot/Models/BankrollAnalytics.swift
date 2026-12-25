@@ -122,9 +122,12 @@ struct SessionRecapSummary {
     let reviewedCount: Int
     let biggestPotHand: SavedHand?
     let replayURL: URL?
+    let topLeakPatched: String?
+    var shareURL: URL { replayURL ?? URL(string: "https://river.mynk322.in")! }
 
-    init(session: PokerSession, hands: [SavedHand]) {
+    init(session: PokerSession, hands: [SavedHand], topLeakPatched: String? = nil) {
         self.session = session
+        self.topLeakPatched = topLeakPatched
         let ids = Set(session.handIDs)
         let linked = hands.filter { ids.contains($0.id) && $0.table.currency == session.currency }
         let alignment = ActionBreakdown.summary(linked)

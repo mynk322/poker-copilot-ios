@@ -77,6 +77,43 @@ struct QuickSprint {
             return Hand(drill: drill, evaluation: try drill.evaluate())
         }
     }
+
+    enum PreparationError: Error { case notEnoughTargetedHands }
+
+    static func prepareTargeted(leak: SessionLeak) throws -> [Hand] {
+        var prepared: [Hand] = []
+        func append(_ drill: LeakDrillSpot) throws {
+            try Task.checkCancellation()
+            guard drill.spot.state.isDrillDecision,
+                  !prepared.contains(where: { $0.drill.spot.state == drill.spot.state }),
+                  let evaluation = try? drill.evaluate() else { return }
+            prepared.append(Hand(drill: drill, evaluation: evaluation))
+        }
+
+        for hand in leak.hands {
+            try Task.checkCancellation()
+            guard hand.table.street == leak.street, hand.table.heroPosition == leak.heroPosition,
+                  hand.advice?.action == leak.advisedAction,
+                  let drill = LeakDrillSpot.saved(hand, category: leak.spotSummary, reason: leak.detail) else { continue }
+            try append(drill)
+            if prepared.count == handCount { return prepared }
+        }
+        guard let original = LeakDrillSpot.saved(leak.representativeHand, category: leak.spotSummary, reason: leak.detail) else {
+            throw PreparationError.notEnoughTargetedHands
+        }
+        let base = original.spot.state
+        for step in 1...handCount * 3 {
+            var state = base
+            state.pot += max(base.bigBlind, base.pot / 8) * Double(step)
+            let id = "\(leak.id):\(original.id):pot-\(step)"
+            try append(LeakDrillSpot(id: id, category: leak.spotSummary, reason: leak.detail,
+                                     spot: TrainerSpot(title: "Same spot, different pot", state: state,
+                                                       seed: LeakDrillSpot.seed(for: id)),
+                                     originalAction: nil, advisedAction: nil, sourceTags: []))
+            if prepared.count == handCount { return prepared }
+        }
+        throw PreparationError.notEnoughTargetedHands
+    }
 }
 
 struct RangeQuiz {
