@@ -69,13 +69,19 @@ struct LibraryView: View {
                     PerformanceBreakdownCard(hands: filteredHands, sessions: store.sessions, isFiltered: filter.isActive)
                         .listRowInsets(EdgeInsets(top: 8, leading: 0, bottom: 12, trailing: 0))
                 }.listRowBackground(Color.clear).listRowSeparator(.hidden)
-                if filteredHands.contains(where: \.canChallenge) {
+                let playable = filteredHands.filter(\.canChallenge).count
+                if playable > 0 {
                     Section("Beat My Pack · challenge a friend") {
-                        ToughestPackLink(hands: filteredHands)
-                        Button { buildingPack = true } label: {
-                            Label("Choose 3 hands", systemImage: "checklist")
-                                .frame(maxWidth: .infinity, minHeight: 36, alignment: .leading)
-                        }.font(.subheadline.weight(.semibold)).buttonStyle(.bordered).tint(Palette.green)
+                        if playable < ChallengePack.limit {
+                            Text("A pack needs \(ChallengePack.limit) playable hands. \(filter.isActive ? "Your filters match" : "You have") \(playable).")
+                                .font(.subheadline).foregroundStyle(Palette.muted)
+                        } else {
+                            ToughestPackLink(hands: filteredHands)
+                            Button { buildingPack = true } label: {
+                                Label("Choose 3 hands", systemImage: "checklist")
+                                    .frame(maxWidth: .infinity, minHeight: 36, alignment: .leading)
+                            }.font(.subheadline.weight(.semibold)).buttonStyle(.bordered).tint(Palette.green)
+                        }
                     }.listRowBackground(Color.white)
                 }
                 Section {
