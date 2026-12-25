@@ -38,7 +38,7 @@ export function packURL(entries: PackSpot[], base = publicSpotBase) {
 }
 
 function savedSpotURL(hand: SavedHand) {
-  return savedChallengeURL(hand, decisionTable(hand.table));
+  return savedChallengeURL(hand, decisionTable(hand.table), !hand.table.bettingConfirmed);
 }
 
 export function savedPackURL(hands: SavedHand[]) {

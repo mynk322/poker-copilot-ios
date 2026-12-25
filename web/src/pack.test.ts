@@ -31,6 +31,17 @@ test('three saved hands round-trip through the public pack link with sender play
   assert.equal(pack.spots[2].table.currency, 'CAD');
 });
 
+test('unconfirmed wagers omit the sender’s recorded call from the pack', () => {
+  const unconfirmed = saved('a', { table: { ...table, bettingConfirmed: false }, actualAction: 'Call', actualAmount: 8 });
+  const url = new URL(savedPackURL([unconfirmed, saved('b'), saved('c')]));
+  const first = new URLSearchParams(url.searchParams.getAll('s')[0]);
+  assert.equal(first.has('actual'), false);
+  assert.equal(first.has('actualAmt'), false);
+  const pack = readPack(url.search);
+  assert.ok(pack?.spots);
+  assert.equal(pack.spots[0].actual, undefined);
+});
+
 test('non-pack URLs are ignored and incomplete or invalid pack spots are rejected', () => {
   assert.equal(readPack(core), null);
   assert.equal(readPack('?pack=2'), null);
