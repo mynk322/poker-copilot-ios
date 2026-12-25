@@ -127,8 +127,15 @@ extension SavedHand {
     /// The recorded play as challenge links encode it: bets and all-ins are raises.
     var sharedPlay: (action: ReviewAction, amount: Double?)? {
         guard let actualAction else { return nil }
-        let action = actualAction == .bet || actualAction == .allIn ? ReviewAction.raise : actualAction
-        let amount = actualAmount.flatMap { action.hasAmount && $0.isFinite && $0 >= 0 ? $0 : nil }
+        var action = actualAction == .bet || actualAction == .allIn ? ReviewAction.raise : actualAction
+        var amount = actualAmount.flatMap { action.hasAmount && $0.isFinite && $0 >= 0 ? $0 : nil }
+        if actualAction == .allIn, let game = table.engineState, game.heroStack <= game.toCall {
+            action = .call
+            // The recorded all-in may be the chips added or the street total.
+            if let entered = amount, [game.heroStack, game.heroCommitted + game.heroStack].contains(where: { abs(entered - $0) < 1e-6 }) {
+                amount = game.heroStack
+            }
+        }
         return (action, amount)
     }
 

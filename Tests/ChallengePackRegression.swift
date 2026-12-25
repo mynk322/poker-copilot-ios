@@ -7,6 +7,7 @@ struct ChallengePackRegression {
         futureCards()
         compactBounds()
         toughestSpots()
+        allInCall()
         print("Challenge pack regressions passed: 3-hand encoding, future-card exclusion, compact URL bounds, toughest spots")
     }
 
@@ -91,6 +92,27 @@ struct ChallengePackRegression {
 
         let typical = ChallengePack.url(for: [hand(.flop), hand(.turn), hand(.river)])!.absoluteString
         precondition(typical.count < 250, "Typical pack is \(typical.count) characters")
+    }
+
+    static func allInCall() {
+        var short = hand(.flop, pot: 100)
+        short.table.toCall = 50
+        short.table.heroStack = 40
+        short.table.heroCommitted = 10
+        short.actualAction = .allIn
+        for (entered, shared) in [(40.0, "40"), (50.0, "40"), (33.0, "33")] {
+            short.actualAmount = entered
+            let q = query(ChallengePack.url(for: [short])!)
+            precondition(q["a1"] == "call" && q["m1"] == shared, "A covering bet makes an all-in a call")
+            let spot = query(short.challengeURL!)
+            precondition(spot["actual"] == "call" && spot["actualAmt"] == "\(shared).0")
+        }
+        short.table.toCall = 40
+        precondition(query(ChallengePack.url(for: [short])!)["a1"] == "call")
+        short.table.heroStack = 200
+        short.actualAmount = 210
+        let q = query(ChallengePack.url(for: [short])!)
+        precondition(q["a1"] == "raise" && q["m1"] == "210")
     }
 
     static func toughestSpots() {
