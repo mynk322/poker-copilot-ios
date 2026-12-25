@@ -45,7 +45,7 @@ struct ChallengePackPicker: View {
                 } header: {
                     Text("\(picked.count) of \(ChallengePack.limit) selected")
                 } footer: {
-                    Text("The link shows your cards, the board up to that street, bet sizes and your recorded play. Names, notes and results stay private. Hands without a playable decision are not listed.")
+                    Text("A pack is exactly \(ChallengePack.limit) hands. The link shows your cards, the board up to that street, bet sizes, opponent styles and stacks, and your recorded play. Names, notes and results stay private. Hands without a playable decision are not listed.")
                 }
             }.scrollContentBackground(.hidden).background(Palette.canvas)
                 .safeAreaInset(edge: .bottom) {

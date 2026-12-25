@@ -54,7 +54,7 @@ export function ShareSpot({ table, linkOnly = false, hand, estimated = false }: 
   </div>;
 }
 
-function useSpotAnalysis(table: TableState) {
+export function useSpotAnalysis(table: TableState) {
   const [data, setData] = useState<{ analysis: Analysis; choices: ChoiceEV[] } | null>(null);
   const [error, setError] = useState(''), [retry, setRetry] = useState(0);
   useEffect(() => {

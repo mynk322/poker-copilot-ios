@@ -17,6 +17,12 @@ struct ChallengePackRegression {
         return Dictionary(uniqueKeysWithValues: items.map { ($0.name, $0.value!) })
     }
 
+    static func spots(_ url: URL) -> [[String: String]] {
+        let items = URLComponents(url: url, resolvingAgainstBaseURL: false)!.queryItems!
+        precondition(items.map(\.name) == ["pack", "s", "s", "s"] && items[0].value == "1")
+        return items.dropFirst().map { query(URL(string: "https://river.mynk322.in/?\($0.value!)")!) }
+    }
+
     static func hand(_ street: Street, pot: Double = 24) -> SavedHand {
         var table = TableState()
         table.street = street
@@ -42,35 +48,34 @@ struct ChallengePackRegression {
         turn.actualAmount = 9
 
         let url = ChallengePack.url(for: [preflop, flop, turn])!
-        precondition(url.absoluteString.hasPrefix("https://river.mynk322.in/?pack=1&"))
-        let q = query(url)
-        precondition(q["pack"] == "1")
-        precondition(q["h1"] == "AsQs" && q["t1"] == "preflop" && q["p1"] == "3" && q["c1"] == "2" && q["s1"] == "200" && q["n1"] == "6" && q["d1"] == "3")
-        precondition(q["b1"] == nil && q["a1"] == nil && q["m1"] == nil && q["in1"] == "0")
-        precondition(q["t2"] == "flop" && q["b2"] == "Qh8c2s" && q["a2"] == "raise" && q["m2"] == "200")
-        precondition(q["sb2"] == nil && q["bb2"] == nil && q["cur2"] == nil, "Defaults are omitted")
-        precondition(q["t3"] == "turn" && q["p3"] == "33.5" && q["cur3"] == "EUR" && q["sb3"] == "0.5" && q["bb3"] == "1")
-        precondition(q["a3"] == "fold" && q["m3"] == nil)
-        let text = url.absoluteString
-        precondition(!text.contains("Private") && !text.contains("secret") && !text.contains("tag") && !text.contains(flop.id.uuidString))
+        precondition(url.absoluteString.hasPrefix("https://river.mynk322.in/?pack=1&s="))
+        let q = spots(url)
+        precondition(q.allSatisfy { $0["spot"] == "1" && $0["challenge"] == "1" })
+        precondition(q[0]["hero"] == "AsQs" && q[0]["street"] == "preflop" && q[0]["pot"] == "3.0" && q[0]["call"] == "2.0")
+        precondition(q[0]["stack"] == "200.0" && q[0]["players"] == "6" && q[0]["board"] == "" && q[0]["actual"] == nil)
+        precondition(q[1]["street"] == "flop" && q[1]["board"] == "Qh8c2s" && q[1]["actual"] == "raise" && q[1]["actualAmt"] == "200.0")
+        precondition(q[2]["street"] == "turn" && q[2]["pot"] == "33.5" && q[2]["currency"] == "EUR")
+        precondition(q[2]["actual"] == "fold" && q[2]["actualAmt"] == nil)
+        let text = url.absoluteString.removingPercentEncoding!.removingPercentEncoding!
+        precondition(!text.contains("Private") && !text.contains("secret") && !text.contains("My tag") && !text.contains(flop.id.uuidString))
 
-        let one = query(ChallengePack.url(for: [flop])!)
-        precondition(one["h1"] != nil && one["h2"] == nil)
         precondition(ChallengePack.url(for: []) == nil)
+        precondition(ChallengePack.url(for: [flop, turn]) == nil)
         precondition(ChallengePack.url(for: [flop, flop, flop, flop]) == nil)
         var incomplete = flop
         incomplete.table.hero[0] = nil
-        precondition(!incomplete.canChallenge && ChallengePack.url(for: [flop, incomplete]) == nil)
+        precondition(!incomplete.canChallenge && ChallengePack.url(for: [flop, turn, incomplete]) == nil)
     }
 
     static func futureCards() {
         let visible: [Street: String] = [.preflop: "", .flop: "Qh8c2s", .turn: "Qh8c2sKd", .river: "Qh8c2sKdJh"]
         for street in Street.allCases {
             let url = ChallengePack.url(for: [hand(street), hand(street), hand(street)])!
-            let q = query(url)
-            for index in 1...3 { precondition((q["b\(index)"] ?? "") == visible[street]) }
-            for future in ["Qh", "8c", "2s", "Kd", "Jh"] where !visible[street]!.contains(future) {
-                precondition(!url.absoluteString.contains(future), "\(future) leaked on \(street.title)")
+            for spot in spots(url) {
+                precondition(spot["board"] == visible[street])
+                for future in ["Qh", "8c", "2s", "Kd", "Jh"] where !visible[street]!.contains(future) {
+                    precondition(!spot.values.contains { $0.contains(future) }, "\(future) leaked on \(street.title)")
+                }
             }
         }
     }
@@ -80,18 +85,27 @@ struct ChallengePackRegression {
         worst.table.toCall = 999_999_999.9999
         worst.table.heroStack = 999_999_999.9999
         worst.table.heroCommitted = 999_999_999.9999
-        worst.table.smallBlind = 1_000_000.5
-        worst.table.bigBlind = 2_000_000.5
         worst.table.currency = "INR"
         worst.table.setPlayerCount(10)
-        worst.table.players = worst.table.players.map { var p = $0; p.note = String(repeating: "n", count: 5_000); return p }
+        worst.table.players = worst.table.players.map {
+            var p = $0
+            p.note = String(repeating: "n", count: 5_000)
+            p.preflopAction = "threeBet"
+            p.streetAction = "checked"
+            p.committed = 999_999_999.9999
+            return p
+        }
         worst.actualAction = .raise
         worst.actualAmount = 999_999_999.9999
         let longest = ChallengePack.url(for: [worst, worst, worst])!.absoluteString
-        precondition(longest.count < 600, "Worst case is \(longest.count) characters")
+        precondition(longest.count <= 12_000, "Worst case is \(longest.count) characters")
 
         let typical = ChallengePack.url(for: [hand(.flop), hand(.turn), hand(.river)])!.absoluteString
-        precondition(typical.count < 250, "Typical pack is \(typical.count) characters")
+        precondition(typical.count < 4_000, "Typical pack is \(typical.count) characters")
+
+        var oversized = worst
+        oversized.table.players[0].preflopAction = String(repeating: "x", count: 12_000)
+        precondition(ChallengePack.url(for: [oversized, worst, worst]) == nil)
     }
 
     static func allInCall() {
@@ -100,19 +114,20 @@ struct ChallengePackRegression {
         short.table.heroStack = 40
         short.table.heroCommitted = 10
         short.actualAction = .allIn
-        for (entered, shared) in [(40.0, "40"), (50.0, "40"), (33.0, "33")] {
+        for (entered, shared) in [(40.0, "40.0"), (50.0, "40.0"), (33.0, "33.0")] {
             short.actualAmount = entered
-            let q = query(ChallengePack.url(for: [short])!)
-            precondition(q["a1"] == "call" && q["m1"] == shared, "A covering bet makes an all-in a call")
-            let spot = query(short.challengeURL!)
-            precondition(spot["actual"] == "call" && spot["actualAmt"] == "\(shared).0")
+            for spot in spots(ChallengePack.url(for: [short, short, short])!) {
+                precondition(spot["actual"] == "call" && spot["actualAmt"] == shared, "A covering bet makes an all-in a call")
+            }
         }
         short.table.toCall = 40
-        precondition(query(ChallengePack.url(for: [short])!)["a1"] == "call")
+        precondition(query(short.challengeURL!)["actual"] == "call")
         short.table.heroStack = 200
-        short.actualAmount = 210
-        let q = query(ChallengePack.url(for: [short])!)
-        precondition(q["a1"] == "raise" && q["m1"] == "210")
+        for entered in [200.0, 210.0] {
+            short.actualAmount = entered
+            let q = query(short.challengeURL!)
+            precondition(q["actual"] == "raise" && q["actualAmt"] == "210.0", "A raising all-in is shared as the street total")
+        }
     }
 
     static func toughestSpots() {

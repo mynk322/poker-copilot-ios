@@ -129,11 +129,13 @@ extension SavedHand {
         guard let actualAction else { return nil }
         var action = actualAction == .bet || actualAction == .allIn ? ReviewAction.raise : actualAction
         var amount = actualAmount.flatMap { action.hasAmount && $0.isFinite && $0 >= 0 ? $0 : nil }
-        if actualAction == .allIn, let game = table.engineState, game.heroStack <= game.toCall {
-            action = .call
+        if actualAction == .allIn, let game = table.engineState {
+            let calls = game.heroStack <= game.toCall
+            if calls { action = .call }
             // The recorded all-in may be the chips added or the street total.
-            if let entered = amount, [game.heroStack, game.heroCommitted + game.heroStack].contains(where: { abs(entered - $0) < 1e-6 }) {
-                amount = game.heroStack
+            let total = game.heroCommitted + game.heroStack
+            if let entered = amount, [game.heroStack, total].contains(where: { abs(entered - $0) < 1e-6 }) {
+                amount = calls ? game.heroStack : total
             }
         }
         return (action, amount)

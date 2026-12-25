@@ -73,7 +73,7 @@ struct LibraryView: View {
                     Section("Beat My Pack · challenge a friend") {
                         ToughestPackLink(hands: filteredHands)
                         Button { buildingPack = true } label: {
-                            Label("Choose up to 3 hands", systemImage: "checklist")
+                            Label("Choose 3 hands", systemImage: "checklist")
                                 .frame(maxWidth: .infinity, minHeight: 36, alignment: .leading)
                         }.font(.subheadline.weight(.semibold)).buttonStyle(.bordered).tint(Palette.green)
                     }.listRowBackground(Color.white)

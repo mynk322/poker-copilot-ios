@@ -1,18 +1,19 @@
 import Foundation
 
-/// Public `?pack=1` contract: up to three spots, with each key suffixed by the spot number.
-/// h hero, b visible board, p pot, c call, s stack, n players, t street, d dealer seat.
-/// Optional: a actual play, m its amount, in hero committed, sb/bb (default 1/2), cur (default USD).
+/// Public `?pack=1` contract shared with the web app (`web/src/pack.ts`): exactly three `s` values,
+/// each the query of a single-spot challenge link.
 enum ChallengePack {
     static let limit = 3
 
     static func url(for hands: [SavedHand]) -> URL? {
-        guard (1...limit).contains(hands.count), hands.allSatisfy(\.canChallenge) else { return nil }
-        var components = URLComponents(string: "https://river.mynk322.in/")!
-        components.queryItems = [.init(name: "pack", value: "1")] + hands.enumerated().flatMap { index, hand in
-            items(for: hand).map { URLQueryItem(name: "\($0.name)\(index + 1)", value: $0.value) }
+        let spots = hands.compactMap { hand in
+            hand.challengeURL.flatMap { URLComponents(url: $0, resolvingAgainstBaseURL: false)?.percentEncodedQuery }
         }
-        return components.url
+        guard hands.count == limit, spots.count == limit else { return nil }
+        var components = URLComponents(string: "https://river.mynk322.in/")!
+        components.queryItems = [.init(name: "pack", value: "1")] + spots.map { URLQueryItem(name: "s", value: $0) }
+        // The web app rejects longer pack links.
+        return components.url.flatMap { $0.absoluteString.count <= 12_000 ? $0 : nil }
     }
 
     /// Mistakes first (tagged, or played against River's advice), then spots facing a bet,
@@ -35,37 +36,14 @@ enum ChallengePack {
         var picks: [SavedHand] = []
         for (hand, _, _, _) in ranked where picks.count < limit {
             // Hole cards and the flop are unordered; turn and river are not.
-            let cards = hand.table.board.prefix(hand.table.street.cardCount).compactMap { $0?.id }
-            let spot = hand.table.hero.compactMap { $0?.id }.sorted() + cards.prefix(3).sorted() + cards.dropFirst(3) +
-                items(for: hand).filter { !["h", "b", "a", "m"].contains($0.name) }.compactMap(\.value)
+            let table = hand.decisionSnapshot.table
+            let cards = table.board.prefix(table.street.cardCount).compactMap { $0?.id }
+            var spot = table.hero.compactMap { $0?.id }.sorted() + cards.prefix(3).sorted() + cards.dropFirst(3)
+            spot += [table.pot, table.toCall, table.heroStack, table.smallBlind, table.bigBlind].map { String($0) }
+            spot += [String(table.players.count), String(table.dealerSeat), table.street.title, table.currency,
+                     table.heroCommitted.map { String($0) } ?? ""]
             if seen.insert(spot).inserted { picks.append(hand) }
         }
         return picks
-    }
-
-    private static func items(for hand: SavedHand) -> [URLQueryItem] {
-        let table = hand.decisionSnapshot.table
-        func number(_ value: Double) -> String {
-            let rounded = (value * 10_000).rounded() / 10_000
-            return Int(exactly: rounded).map(String.init) ?? String(rounded)
-        }
-        var items: [URLQueryItem] = [
-            .init(name: "h", value: table.hero.compactMap { $0?.id }.joined()),
-            .init(name: "p", value: number(table.pot)), .init(name: "c", value: number(table.toCall)),
-            .init(name: "s", value: number(table.heroStack)), .init(name: "n", value: String(table.players.count + 1)),
-            .init(name: "t", value: table.street.title.lowercased()), .init(name: "d", value: String(table.dealerSeat))
-        ]
-        let board = table.board.prefix(table.street.cardCount).compactMap { $0?.id }.joined()
-        if !board.isEmpty { items.append(.init(name: "b", value: board)) }
-        if table.smallBlind != 1 || table.bigBlind != 2 {
-            items += [.init(name: "sb", value: number(table.smallBlind)), .init(name: "bb", value: number(table.bigBlind))]
-        }
-        if table.currency != "USD" { items.append(.init(name: "cur", value: table.currency)) }
-        if let committed = table.heroCommitted { items.append(.init(name: "in", value: number(committed))) }
-        if let play = hand.sharedPlay {
-            items.append(.init(name: "a", value: play.action.rawValue))
-            if let amount = play.amount { items.append(.init(name: "m", value: number(amount))) }
-        }
-        return items
     }
 }
