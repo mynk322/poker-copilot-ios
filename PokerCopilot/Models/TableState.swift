@@ -289,6 +289,23 @@ final class TableStore: ObservableObject {
             $0.isExample = false
         }
     }
+    func regularID(for player: TablePlayer) -> UUID? {
+        let name = player.name.trimmingCharacters(in: .whitespacesAndNewlines)
+        return regulars.first { $0.id == player.regularID && $0.name == name }?.id
+    }
+    func savePlayer(_ player: TablePlayer, toSeat index: Int) {
+        guard table.players.indices.contains(index) else { return }
+        var player = player
+        player.name = player.name.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !player.name.isEmpty else { return }
+        let note = player.note?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+        player.note = note.isEmpty ? nil : note
+        player.regularID = regularID(for: player)
+        updateTable {
+            $0.players[index] = player
+            $0.isExample = false
+        }
+    }
     func saveTablePreset(name: String, from table: TableState, defaultStack: Double? = nil) {
         let seats = table.players.enumerated().compactMap { index, player -> PresetSeatAssignment? in
             guard let regularID = player.regularID else { return nil }

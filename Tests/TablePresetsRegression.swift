@@ -118,6 +118,28 @@ struct TablePresetsRegression {
         precondition(finalStore.regulars.isEmpty && finalStore.tablePresets == [preset])
         precondition(finalStore.table == reopened.table && finalStore.saved[1].id == legacyHand.id)
         precondition(defaults.data(forKey: "river.sessions.v1") == original["river.sessions.v1"])
+        testSeatNameEdits(finalStore)
         print("Table preset and regulars regression checks passed")
+    }
+
+    @MainActor private static func testSeatNameEdits(_ store: TableStore) {
+        let regular = RegularPlayer(name: "Mina", style: .lag)
+        store.upsertRegular(regular)
+        store.assignRegular(regular, toSeat: 0)
+        var draft = store.table.players[0]
+        draft.name = "Mina A"
+        precondition(store.regularID(for: draft) == nil, "A different draft name must not target the existing regular")
+        draft.name = " Mina "
+        precondition(store.regularID(for: draft) == regular.id, "Returning to the regular's name must restore the link")
+        store.savePlayer(draft, toSeat: 0)
+        store.saveTablePreset(name: "Same regular", from: store.table)
+        precondition(store.table.players[0].name == "Mina" && store.table.players[0].regularID == regular.id)
+        precondition(store.tablePresets.last?.seatedRegulars.first?.regularID == regular.id)
+
+        draft.name = "Mina A"
+        store.savePlayer(draft, toSeat: 0)
+        store.saveTablePreset(name: "Renamed seat", from: store.table)
+        precondition(store.table.players[0].name == "Mina A" && store.table.players[0].regularID == nil)
+        precondition(store.regulars == [regular] && store.tablePresets.last?.seatedRegulars.isEmpty == true)
     }
 }

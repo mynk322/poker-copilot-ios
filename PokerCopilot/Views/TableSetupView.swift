@@ -156,10 +156,7 @@ struct PlayerEditorView: View {
     @State private var lastSavedRegular: RegularPlayer?
 
     private var name: Binding<String> {
-        Binding(get: { draft.name }, set: {
-            draft.name = String($0.prefix(RegularPlayer.nameLimit))
-            draft.regularID = nil
-        })
+        Binding(get: { draft.name }, set: { draft.name = String($0.prefix(RegularPlayer.nameLimit)) })
     }
 
     private var note: Binding<String> {
@@ -167,12 +164,13 @@ struct PlayerEditorView: View {
     }
 
     private var regularsSection: some View {
-        Section("Regulars roster") {
+        let effectiveRegularID = store.regularID(for: draft)
+        return Section("Regulars roster") {
             if !store.regulars.isEmpty {
                 ScrollView(.horizontal) {
                     HStack(spacing: 8) {
                         ForEach(store.regulars) { regular in
-                            let selected = draft.regularID == regular.id
+                            let selected = effectiveRegularID == regular.id
                             Button {
                                 regular.assign(to: &draft)
                                 lastSavedRegular = nil
@@ -191,7 +189,7 @@ struct PlayerEditorView: View {
                 }
                 .scrollIndicators(.hidden)
             }
-            let candidate = RegularPlayer(id: draft.regularID ?? UUID(), name: draft.name, style: draft.style, note: draft.note)
+            let candidate = RegularPlayer(id: effectiveRegularID ?? UUID(), name: draft.name, style: draft.style, note: draft.note)
             let didSave = lastSavedRegular == candidate
             Button {
                 store.upsertRegular(candidate)
@@ -241,14 +239,7 @@ struct PlayerEditorView: View {
                     ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } }
                     ToolbarItem(placement: .confirmationAction) {
                         Button("Save") {
-                            guard store.table.players.indices.contains(index) else { dismiss(); return }
-                            draft.name = draft.name.trimmingCharacters(in: .whitespacesAndNewlines)
-                            let trimmedNote = draft.note?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
-                            draft.note = trimmedNote.isEmpty ? nil : trimmedNote
-                            store.updateTable {
-                                $0.players[index] = draft
-                                $0.isExample = false
-                            }
+                            store.savePlayer(draft, toSeat: index)
                             dismiss()
                         }.disabled(draft.name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || ![draft.stack, draft.committed ?? 0].allSatisfy { $0.isFinite && $0 >= 0 && $0 <= 1_000_000_000 })
                     }
