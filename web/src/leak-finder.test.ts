@@ -1,0 +1,101 @@
+import assert from "node:assert/strict";
+import test from "node:test";
+import { createElement } from "react";
+import { renderToStaticMarkup } from "react-dom/server";
+import { PostSessionLeaks } from "./PostSessionLeaks";
+import { findSessionLeaks } from "./leak-finder";
+import { evaluateLeakDrillSpot, isDrillDecision } from "./leak-drills";
+import { allSprintSpecsAsSpots, buildTargetedQuickDrillSprint, evaluateQuickDrillSpot, evDeltaBB } from "./quick-drill";
+import { recapTopLeak } from "./session-recap";
+import type { SavedHand } from "./types";
+
+const spots = allSprintSpecsAsSpots();
+const preflop = spots.find((spot) => spot.id === "sprint:pf-bb-trash")!;
+const river = spots.find((spot) => spot.id === "sprint:rv-busted-draw")!;
+const hand = (id: string, patch: Partial<SavedHand> = {}): SavedHand => ({
+  id, date: "2026-05-20T12:00:00Z", tags: [], note: "", table: river.table,
+  actualAction: "Call", advice: { action: "Fold", amount: 0, reason: "" }, ...patch,
+});
+
+test("finds and ranks reviewed mismatches with EV in BB and exact saved replay", () => {
+  const a = hand("a"), b = hand("b"), match = hand("match", { actualAction: "Fold" });
+  const pre = hand("pre", { table: preflop.table });
+  const leaks = findSessionLeaks([b, pre, match, a, hand("unreviewed", { actualAction: undefined })]);
+  const [top] = leaks;
+  assert.equal(leaks.length, 2);
+  assert.equal(top.title, "Call instead of Fold");
+  assert.equal(top.street, 3);
+  assert.equal(top.mistakes, 2);
+  assert.equal(top.reviewed, 3);
+  assert.equal(top.fallbackCount, 0);
+  assert.equal(top.hand, a);
+  assert.deepEqual(top.spot?.table, a.table);
+  const evaluation = evaluateLeakDrillSpot(top.spot!, { trials: 2500 });
+  assert.equal(top.estimatedBB, -evDeltaBB(evaluation, "Call") * 2);
+  assert.ok(top.estimatedBB > leaks[1].estimatedBB);
+  assert.match(recapTopLeak(top, {}), /\+\d+\.\d{2} BB estimated/);
+  assert.match(recapTopLeak(top, { "saved:a": { attempts: 2, correct: 2, streak: 2 } }), /Patched in drills/);
+});
+
+test("ignores matching and unreviewable hands, with an empty report and recoverable worker error UI", () => {
+  assert.deepEqual(findSessionLeaks([]), []);
+  assert.deepEqual(findSessionLeaks([
+    hand("match", { actualAction: "Fold" }),
+    hand("no advice", { advice: undefined }),
+    hand("no play", { actualAction: undefined, tags: ["Mistake"] }),
+  ]), []);
+  const ui = (report: { leaks: ReturnType<typeof findSessionLeaks>; error?: boolean }) =>
+    renderToStaticMarkup(createElement(PostSessionLeaks, { report, onDrill: () => {} }));
+  assert.match(ui({ leaks: [] }), /No leaks found/);
+  assert.match(ui({ leaks: [], error: true }), /Could not analyze these hands/);
+  assert.match(ui({ leaks: findSessionLeaks([hand("live")]) }), /Drill This Leak Now/);
+});
+
+test("uses a bounded benchmark for unplayable or unpriceable hands and prefers a playable representative", () => {
+  const missing = hand("a", { table: { ...river.table, hero: [null, null] } });
+  const badRange = hand("range", { table: { ...river.table, players: river.table.players.map((p) =>
+    p.active ? { ...p, range: "invalid" } : p) } });
+  const [unplayable] = findSessionLeaks([missing, badRange]);
+  assert.equal(unplayable.estimatedBB, 2);
+  assert.equal(unplayable.fallbackCount, 2);
+  assert.equal(unplayable.spot, undefined);
+  const playable = hand("z", { table: river.table });
+  const [mixed] = findSessionLeaks([missing, playable]);
+  assert.equal(mixed.spot?.id, "saved:z");
+  const [unsupported] = findSessionLeaks([hand("all-in", { actualAction: "All-in" })]);
+  assert.equal(unsupported.fallbackCount, 1);
+  assert.equal(unsupported.spot?.id, "saved:all-in");
+});
+
+test("targeted sprint repeats the exact leak first and five distinct legal decision tables", () => {
+  const table = { ...river.table, players: river.table.players.map((p) =>
+    p.active ? { ...p, range: "AsAd:0.8, KK, QJs" } : p) };
+  const [leak] = findSessionLeaks([hand("exact", { table })]);
+  const sprint = buildTargetedQuickDrillSprint(leak, 42);
+  assert.equal(sprint[0], leak.spot);
+  assert.equal(sprint[0].table.pot, table.pot);
+  assert.equal(sprint.length, 5);
+  assert.equal(new Set(sprint.map((spot) => JSON.stringify(spot.table))).size, 5);
+  assert.deepEqual(sprint, buildTargetedQuickDrillSprint(leak, 42));
+  for (const spot of sprint) {
+    assert.equal(spot.table.street, leak.street);
+    assert.equal(spot.category, leak.title);
+    assert.ok(isDrillDecision(spot.table));
+    assert.ok(Number.isFinite(evaluateQuickDrillSpot(spot, 200).equity));
+  }
+});
+
+test("unplayable spots still launch five unique, evaluable practice hands on the same street", () => {
+  for (const street of [0, 1, 2, 3] as const) {
+    for (const advised of ["Check", "Bet", "Fold", "Call", "Raise", "All-in"] as const) {
+      const title = `Practice ${advised}`;
+      const sprint = buildTargetedQuickDrillSprint({ title, street, advised }, 99);
+      assert.equal(new Set(sprint.map((spot) => JSON.stringify(spot.table))).size, 5);
+      for (const spot of sprint) {
+        assert.equal(spot.table.street, street);
+        assert.equal(spot.category, title);
+        assert.ok(Number.isFinite(evaluateQuickDrillSpot(spot, 100).equity));
+      }
+    }
+  }
+});

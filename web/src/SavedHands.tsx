@@ -19,6 +19,8 @@ import { Modal, PlayingCard } from "./components";
 import { BankrollTrend } from "./BankrollTrend";
 import { HandReplayer } from "./HandReplayer";
 import { SessionRecapDialog } from "./SessionRecap";
+import { PostSessionLeaks, usePostSessionLeaks } from "./PostSessionLeaks";
+import type { LeakTarget } from "./leak-finder";
 import { ShareSpot } from "./SpotTrainer";
 import { savedPackURL, shareablePackHands } from "./pack";
 import { WhatIfExplorer } from "./WhatIfExplorer";
@@ -824,6 +826,7 @@ export function SavedHands({
   leakProgress,
   leakStudyDays,
   onOpenDrills,
+  onDrillLeak,
   onRestore,
   onDelete,
   onNote,
@@ -839,6 +842,7 @@ export function SavedHands({
   leakProgress: LeakDrillProgressMap;
   leakStudyDays: Set<string>;
   onOpenDrills: () => void;
+  onDrillLeak: (target: LeakTarget) => void;
   onRestore: (h: SavedHand) => void;
   onDelete: (id: string) => void;
   onNote: (id: string, note: string) => void;
@@ -849,6 +853,7 @@ export function SavedHands({
   initialOpenPack?: boolean;
 }) {
   const [section, setSection] = useState<"hands" | "sessions">("hands");
+  const leakReport = usePostSessionLeaks(hands);
   const [filter, setFilter] = useState(emptyFilter);
   const [showFilters, setShowFilters] = useState(false);
   const [sheet, setSheet] = useState<JournalSheet | null>(
@@ -890,6 +895,9 @@ export function SavedHands({
     sheet && sheet.type !== "hand" && sheet.type !== "pack" && sheet.id
       ? sessions.find((s) => s.id === sheet.id)
       : undefined;
+  const latestSession = sessions.reduce<PokerSession | undefined>(
+    (latest, session) => !latest || session.date > latest.date ? session : latest, undefined,
+  );
   return (
     <div className="journal-page">
       <div className="page-title">
@@ -932,8 +940,14 @@ export function SavedHands({
       </div>
       <BankrollTrend hands={hands} sessions={sessions} currency={currency}
         drillDays={leakStudyDays} leakProgress={leakProgress} />
+      <PostSessionLeaks report={leakReport} onDrill={onDrillLeak} />
       {section === "hands" && (
         <>
+          {latestSession && (
+            <button className="secondary-button" onClick={() => openSheet({ type: "recap", id: latestSession.id })}>
+              <Share2 size={16} /> Share latest session recap
+            </button>
+          )}
           <div className="pack-library-action">
             <div><strong>Three hands. One friendly challenge.</strong><p className="help-text">See if a friend can beat your plays.</p></div>
             <button className="secondary-button" onClick={() => openSheet({ type: "pack" })}><Share2 size={16} /> Beat My Pack</button>
@@ -1286,7 +1300,8 @@ export function SavedHands({
         />
       )}
       {sheet?.type === "recap" && selectedSession && (
-        <SessionRecapDialog key={selectedSession.id} session={selectedSession} hands={hands} onClose={closeSheet} />
+        <SessionRecapDialog key={selectedSession.id} session={selectedSession} hands={hands}
+          onClose={closeSheet} onDrill={onDrillLeak} leakProgress={leakProgress} />
       )}
       {sheet?.type === "delete" && selectedSession && (
         <Modal title="Delete this session?" onClose={closeSheet}>

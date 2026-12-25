@@ -64,6 +64,7 @@ import {
   writeLeakStudyDays,
 } from "./leak-drills";
 import type { LeakDrillEvaluation, LeakDrillProgressMap } from "./leak-drills";
+import type { LeakTarget } from "./leak-finder";
 import type { Choice } from "./spots";
 import type { RangeAction, RangeSpot } from "./preflop";
 import { recordRangeDecisionIntoLeakProgress } from "./range-trainer";
@@ -490,6 +491,7 @@ export default function App() {
   const [leakStorageError, setLeakStorageError] = useState(false);
   const [drillOrigin, setDrillOrigin] = useState<"learn" | "saved">("learn");
   const [trainerMode, setTrainerMode] = useState<"daily" | "sprint">("daily");
+  const [sprintTarget, setSprintTarget] = useState<LeakTarget>();
   const [page, setPageState] = useState<Page>(pageFromURL);
   const [sharedSpot, setSharedSpot] = useState(() => readSpot(location.search));
   const [sharedPack, setSharedPack] = useState(() => readPack(location.search));
@@ -531,6 +533,7 @@ export default function App() {
     if(sheet) history.replaceState({},'',url);
     else if (next!==page) history.pushState({},'',url);
     setPageState(next);setOpenRematch(rematch);setSheetState(null);setQuickOpen(false);window.scrollTo({top:0});
+    setSprintTarget(undefined);
   };
   const setSheet = (next:Sheet) => {
     if(next) {
@@ -556,7 +559,7 @@ export default function App() {
   };
   useEffect(()=>{
     history.replaceState({},'',`#${pageFromURL()}`);
-    const pop=()=>{setPageState(pageFromURL());setSharedSpot(readSpot(location.search));setSharedPack(readPack(location.search));setOpenRematch(false);setSheetState(history.state?.riverSheet || null);};
+    const pop=()=>{setPageState(pageFromURL());setSharedSpot(readSpot(location.search));setSharedPack(readPack(location.search));setOpenRematch(false);setSheetState(history.state?.riverSheet || null);setSprintTarget(undefined);};
     const online=()=>setAnalysisEpoch(n=>n+1);
     window.addEventListener('popstate',pop);window.addEventListener('online',online);
     return ()=>{window.removeEventListener('popstate',pop);window.removeEventListener('online',online);};
@@ -1000,7 +1003,11 @@ export default function App() {
             onAdvisor={openSpotAdvisor}
             studyDays={leakStudyDays}
             initialMode={trainerMode}
-            onModeChange={setTrainerMode}
+            sprintTarget={sprintTarget}
+            onModeChange={(mode) => {
+              setTrainerMode(mode);
+              if (mode !== "sprint") setSprintTarget(undefined);
+            }}
             onRecordSprintAnswer={recordSprintAnswer}
             onSprintComplete={markStudyDay}
           />
@@ -1024,6 +1031,11 @@ export default function App() {
             leakProgress={leakProgress}
             leakStudyDays={leakStudyDays}
             onOpenDrills={() => openDrills("saved")}
+            onDrillLeak={(target) => {
+              setPage("trainer");
+              setTrainerMode("sprint");
+              setSprintTarget(target);
+            }}
             goTable={() => setPage("table")}
             onRestore={setConfirmHand}
             onDelete={setDeleteHand}

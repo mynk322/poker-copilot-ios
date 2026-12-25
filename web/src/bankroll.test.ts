@@ -95,6 +95,7 @@ test("recap links the largest playable same-currency hand and excludes journal d
     data);
   assert.equal(recap.keyHand?.id, "a");
   assert.equal(recap.adviceMatch, "33%");
+  assert.equal(recap.pot, "$400");
   assert.equal(recap.duration, "1h 20m");
   const link = new URL(recap.url!);
   assert.equal(link.origin + link.pathname, "https://river.mynk322.in/");
@@ -145,6 +146,8 @@ test("recap shows a disabled copy action only while waiting for key-hand validat
   const failed = renderToStaticMarkup(createElement(SessionRecapContent, { recap, checkingLink: false }));
   assert.doesNotMatch(failed, /Copy key-hand link|Checking for a playable key hand/);
   assert.match(failed, /No key-hand link available/);
+  assert.match(failed, /Copy River link/);
+  assert.match(failed, /value="https:\/\/river\.mynk322\.in"/);
 });
 
 test("bankroll and recap components render the key labels, chart and signed amounts", () => {
@@ -161,6 +164,9 @@ test("bankroll and recap components render the key labels, chart and signed amou
   assert.match(preview, /class="negative">-\$25\.00/);
   assert.match(preview, /30m/);
   assert.match(preview, /Not reviewed/);
+  assert.match(preview, /River accuracy/);
+  assert.match(preview, /Top leak patched/);
+  assert.match(preview, /https:\/\/river\.mynk322\.in/);
 });
 
 test("bankroll shows advice alignment and leak improvement before any sessions are logged", () => {
