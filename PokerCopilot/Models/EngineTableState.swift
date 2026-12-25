@@ -106,9 +106,6 @@ extension TableState {
         table.resetHand()
         table.setHero(hand)
         let offset = (0..<count).first { Position.position(seatsAfterButton: $0, players: count) == chart.position }!
-        for index in table.players.indices {
-            table.players[index].isInHand = true
-        }
         table.dealerSeat = (count - offset) % count
         func blind(_ position: Position) -> Double {
             position == .bigBlind ? bigBlind : position == .smallBlind || (count == 2 && position == .button) ? smallBlind : 0
