@@ -1,4 +1,46 @@
 .page-trainer,.page-challenge{min-height:calc(100vh - 91px)}
+.page-pack{min-height:calc(100vh - 91px)}
+.pack-library-action{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:12px 20px;padding:16px 20px;margin:0 0 18px;border:1px solid var(--border);border-radius:16px;background:var(--surface)}
+.pack-library-action strong{font:25px var(--serif)}
+.pack-builder{display:grid;gap:16px;min-width:0}
+.pack-builder-actions{display:flex;align-items:center;flex-wrap:wrap;gap:10px}
+.pack-builder-empty{padding:14px;border:1px solid var(--border);border-radius:12px;background:var(--surface)}
+.pack-builder .field{min-width:0}
+.pack-builder .field input{width:100%;min-width:0}
+.pack-hand-picker{border:0;margin:0;padding:0;min-width:0}
+.pack-hand-picker legend{font-size:12px;color:var(--text-muted);margin-bottom:8px}
+.pack-hand-list{max-height:32vh;overflow:auto;border:1px solid var(--border);border-radius:12px;margin-bottom:12px}
+.pack-hand-list label{display:flex;align-items:center;flex-wrap:wrap;gap:8px 12px;padding:10px 12px;cursor:pointer}
+.pack-hand-list label+label{border-top:1px solid var(--border)}
+.pack-hand-list label:has(input:checked){background:#e8eee3}
+.pack-hand-list label:has(input:disabled){opacity:.6}
+.pack-hand-list input{accent-color:var(--accent);width:16px;height:16px}
+.pack-hand-list label>span{font-size:12px;flex:1}
+.pack-hand-list .pack-hand-cards{flex:none;font-weight:600}
+.page-pack .playing-card:disabled{opacity:1;cursor:default}
+.pack-scorecard{max-width:900px;margin:0 auto;padding:clamp(18px,4vw,36px);border:1px solid var(--border);border-radius:22px;background:var(--surface)}
+.pack-scorecard>.eyebrow,.pack-result-hand>.eyebrow{display:flex;align-items:center;gap:8px}
+.pack-scorecard h2{font:clamp(35px,5vw,54px)/1.02 var(--serif);margin:12px 0 20px}
+.pack-scorecard h2:focus-visible{outline:2px solid var(--gold);outline-offset:4px}
+.pack-totals{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin:0 0 22px}
+.pack-totals>div{padding:12px;border:1px solid var(--border);border-radius:12px;background:#e8eee3}
+.pack-totals dt,.pack-results dt{font-size:11px;color:var(--text-muted)}
+.pack-totals dd{font:clamp(20px,3vw,32px)/1.05 var(--serif);margin:5px 0 0;overflow-wrap:anywhere}
+.pack-totals small{display:block;font:10px/1.45 var(--font);margin-top:5px;color:var(--text-muted)}
+.pack-results{list-style:none;margin:0 0 16px;padding:0;border-top:1px solid var(--border)}
+.pack-results>li{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:14px;align-items:center;padding:12px 0;border-bottom:1px solid var(--border)}
+.pack-result-cards{display:flex;flex-wrap:wrap;gap:4px;margin-top:8px}
+.pack-result-cards .playing-card{width:30px;height:42px;min-width:0}
+.pack-result-cards .playing-card:nth-child(3){margin-left:4px}
+.pack-result-cards .card-suit{font-size:16px}
+.pack-results dl{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin:0}
+.pack-results dd{margin:4px 0 0;font-size:12px;font-weight:600;overflow-wrap:anywhere}
+.pack-scorecard>.primary-button{margin-top:16px}
+@media(max-width:600px){
+  .pack-results>li{grid-template-columns:minmax(0,1fr);gap:8px}
+  .pack-totals>div{padding:9px}
+}
+@media(max-width:760px){.page-pack .page-title h1{font-size:43px}.page-pack .page-title{margin-bottom:22px}}
 .drill-progress,.trainer-complete,.challenge-insight,.spot-explorer{scroll-margin-top:16px}
 .spot-explorer{grid-column:1/-1;min-width:0}
 .beat-my-spot-result{padding:20px;border:1px solid var(--border);border-radius:16px;background:var(--surface);margin-bottom:28px}
