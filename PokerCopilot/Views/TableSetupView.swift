@@ -5,12 +5,35 @@ struct TableSetupView: View {
     @Environment(\.dismiss) private var dismiss
     @State private var draft = TableState()
     @State private var playerCount = 6
+    @State private var loadedPresetID: UUID?
+    @State private var showingPresetName = false
+    @State private var presetName = ""
+
+    private var hasValidPresetSettings: Bool {
+        [draft.heroStack, draft.smallBlind, draft.bigBlind].allSatisfy { $0 > 0 && $0 <= 1_000_000_000 } &&
+            draft.smallBlind <= draft.bigBlind
+    }
+
     private var isValid: Bool {
-        [draft.pot, draft.toCall, draft.heroStack, draft.smallBlind, draft.bigBlind, draft.heroCommitted ?? 0].allSatisfy { $0.isFinite && $0 >= 0 && $0 <= 1_000_000_000 } && draft.bigBlind > 0 && draft.smallBlind > 0 && draft.smallBlind <= draft.bigBlind && draft.heroStack > 0 && draft.toCall <= draft.pot
+        hasValidPresetSettings &&
+            [draft.pot, draft.toCall, draft.heroCommitted ?? 0].allSatisfy { $0 >= 0 && $0 <= 1_000_000_000 } && draft.toCall <= draft.pot
     }
     var body: some View {
         NavigationStack {
             Form {
+                presetsSection
+                Section {
+                    NavigationLink {
+                        RegularsRosterView()
+                    } label: {
+                        HStack {
+                            Label("Regulars roster", systemImage: "person.2")
+                            Spacer()
+                            Text(store.regulars.count.formatted()).foregroundStyle(Palette.muted)
+                        }
+                        .foregroundStyle(Palette.green)
+                    }
+                }
                 Section {
                     Stepper(value: $playerCount, in: 2...9) {
                         HStack { Text("Players at the table"); Spacer(); Text("\(playerCount)").fontWeight(.semibold).foregroundStyle(Palette.green) }
@@ -44,19 +67,68 @@ struct TableSetupView: View {
                 }
             }.scrollContentBackground(.hidden).background(Palette.canvas)
                 .navigationTitle("Table setup").navigationBarTitleDisplayMode(.inline)
+                .alert("Save table preset", isPresented: $showingPresetName) {
+                    TextField("Friday $1/$2 6-Max", text: $presetName)
+                    Button("Cancel", role: .cancel) {}
+                    Button("Save") {
+                        var snapshot = draft
+                        snapshot.setPlayerCount(playerCount)
+                        store.saveTablePreset(name: presetName, from: snapshot)
+                    }.disabled(presetName.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+                } message: {
+                    Text("Saves the blinds, table size, seated regulars, and your stack as the default for every seat.")
+                }
                 .toolbar {
                     ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } }
                     ToolbarItem(placement: .confirmationAction) { Button("Save") { save() }.fontWeight(.semibold).disabled(!isValid) }
                     ToolbarItemGroup(placement: .keyboard) { Spacer(); Button("Done") { UIApplication.shared.sendAction(#selector(UIResponder.resignFirstResponder), to: nil, from: nil, for: nil) } }
                 }
-        }.onAppear { draft = store.table; playerCount = draft.players.count + 1 }
+        }.task {
+            draft = store.table
+            playerCount = draft.players.count + 1
+        }
             .onChange(of: playerCount) { _, value in draft.dealerSeat = min(draft.dealerSeat, value - 1) }
     }
+
+    private var presetsSection: some View {
+        Section {
+            ForEach(store.tablePresets) { preset in
+                Button {
+                    draft = store.tableApplyingPreset(preset, to: draft)
+                    playerCount = draft.players.count + 1
+                    loadedPresetID = preset.id
+                } label: {
+                    TablePresetRow(preset: preset, isLoaded: loadedPresetID == preset.id)
+                }
+                .buttonStyle(.plain)
+                .swipeActions {
+                    Button("Delete", systemImage: "trash", role: .destructive) {
+                        store.deleteTablePreset(id: preset.id)
+                    }
+                }
+            }
+            Button {
+                presetName = ""
+                showingPresetName = true
+            } label: {
+                Label("Save current as preset", systemImage: "plus.circle")
+                    .foregroundStyle(Palette.green)
+            }
+            .disabled(!hasValidPresetSettings)
+        } header: {
+            Text("Table presets")
+        } footer: {
+            Text(store.tablePresets.isEmpty
+                 ? "Save your usual table to set it up in one tap next time."
+                 : "Tap a preset to start a fresh hand with that setup. Swipe to delete.")
+        }
+    }
+
     private func save() {
         guard isValid else { return }
         draft.isExample = false
         draft.setPlayerCount(playerCount)
-        store.table = draft
+        store.saveTableSetup(draft, startsNewHand: loadedPresetID != nil)
         dismiss()
     }
 }
@@ -81,16 +153,64 @@ struct PlayerEditorView: View {
     @Environment(\.dismiss) private var dismiss
     let index: Int
     @State private var draft = TablePlayer(name: "Player")
+    @State private var lastSavedRegular: RegularPlayer?
+
+    private var name: Binding<String> {
+        Binding(get: { draft.name }, set: {
+            draft.name = String($0.prefix(RegularPlayer.nameLimit))
+            draft.regularID = nil
+        })
+    }
 
     private var note: Binding<String> {
-        Binding(get: { draft.note ?? "" }, set: { draft.note = String($0.prefix(120)) })
+        Binding(get: { draft.note ?? "" }, set: { draft.note = String($0.prefix(RegularPlayer.noteLimit)) })
+    }
+
+    private var regularsSection: some View {
+        Section("Regulars roster") {
+            if !store.regulars.isEmpty {
+                ScrollView(.horizontal) {
+                    HStack(spacing: 8) {
+                        ForEach(store.regulars) { regular in
+                            let selected = draft.regularID == regular.id
+                            Button {
+                                regular.assign(to: &draft)
+                                lastSavedRegular = nil
+                            } label: {
+                                Label(regular.name, systemImage: selected ? "checkmark" : "person")
+                                    .font(.subheadline.weight(.semibold))
+                                    .foregroundStyle(Palette.green)
+                                    .padding(.horizontal, 12)
+                                    .frame(minHeight: 44)
+                                    .background(selected ? Palette.gold.opacity(0.28) : Palette.green.opacity(0.08), in: Capsule())
+                            }
+                            .buttonStyle(.plain)
+                            .accessibilityAddTraits(selected ? .isSelected : [])
+                        }
+                    }
+                }
+                .scrollIndicators(.hidden)
+            }
+            let candidate = RegularPlayer(id: draft.regularID ?? UUID(), name: draft.name, style: draft.style, note: draft.note)
+            let didSave = lastSavedRegular == candidate
+            Button {
+                store.upsertRegular(candidate)
+                candidate.assign(to: &draft)
+                lastSavedRegular = candidate
+            } label: {
+                Label(didSave ? "Saved to regulars" : "Save to regulars", systemImage: didSave ? "checkmark.circle.fill" : "person.badge.plus")
+                    .foregroundStyle(Palette.green)
+            }
+            .disabled(candidate.name.isEmpty || didSave)
+        }
     }
 
     var body: some View {
         NavigationStack {
             Form {
+                regularsSection
                 Section("Player profile") {
-                    TextField("Name", text: $draft.name).onChange(of: draft.name) { _, value in draft.name = String(value.prefix(24)) }
+                    TextField("Name", text: name)
                     AmountField(title: "Remaining stack", value: $draft.stack, currency: store.table.currency)
                     AmountField(title: "Already in this street", value: Binding(get: { draft.committed ?? 0 }, set: { draft.committed = $0 }), currency: store.table.currency)
                     Toggle("Still in this hand", isOn: $draft.isInHand)
@@ -111,25 +231,7 @@ struct PlayerEditorView: View {
                         Text("Raised").tag("raised")
                     }
                 } header: { Text("Actions before your decision") } footer: { Text("Known actions refine the estimated range. Street investment includes posted blinds; leave 0 when unknown. A remaining stack of 0 means all-in while still in the hand.") }
-                Section {
-                    LazyVGrid(columns: [GridItem(.adaptive(minimum: 128), spacing: 8)], spacing: 8) {
-                        ForEach(PlayerStyle.allCases) { style in
-                            let selected = draft.style == style
-                            Button { draft.style = style } label: {
-                                Text(style.rawValue)
-                                    .font(.subheadline.weight(.semibold))
-                                    .multilineTextAlignment(.center)
-                                    .padding(.horizontal, 6).padding(.vertical, 8)
-                                    .frame(maxWidth: .infinity, minHeight: 44)
-                                    .foregroundStyle(selected ? .white : Palette.green)
-                                    .background(selected ? Palette.green : Palette.green.opacity(0.08), in: Capsule())
-                            }
-                            .buttonStyle(.plain)
-                            .accessibilityAddTraits(selected ? .isSelected : [])
-                        }
-                    }
-                    Text(draft.style.detail).font(.caption).foregroundStyle(Palette.muted)
-                } header: { Text("Opponent tendency") }
+                Section("Opponent tendency") { OpponentTendencyPicker(selection: $draft.style) }
                 Section("Seat note") {
                     TextField("Quick read (e.g. folds to 3-bets)", text: note)
                 }
