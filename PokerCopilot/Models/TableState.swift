@@ -170,6 +170,12 @@ struct TableState: Codable, Hashable {
         }
         dealerSeat = effectiveDealerSeat
     }
+
+    mutating func syncRegular(_ regular: RegularPlayer) {
+        for index in players.indices where players[index].regularID == regular.id {
+            regular.assign(to: &players[index])
+        }
+    }
 }
 
 struct SavedHand: Codable, Identifiable {
@@ -275,11 +281,7 @@ final class TableStore: ObservableObject {
             return
         }
         regulars[index] = regular
-        updateTable { draft in
-            for seat in draft.players.indices where draft.players[seat].regularID == regular.id {
-                regular.assign(to: &draft.players[seat])
-            }
-        }
+        updateTable { $0.syncRegular(regular) }
     }
     func deleteRegular(id: UUID) { regulars.removeAll { $0.id == id } }
     func assignRegular(_ regular: RegularPlayer, toSeat index: Int) {

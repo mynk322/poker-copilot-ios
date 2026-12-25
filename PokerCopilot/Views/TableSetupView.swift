@@ -88,6 +88,11 @@ struct TableSetupView: View {
             playerCount = draft.players.count + 1
         }
             .onChange(of: playerCount) { _, value in draft.dealerSeat = min(draft.dealerSeat, value - 1) }
+            .onChange(of: store.regulars) { previous, current in
+                for regular in current where !previous.contains(regular) {
+                    draft.syncRegular(regular)
+                }
+            }
     }
 
     private var presetsSection: some View {

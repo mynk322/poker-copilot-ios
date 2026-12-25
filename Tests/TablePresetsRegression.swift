@@ -119,6 +119,7 @@ struct TablePresetsRegression {
         precondition(finalStore.table == reopened.table && finalStore.saved[1].id == legacyHand.id)
         precondition(defaults.data(forKey: "river.sessions.v1") == original["river.sessions.v1"])
         testSeatNameEdits(finalStore)
+        testRosterEditDuringSetup(finalStore)
         print("Table preset and regulars regression checks passed")
     }
 
@@ -141,5 +142,21 @@ struct TablePresetsRegression {
         store.saveTablePreset(name: "Renamed seat", from: store.table)
         precondition(store.table.players[0].name == "Mina A" && store.table.players[0].regularID == nil)
         precondition(store.regulars == [regular] && store.tablePresets.last?.seatedRegulars.isEmpty == true)
+    }
+
+    @MainActor private static func testRosterEditDuringSetup(_ store: TableStore) {
+        let regular = RegularPlayer(name: "Pat", style: .nit, note: "Old read")
+        store.upsertRegular(regular)
+        store.assignRegular(regular, toSeat: 0)
+        var draft = store.table
+        draft.bigBlind = 10
+        draft.players[0].stack = 100
+        let edited = RegularPlayer(id: regular.id, name: "Pat Lee", style: .tag)
+        store.upsertRegular(edited)
+        draft.syncRegular(edited)
+        store.saveTableSetup(draft, startsNewHand: false)
+        let seat = store.table.players[0]
+        precondition(seat.name == "Pat Lee" && seat.style == .tag && seat.note == nil && seat.regularID == regular.id)
+        precondition(store.table.bigBlind == 10 && seat.stack == 100, "Syncing the roster must preserve setup changes")
     }
 }
