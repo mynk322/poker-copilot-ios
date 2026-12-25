@@ -215,6 +215,9 @@ struct SessionRegression {
         let summary = BankrollAnalytics.summarize(sessions: [second, euros, first], hands: hands, currency: "USD")
         precondition(summary.points.map(\.id) == [firstID, secondID])
         precondition(summary.points.map(\.cumulativeNet) == [-40, 35] && summary.totalNet == 35 && summary.sessionCount == 2)
+        let chartLocale = Locale(identifier: "en_US")
+        precondition(summary.points.map { $0.accessibilityValue(currency: "USD", locale: chartLocale) } ==
+                     ["First, -$40.00 cumulative", "Second, +$35.00 cumulative"])
         precondition(summary.hourlyRate == 30, "Exclude the untimed session from both parts of the hourly rate")
         precondition(summary.averageNetPerSession == Decimal(string: "17.50"))
         precondition(summary.adviceAlignmentRate == 0.5 && summary.adviceAlignmentDelta == 1)

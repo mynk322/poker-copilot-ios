@@ -1,4 +1,5 @@
 import SwiftUI
+import UIKit
 
 struct WeeklyProgressStrip: View {
     let digest: WeeklyProgressDigest
@@ -194,16 +195,8 @@ private struct BankrollCurve: View {
                 })
             }
             .frame(height: 126)
-            .accessibilityLabel("Cumulative session profit and loss")
-            .accessibilityValue(selected.map { "\($0.title), \(money($0.cumulativeNet, currency: currency)) cumulative" }
-                                ?? "\(points.count) session points")
-            .accessibilityAdjustableAction { direction in
-                let index = points.firstIndex { $0.id == selectedID }
-                switch direction {
-                case .increment: selectedID = points[min((index ?? -1) + 1, points.count - 1)].id
-                case .decrement: selectedID = points[max((index ?? points.count) - 1, 0)].id
-                @unknown default: break
-                }
+            .accessibilityRepresentation {
+                BankrollCurveAccessibility(value: accessibilityValue, onAdjust: adjustSelection)
             }
             if let selected {
                 VStack(alignment: .leading, spacing: 4) {
@@ -220,6 +213,20 @@ private struct BankrollCurve: View {
                     .font(.caption).foregroundStyle(Palette.muted)
             }
         }
+    }
+
+    private var accessibilityValue: String {
+        if let selected { return selected.accessibilityValue(currency: currency) }
+        let total = money(points.last?.cumulativeNet ?? 0, currency: currency)
+        return "\(total) cumulative, \(points.count) session point\(points.count == 1 ? "" : "s")"
+    }
+
+    private func adjustSelection(by step: Int) -> String {
+        guard !points.isEmpty else { return accessibilityValue }
+        let index = points.firstIndex { $0.id == selectedID } ?? (step > 0 ? -1 : points.count)
+        let point = points[min(max(index + step, 0), points.count - 1)]
+        selectedID = point.id
+        return point.accessibilityValue(currency: currency)
     }
 
     private struct Plot {
@@ -241,6 +248,31 @@ private struct BankrollCurve: View {
                 CGPoint(x: left + width * CGFloat(index + 1) / CGFloat(values.count), y: y(value))
             }
         }
+    }
+}
+
+private struct BankrollCurveAccessibility: UIViewRepresentable {
+    let value: String
+    let onAdjust: (Int) -> String
+
+    func makeUIView(context: Context) -> AdjustableView {
+        let view = AdjustableView()
+        view.isAccessibilityElement = true
+        view.accessibilityLabel = String(localized: "Cumulative session profit and loss")
+        view.accessibilityTraits = .adjustable
+        return view
+    }
+
+    func updateUIView(_ view: AdjustableView, context: Context) {
+        view.accessibilityValue = value
+        view.onAdjust = onAdjust
+    }
+
+    final class AdjustableView: UIView {
+        var onAdjust: ((Int) -> String)?
+
+        override func accessibilityIncrement() { accessibilityValue = onAdjust?(1) }
+        override func accessibilityDecrement() { accessibilityValue = onAdjust?(-1) }
     }
 }
 
