@@ -133,6 +133,11 @@ struct ChallengePackRegression {
         var duplicate = big
         duplicate.id = UUID()
         precondition(ChallengePack.toughest([big, duplicate, small]).count == 2, "The same spot is shared once")
+        duplicate.table.hero.swapAt(0, 1)
+        duplicate.table.board.swapAt(0, 2)
+        precondition(ChallengePack.toughest([big, duplicate]).count == 1, "Hole and flop card order do not make a new spot")
+        duplicate.table.board.swapAt(3, 4)
+        precondition(ChallengePack.toughest([big, duplicate]).count == 2, "Turn and river order matter")
         precondition(ChallengePack.toughest([broken]).isEmpty && ChallengePack.toughest([]).isEmpty)
     }
 }

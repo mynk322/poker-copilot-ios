@@ -31,10 +31,13 @@ enum ChallengePack {
             if $0.hand.date != $1.hand.date { return $0.hand.date > $1.hand.date }
             return $0.hand.id.uuidString < $1.hand.id.uuidString
         }
-        var seen = Set<[String?]>()
+        var seen = Set<[String]>()
         var picks: [SavedHand] = []
         for (hand, _, _, _) in ranked where picks.count < limit {
-            let spot = items(for: hand).filter { !["a", "m"].contains($0.name) }.map(\.value)
+            // Hole cards and the flop are unordered; turn and river are not.
+            let cards = hand.table.board.prefix(hand.table.street.cardCount).compactMap { $0?.id }
+            let spot = hand.table.hero.compactMap { $0?.id }.sorted() + cards.prefix(3).sorted() + cards.dropFirst(3) +
+                items(for: hand).filter { !["h", "b", "a", "m"].contains($0.name) }.compactMap(\.value)
             if seen.insert(spot).inserted { picks.append(hand) }
         }
         return picks
