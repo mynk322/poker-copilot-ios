@@ -24,6 +24,7 @@ export function streetSizing(h: LiveHand) {
   const steps = [];
   const startStreet = h.stage === "deal" ? h.street + 1 : h.street;
   const streetsLeft = 4 - startStreet;
+  const heroToCall = h.stage === "betting" ? toCallFor(h, heroSeat) : 0;
   const unmatched = h.stage === "betting" && h.seats.some((s, i) => !s.folded && toCallFor(h, i) > 0);
   const reason = h.street < 1 || startStreet > 3 ? "no-streets" :
     effectiveStack <= 0 ? "no-stack" : currentPot <= 0 ? "no-pot" : unmatched ? "unmatched" : null;
@@ -33,18 +34,16 @@ export function streetSizing(h: LiveHand) {
     let stackLeft = effectiveStack;
     for (let street = startStreet; street <= 3 && stackLeft > 0; street++) {
       const fraction = Math.expm1(Math.log1p(2 * stackLeft / runningPot) / (4 - street)) / 2;
-      let bet = street === 3 ? stackLeft : Math.min(stackLeft, runningPot * fraction);
-      if (bet < Math.min(stackLeft, h.config.bigBlind)) {
-        bet = Math.min(stackLeft, h.config.bigBlind);
-        minBetFloored = true;
-      }
+      const geometricBet = street === 3 ? stackLeft : runningPot * fraction;
+      const bet = Math.min(stackLeft, Math.max(h.config.bigBlind, geometricBet));
+      minBetFloored ||= bet > geometricBet;
       const potFraction = bet / runningPot;
       runningPot += 2 * bet;
       stackLeft -= bet;
       steps.push({ label: streetsLeft === 1 ? "River Bet / Shove" : labels[street - 1], bet, potFraction, potAfterCall: runningPot, stackLeft });
     }
   }
-  return { effectiveStack, pot: currentPot, spr, zone, commitment: commitment[zone], steps, reason, minBetFloored };
+  return { effectiveStack, pot: currentPot, spr, zone, commitment: commitment[zone], steps, reason, minBetFloored, heroToCall };
 }
 
 type EquityRunout = Runout & { equity: number };

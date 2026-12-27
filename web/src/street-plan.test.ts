@@ -83,6 +83,7 @@ test("an unmatched river bet suppresses opening sizing whether Hero opened or is
     const plan = streetSizing(h);
     assert.equal(plan.reason, "unmatched");
     assert.deepEqual(plan.steps, []);
+    assert.equal(plan.heroToCall, dealer === 0 ? 6 : 0);
   }
 });
 
@@ -98,6 +99,19 @@ test("minimum betting floors short flop sizes and recalculates from the remainin
   assert.equal(short.steps[0].stackLeft, 0);
   const oneStreet = streetSizing(sizingHand(3, 1));
   assert.equal(oneStreet.minBetFloored, false);
+});
+
+test("every projected street reaches the big blind unless the remaining stack goes all-in", () => {
+  for (const h of [sizingHand(1, 10, 4), sizingHand(1, 5), sizingHand(1, 1)]) {
+    const plan = streetSizing(h);
+    assert.equal(plan.minBetFloored, true);
+    let stack = plan.effectiveStack;
+    for (const step of plan.steps) {
+      assert.ok(step.bet >= h.config.bigBlind || step.bet === stack);
+      stack = step.stackLeft;
+    }
+    assert.equal(stack, 0);
+  }
 });
 
 function exact(hero: string[], board: string[], range: string) {

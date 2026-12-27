@@ -124,9 +124,11 @@ export function StreetPlanDrawer({ h, result, loading, refining, error, hidden, 
                 )}
                 {equity && !plan && <p>No next-card equity is available yet.</p>}
                 {plan?.kind === "river" && (
-                  <p>{sizing.reason === "unmatched"
+                  <p>{sizing.heroToCall > 0
                     ? "Facing a bet, compare your equity with the price to call rather than using an opening bet size."
-                    : plan.recommendation}</p>
+                    : sizing.reason === "unmatched"
+                      ? "Wait for the remaining players to respond to the current bet."
+                      : plan.recommendation}</p>
                 )}
                 {plan?.kind === "next" && (
                   <>
