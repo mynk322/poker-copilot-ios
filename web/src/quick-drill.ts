@@ -1,6 +1,7 @@
 import { normalizedTable } from "./betting";
 import {
   acceptsLeakDrillAction,
+  drillActionTitle,
   evaluateLeakDrillSpot,
   isDrillDecision,
 } from "./leak-drills";
@@ -25,6 +26,10 @@ export interface SprintHandResult {
   nextStreak: number;
   multiplier: 1 | 2 | 3;
   points: number;
+}
+
+export function sprintVerdict(table: TableState, result: Pick<SprintHandResult, "action" | "isOptimal">): string {
+  return result.isOptimal ? `Optimal ${drillActionTitle(table, result.action).toLowerCase()}` : "EV leak spotted";
 }
 
 export interface SprintSummary {

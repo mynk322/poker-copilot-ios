@@ -18,6 +18,7 @@ import type {
 } from "./types";
 import { CURRENCIES as SESSION_CURRENCIES, normalizeTags } from "./journal";
 import { streetDecision } from "./replay-draft";
+import { validSettlementPlayers } from "./session-settlement";
 import type { ReplayDraft } from "./replay-draft";
 
 const isAmount = (n: unknown): n is number =>
@@ -230,6 +231,8 @@ export function validSession(value: unknown): value is PokerSession {
     s.buyInCents > 0 &&
     (s.rebuysCents === undefined || cents(s.rebuysCents)) &&
     cents(s.cashOutCents) &&
+    (s.settlementHostName === undefined || (typeof s.settlementHostName === "string" && s.settlementHostName.length <= 30)) &&
+    (s.settlementPlayers === undefined || validSettlementPlayers(s.settlementPlayers, s.settlementHostName)) &&
     (s.presetId === undefined || (typeof s.presetId === "string" && !!s.presetId.trim())) &&
     (s.presetName === undefined || (typeof s.presetName === "string" && s.presetName.length <= 40)) &&
     (s.durationMinutes === undefined ||
