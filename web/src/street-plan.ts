@@ -1,5 +1,5 @@
 import type { Analysis } from "./engine";
-import { heroSeat, pot } from "./live";
+import { heroSeat, pot, toCallFor } from "./live";
 import type { LiveHand } from "./live";
 import { runouts, SWING } from "./outs";
 import type { Runout } from "./outs";
@@ -22,20 +22,29 @@ export function streetSizing(h: LiveHand) {
   const spr = currentPot > 0 ? effectiveStack / currentPot : 0;
   const zone: Zone = spr < 3 ? "low" : spr <= 6 ? "medium" : "deep";
   const steps = [];
-  const streetsLeft = 4 - h.street;
-  if (h.street >= 1 && h.street <= 3 && effectiveStack > 0 && currentPot > 0) {
-    const fraction = Math.expm1(Math.log1p(2 * spr) / streetsLeft) / 2;
+  const startStreet = h.stage === "deal" ? h.street + 1 : h.street;
+  const streetsLeft = 4 - startStreet;
+  const unmatched = h.stage === "betting" && h.seats.some((s, i) => !s.folded && toCallFor(h, i) > 0);
+  const reason = h.street < 1 || startStreet > 3 ? "no-streets" :
+    effectiveStack <= 0 ? "no-stack" : currentPot <= 0 ? "no-pot" : unmatched ? "unmatched" : null;
+  let minBetFloored = false;
+  if (!reason) {
     let runningPot = currentPot;
     let stackLeft = effectiveStack;
-    for (let street = h.street; street <= 3; street++) {
-      const bet = street === 3 ? stackLeft : Math.min(stackLeft, runningPot * fraction);
+    for (let street = startStreet; street <= 3 && stackLeft > 0; street++) {
+      const fraction = Math.expm1(Math.log1p(2 * stackLeft / runningPot) / (4 - street)) / 2;
+      let bet = street === 3 ? stackLeft : Math.min(stackLeft, runningPot * fraction);
+      if (bet < Math.min(stackLeft, h.config.bigBlind)) {
+        bet = Math.min(stackLeft, h.config.bigBlind);
+        minBetFloored = true;
+      }
       const potFraction = bet / runningPot;
       runningPot += 2 * bet;
       stackLeft -= bet;
       steps.push({ label: streetsLeft === 1 ? "River Bet / Shove" : labels[street - 1], bet, potFraction, potAfterCall: runningPot, stackLeft });
     }
   }
-  return { effectiveStack, pot: currentPot, spr, zone, commitment: commitment[zone], steps };
+  return { effectiveStack, pot: currentPot, spr, zone, commitment: commitment[zone], steps, reason, minBetFloored };
 }
 
 type EquityRunout = Runout & { equity: number };

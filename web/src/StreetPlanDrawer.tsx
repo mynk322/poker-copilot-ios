@@ -48,7 +48,8 @@ export function StreetPlanDrawer({ h, result, loading, refining, error, hidden, 
   const [open, setOpen] = useState(false);
   const bodyId = useId();
   const sizing = open && !hidden ? streetSizing(h) : null;
-  const equity = sizing?.steps.length && !loading ? result : null;
+  const showEquityPlan = sizing && (!sizing.reason || sizing.reason === "unmatched");
+  const equity = showEquityPlan && !loading ? result : null;
   const plan = sizing && equity ? runoutPlan(h.hero as Card[], h.board.slice(0, h.street + 2) as Card[], equity, sizing.zone) : null;
 
   return (
@@ -74,11 +75,21 @@ export function StreetPlanDrawer({ h, result, loading, refining, error, hidden, 
             </div>
             <p className="street-plan-note">{money(sizing.effectiveStack)} effective stack · {money(sizing.pot)} pot</p>
             <h3>Geometric sizing</h3>
-            {!sizing.steps.length ? (
-              <p>{sizing.effectiveStack <= 0 ? "No effective stack left to bet." : "Geometric sizing needs a non-zero pot."}</p>
+            {sizing.reason ? (
+              <p>{{
+                "no-streets": "No betting streets left.",
+                "no-stack": "No effective stack left to bet.",
+                "no-pot": "Geometric sizing needs a non-zero pot.",
+                unmatched: "Geometric sizing applies to an unopened street and does not include the outstanding call.",
+              }[sizing.reason]}</p>
             ) : (
               <>
-                <p className="street-plan-note">Same share of the pot each street, assuming one caller and no raises. These are planning sizes, not a recommendation to bet into action.</p>
+                <p className="street-plan-note">
+                  {sizing.minBetFloored
+                    ? `The ${money(h.config.bigBlind)} minimum bet changes the pot percentages. Later sizes use the updated pot and stack.`
+                    : "Same share of the pot each street."}{" "}
+                  Assumes one caller and no raises. These are planning sizes, not a recommendation to bet into action.
+                </p>
                 <table className="street-plan-sizes" aria-label="Geometric bet sizes">
                   <thead>
                     <tr><th scope="col">Street</th><th scope="col">Bet (% pot)</th><th scope="col">Pot if called</th><th scope="col">Stack left</th></tr>
@@ -94,6 +105,10 @@ export function StreetPlanDrawer({ h, result, loading, refining, error, hidden, 
                     ))}
                   </tbody>
                 </table>
+              </>
+            )}
+            {showEquityPlan && (
+              <>
                 <h3>{h.street === 1 ? "Plan for the turn" : h.street === 2 ? "Plan for the river" : "River plan"}</h3>
                 <p className="street-plan-note" role="status">
                   {equity ? (
@@ -108,7 +123,11 @@ export function StreetPlanDrawer({ h, result, loading, refining, error, hidden, 
                   <button type="button" className="secondary-button" onClick={onAssume}>Estimate anyway with a typical range</button>
                 )}
                 {equity && !plan && <p>No next-card equity is available yet.</p>}
-                {plan?.kind === "river" && <p>{plan.recommendation}</p>}
+                {plan?.kind === "river" && (
+                  <p>{sizing.reason === "unmatched"
+                    ? "Facing a bet, compare your equity with the price to call rather than using an opening bet size."
+                    : plan.recommendation}</p>
+                )}
                 {plan?.kind === "next" && (
                   <>
                     <div className="street-plan-groups">

@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { analyze } from "./engine";
-import { newSeats, startHand } from "./live";
+import { act, deal, newSeats, startHand } from "./live";
 import { runouts } from "./outs";
 import { runoutPlan, streetSizing } from "./street-plan";
 import { exampleTable, newPlayer } from "./types";
@@ -10,7 +10,9 @@ const config = { players: 4, smallBlind: 1, bigBlind: 2, buyIn: 200, currency: "
 const sizingHand = (street: number, stack = 120, invested = 20) => {
   const h = startHand(config, 0, ["Ah", "5h"], newSeats(config));
   const stacks = [stack, 100, 45, 180];
-  return { ...h, street, seats: h.seats.map((seat, i) => ({ ...seat, stack: stacks[i], invested: i === 0 ? invested : 0, folded: i === 3 })) };
+  return { ...h, street, currentBet: 0, seats: h.seats.map((seat, i) => ({
+    ...seat, stack: stacks[i], committed: 0, invested: i === 0 ? invested : 0, folded: i === 3,
+  })) };
 };
 const closeTo = (actual: number, expected: number) => assert.ok(Math.abs(actual - expected) < 1e-9, `${actual} ≈ ${expected}`);
 
@@ -56,6 +58,46 @@ test("zero pot, an all-in, no live opponent and preflop have no postflop sizes",
     assert.ok(Number.isFinite(plan.spr));
     assert.deepEqual(plan.steps, []);
   }
+});
+
+test("closed betting rounds start the sizing on the next street", () => {
+  let h = startHand({ ...config, players: 2 }, 1, ["Ah", "5h"]);
+  h = deal(act(act(h, "call"), "check"), ["Kh", "9h", "2c"]);
+  h = act(act(h, "check"), "check");
+  assert.equal(h.stage, "deal");
+  assert.deepEqual(streetSizing(h).steps.map((x) => x.label), ["Turn Barrel", "River Shove"]);
+  h = act(act(deal(h, ["3d"]), "check"), "check");
+  assert.equal(h.stage, "deal");
+  assert.deepEqual(streetSizing(h).steps.map((x) => x.label), ["River Bet / Shove"]);
+  assert.equal(streetSizing({ ...h, street: 3 }).reason, "no-streets");
+});
+
+test("an unmatched river bet suppresses opening sizing whether Hero opened or is facing it", () => {
+  for (const dealer of [0, 1]) {
+    let h = startHand({ ...config, players: 2 }, dealer, ["Ah", "5h"]);
+    h = deal(act(act(h, "call"), "check"), ["Kh", "9h", "2c"]);
+    h = deal(act(act(h, "check"), "check"), ["3d"]);
+    h = deal(act(act(h, "check"), "check"), ["4d"]);
+    assert.ok(streetSizing(h).steps.length);
+    h = act(h, "raise", 6);
+    const plan = streetSizing(h);
+    assert.equal(plan.reason, "unmatched");
+    assert.deepEqual(plan.steps, []);
+  }
+});
+
+test("minimum betting floors short flop sizes and recalculates from the remaining stack", () => {
+  const h = sizingHand(1, 5);
+  const plan = streetSizing(h);
+  assert.equal(plan.minBetFloored, true);
+  assert.deepEqual(plan.steps.map((x) => x.bet), [2, 2, 1]);
+  assert.deepEqual(plan.steps.map((x) => x.potAfterCall), [24, 28, 30]);
+  assert.deepEqual(plan.steps.map((x) => x.stackLeft), [3, 1, 0]);
+  const short = streetSizing(sizingHand(1, 1));
+  assert.deepEqual(short.steps.map((x) => x.bet), [1]);
+  assert.equal(short.steps[0].stackLeft, 0);
+  const oneStreet = streetSizing(sizingHand(3, 1));
+  assert.equal(oneStreet.minBetFloored, false);
 });
 
 function exact(hero: string[], board: string[], range: string) {
