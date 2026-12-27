@@ -39,9 +39,14 @@ public struct StreetPlan: Sendable, Equatable {
         var calledPot = state.pot + call
         if state.toCall > 0 {
             let bet = state.heroCommitted + state.toCall
-            for opponent in state.opponents {
-                let owed = max(0, bet - state.committed(of: opponent, currentBet: bet))
-                calledPot += min(owed, opponent.stack ?? .infinity)
+            let hasRecordedBettor = state.opponents.contains {
+                $0.streetAction != .called && state.committed(of: $0, currentBet: bet) >= bet
+            }
+            if hasRecordedBettor {
+                for opponent in state.opponents {
+                    let owed = max(0, bet - state.committed(of: opponent, currentBet: bet))
+                    calledPot += min(owed, opponent.stack ?? .infinity)
+                }
             }
         }
         effectiveStack = stack

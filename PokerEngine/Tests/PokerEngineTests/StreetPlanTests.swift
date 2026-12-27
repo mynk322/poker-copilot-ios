@@ -95,6 +95,15 @@ final class StreetPlanTests: XCTestCase {
         XCTAssertEqual(plan.bets[1].amount, 38, accuracy: 1e-12)
     }
 
+    func testUnassignedWagerIsNotAddedToThePotAgain() throws {
+        var game = try state(board: "Ks7s2d3h")
+        game.heroStack = 55
+        game.toCall = 10
+        let plan = try XCTUnwrap(StreetPlan(game))
+        XCTAssertEqual(plan.spr, 45.0 / 30)
+        XCTAssertEqual(plan.bets.reduce(0) { $0 + $1.amount }, 45, accuracy: 1e-12)
+    }
+
     func testShoveLeavesNobodyWithChipsToCallMore() throws {
         var game = try state()
         game.opponents = [
