@@ -79,6 +79,36 @@ final class StreetPlanTests: XCTestCase {
         }
     }
 
+    func testShortShoveIncludesLiveOpponentsOutstandingCalls() throws {
+        var game = try state(board: "Ks7s2d3h", pot: 21)
+        game.opponents = [
+            Opponent(streetAction: .bet, stack: 0, committed: 8),
+            Opponent(stack: 63, committed: 2),
+            Opponent(stack: 3, committed: 1),
+            Opponent(streetAction: .called, stack: 20)
+        ]
+        let plan = try XCTUnwrap(StreetPlan(game))
+        // Add Hero's 8, the outstanding 6, and the short call of 3. The bettor and prior caller add nothing.
+        XCTAssertEqual(plan.effectiveStack, 57)
+        XCTAssertEqual(plan.spr, 57.0 / 38)
+        XCTAssertEqual(plan.bets[0].amount, 19, accuracy: 1e-12)
+        XCTAssertEqual(plan.bets[1].amount, 38, accuracy: 1e-12)
+    }
+
+    func testShoveLeavesNobodyWithChipsToCallMore() throws {
+        var game = try state()
+        game.opponents = [
+            Opponent(streetAction: .bet, stack: 0, committed: 8),
+            Opponent(stack: 6, committed: 2),
+            Opponent(stack: 3, committed: 1)
+        ]
+        let plan = try XCTUnwrap(StreetPlan(game))
+        XCTAssertTrue(plan.isFacingBet)
+        XCTAssertEqual(plan.sizingStatus, .noMoreBetting)
+        XCTAssertEqual(plan.effectiveStack, 0)
+        XCTAssertTrue(plan.bets.isEmpty)
+    }
+
     func testShortStackUsesFewerStreetsToAvoidUnderbets() throws {
         let game = try state(stack: 6)
         let plan = try XCTUnwrap(StreetPlan(game))

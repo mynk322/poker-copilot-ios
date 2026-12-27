@@ -36,8 +36,14 @@ public struct StreetPlan: Sendable, Equatable {
         let effective = state.effectiveStack
         let call = min(max(0, state.toCall), effective)
         let stack = effective - call
-        // The opponent's wager is already included in the pot.
-        let calledPot = state.pot + call
+        var calledPot = state.pot + call
+        if state.toCall > 0 {
+            let bet = state.heroCommitted + state.toCall
+            for opponent in state.opponents {
+                let owed = max(0, bet - state.committed(of: opponent, currentBet: bet))
+                calledPot += min(owed, opponent.stack ?? .infinity)
+            }
+        }
         effectiveStack = stack
         isFacingBet = state.toCall > 0
 
