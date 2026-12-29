@@ -14,6 +14,7 @@ import {
   Zap,
 } from "lucide-react";
 import { PlayingCard } from "./components";
+import { AdBanner } from "./AdBanner";
 import {
   drillActionAvailable,
   drillActionTitle,
@@ -735,6 +736,7 @@ export function QuickDrillSprint({
           </div>
         </section>
       )}
+      {phase === "summary" && summary && <AdBanner placement="sprint" />}
     </section>
   );
 }
