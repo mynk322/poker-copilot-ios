@@ -42,6 +42,7 @@ import { handName } from "./evaluator";
 import type { Analysis } from "./engine";
 import { normalizedTable, potClampNote, updateQuickAmounts } from "./betting";
 import { EditorBoundary, Modal, ModalOpener, PlayingCard } from "./components";
+import { AdBanner } from "./AdBanner";
 import { HandRankingsGuide } from "./HandRankings";
 import { PreflopChart } from "./PreflopChart";
 import { persist, readHands, readSessions, readTableDraft } from "./storage";
@@ -480,6 +481,7 @@ function Playbook({
         ))}
       </div>
       <HandRankingsGuide />
+      <AdBanner placement="playbook" />
     </>
   );
 }

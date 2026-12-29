@@ -4,6 +4,7 @@ import type { SavedHand, TableState } from './types';
 import { BOARD_COUNT, STREETS, money } from './types';
 import type { Analysis } from './engine';
 import { PlayingCard } from './components';
+import { AdBanner } from './AdBanner';
 import { assumeMissingRiverBettingRanges, compareChoices, dailySpots, headToHead, localDay, readTrainer, recommendedChoice, revealSpot, savedChallengeURL, spotAssumptions, spotURL, trainerStats, writeTrainer, TRAINER_KEY } from './spots';
 import type { Choice, ChoiceEV, SharedSpot, TrainerHistory } from './spots';
 import type { LeakDrillEvaluation } from './leak-drills';
@@ -251,7 +252,10 @@ export function DailyTrainer({
         onSprintComplete={(summary) => onSprintComplete?.(summary)}
         onBackToDaily={() => setMode('daily')}
       />
-    ) : finished ? <section ref={completion} tabIndex={-1} aria-label="Daily drill complete" className="trainer-complete"><div className="completion-icon"><Trophy size={38} strokeWidth={1.2}/></div><p className="eyebrow">YOUR FIVE MINUTES, WELL PLAYED.</p><h2>Better by a little.<br/><em>Every single day.</em></h2><p>You matched River on <strong>{run.correct.filter(Boolean).length} of 5</strong> hands today.</p><p className="muted">Your next drill arrives tomorrow. Keep the conversation going with a friend.</p><ShareSpot table={spots[4]}/><button className="text-button" onClick={() => { moveFocus.current = true; setIndex(0); setFinished(false); }}>Review today’s hands <ArrowRight size={16}/></button></section> : <>
+    ) : finished ? <>
+      <section ref={completion} tabIndex={-1} aria-label="Daily drill complete" className="trainer-complete"><div className="completion-icon"><Trophy size={38} strokeWidth={1.2}/></div><p className="eyebrow">YOUR FIVE MINUTES, WELL PLAYED.</p><h2>Better by a little.<br/><em>Every single day.</em></h2><p>You matched River on <strong>{run.correct.filter(Boolean).length} of 5</strong> hands today.</p><p className="muted">Your next drill arrives tomorrow. Keep the conversation going with a friend.</p><ShareSpot table={spots[4]}/><button className="text-button" onClick={() => { moveFocus.current = true; setIndex(0); setFinished(false); }}>Review today’s hands <ArrowRight size={16}/></button></section>
+      <AdBanner placement="daily5" />
+    </> : <>
       <div ref={handStart} tabIndex={-1} aria-label={`Hand ${index + 1} of 5`} className="drill-progress"><span>HAND {index + 1} OF 5</span><div>{spots.map((_, i) => <span key={i} className={i < run.choices.length ? 'done' : i === index ? 'current' : ''}/>)}</div><span>{run.correct.filter(Boolean).length} matched</span></div>
       <Challenge key={`${day}-${index}`} table={spots[index]} choice={run.choices[index]} onChoose={choose} onAdvisor={onAdvisor} subtitle={`DAILY DRILL · HAND ${index + 1}`} next={run.choices[index] ? advance : undefined}/>
     </>}
