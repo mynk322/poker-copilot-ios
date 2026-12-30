@@ -8,7 +8,6 @@ import {
   CheckCheck,
   CircleHelp,
   Copy,
-  ExternalLink,
   Eye,
   Flag,
   Info,
@@ -43,6 +42,7 @@ import type { Analysis } from "./engine";
 import { normalizedTable, potClampNote, updateQuickAmounts } from "./betting";
 import { EditorBoundary, Modal, ModalOpener, PlayingCard } from "./components";
 import { AdBanner } from "./AdBanner";
+import { SiteFooter } from "./SiteInfo";
 import { HandRankingsGuide } from "./HandRankings";
 import { PreflopChart } from "./PreflopChart";
 import { persist, readHands, readSessions, readTableDraft } from "./storage";
@@ -1079,20 +1079,7 @@ export default function App() {
             onLoadComboToLiveTable={loadComboToLiveTable}
           />
         )}
-        <footer className="site-footer">
-          <span>
-            <Spade size={12} fill="currentColor" /> Thoughtful poker. One hand
-            at a time.
-          </span>
-          <p>A study companion, not a guarantee. Use only where permitted.</p>
-          <a
-            href="https://app.devin.ai/sessions/65105d85d9ca41249b627d8e9521af4c"
-            target="_blank"
-            rel="noreferrer"
-          >
-            Request changes <ExternalLink size={11} />
-          </a>
-        </footer>
+        <SiteFooter />
       </main>
       <nav className="mobile-nav" aria-label="Mobile navigation">
         <button

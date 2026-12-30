@@ -53,7 +53,6 @@ button:not(:disabled):active { transform: scale(0.97); }
 @keyframes term-in-above { from { opacity: 0; transform: translateY(calc(-100% + 4px)); } to { transform: translateY(-100%); } }
 
 /* ---------- live layout ---------- */
-.page-table:has(.live) .site-footer { opacity: 0.6; font-size: 11px; }
 .live { display: flex; flex-direction: column; gap: 18px; }
 .live-bar { display: flex; align-items: flex-end; justify-content: space-between; gap: 16px; flex-wrap: wrap; }
 .live-title h1 { font-size: 52px; }
